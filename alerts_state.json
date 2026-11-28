@@ -8,10 +8,6 @@
       "firstSeen": "2026-11-26",
       "lastMsg": "No reconciliation 5d after move-out"
     },
-    "49thStr|vacantNotReadyList|5f74de22-bf49-4efc-9f0e-f507ba2d366f": {
-      "firstSeen": "2026-11-28",
-      "lastMsg": "Past Available Date"
-    },
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-11-16",
       "lastMsg": "Lease ends in 31d \u2014 renewal not signed"
@@ -32,12 +28,16 @@
       "firstSeen": "2026-11-28",
       "lastMsg": "Pending applicant in a real unit"
     },
-    "EAST|pendingInRealUnitList|674b0ec2-dec8-4d00-a7d8-e7e16bef5e79": {
+    "EAST|pendingInRealUnitList|71832130-60d9-4afa-b3b7-51ed8f545049": {
       "firstSeen": "2026-11-28",
       "lastMsg": "Pending applicant in a real unit"
     },
     "EAST|vacantNotReadyList|41fdb9fd-5d32-45fc-ba14-f7f0fa4b5e11": {
       "firstSeen": "2026-11-27",
+      "lastMsg": "Past Available Date"
+    },
+    "EAST|vacantNotReadyList|674b0ec2-dec8-4d00-a7d8-e7e16bef5e79": {
+      "firstSeen": "2026-11-28",
       "lastMsg": "Past Available Date"
     },
     "EAST|vacantNotReadyList|dd56d17f-9838-4bfd-b213-df0012b92d63": {
@@ -47,6 +47,10 @@
     "MOC|insufficientNoticeList|9e759533-d8c0-4831-b379-4e7f9c40c492": {
       "firstSeen": "2026-11-11",
       "lastMsg": "Lease ends in 42d \u2014 no NTV filed"
+    },
+    "MOC|pendingInRealUnitList|ed2abd23-4472-40c6-8d04-b02003eb06b8": {
+      "firstSeen": "2026-11-28",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "MOC|vacantNotReadyList|91f9cca0-3ad3-44ca-ba7e-00970c4d47b6": {
       "firstSeen": "2026-11-27",
@@ -76,9 +80,9 @@
       "firstSeen": "2026-11-27",
       "lastMsg": "Lease ends in 58d \u2014 renewal not signed"
     },
-    "ORT|vacantLeasedList|601d7e3b-fcc9-4668-8bfb-2b185cff97e8": {
+    "ORT|pendingInRealUnitList|c8368f7e-a57b-44c3-90c9-2ff4c114067a": {
       "firstSeen": "2026-11-28",
-      "lastMsg": "Past Move-In Date"
+      "lastMsg": "Pending applicant in a real unit"
     },
     "ROP|insufficientNoticeList|43bf149f-f50e-4bef-a3d8-b6c5a66dd619": {
       "firstSeen": "2026-11-28",
