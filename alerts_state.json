@@ -32,11 +32,11 @@
       "firstSeen": "2026-11-28",
       "lastMsg": "Pending applicant in a real unit"
     },
-    "EAST|vacantNotReadyList|41fdb9fd-5d32-45fc-ba14-f7f0fa4b5e11": {
-      "firstSeen": "2026-11-27",
-      "lastMsg": "Past Available Date"
+    "EAST|pendingInRealUnitList|674b0ec2-dec8-4d00-a7d8-e7e16bef5e79": {
+      "firstSeen": "2026-11-28",
+      "lastMsg": "Pending applicant in a real unit"
     },
-    "EAST|vacantNotReadyList|674b0ec2-dec8-4d00-a7d8-e7e16bef5e79": {
+    "EAST|vacantNotReadyList|41fdb9fd-5d32-45fc-ba14-f7f0fa4b5e11": {
       "firstSeen": "2026-11-27",
       "lastMsg": "Past Available Date"
     },
