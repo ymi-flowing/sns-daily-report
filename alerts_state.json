@@ -8,10 +8,6 @@
       "firstSeen": "2026-11-26",
       "lastMsg": "Lease ends in 47d \u2014 renewal not signed"
     },
-    "49thStr|ntvList|ac4e2cb2-ff30-4a1f-af3f-b04805cd2ccf": {
-      "firstSeen": "2026-11-30",
-      "lastMsg": "6 business days to get ready"
-    },
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-11-16",
       "lastMsg": "Lease ends in 29d \u2014 renewal not signed"
@@ -19,6 +15,10 @@
     "AP|ntvList|be479898-7c5d-4c89-8b69-9ed954c663f4": {
       "firstSeen": "2026-11-29",
       "lastMsg": "Past Move-Out Date"
+    },
+    "AP|pendingInRealUnitList|7d766d46-3a8f-420c-879e-e3015235a28b": {
+      "firstSeen": "2026-11-30",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "AP|pendingMoRecoList|c149192a-eb5b-4d8e-b572-91f01afd3c5c": {
       "firstSeen": "2026-11-28",
@@ -48,10 +48,6 @@
       "firstSeen": "2026-11-27",
       "lastMsg": "Past Available Date"
     },
-    "EAST|vacantNotReadyList|674b0ec2-dec8-4d00-a7d8-e7e16bef5e79": {
-      "firstSeen": "2026-11-28",
-      "lastMsg": "Past Available Date"
-    },
     "EAST|vacantNotReadyList|dd56d17f-9838-4bfd-b213-df0012b92d63": {
       "firstSeen": "2026-11-28",
       "lastMsg": "Past Available Date"
@@ -59,6 +55,10 @@
     "MOC|insufficientNoticeList|9e759533-d8c0-4831-b379-4e7f9c40c492": {
       "firstSeen": "2026-11-11",
       "lastMsg": "Lease ends in 40d \u2014 no NTV filed"
+    },
+    "MOC|pendingInRealUnitList|0f7f00af-5835-46aa-b462-5fd51b16154b": {
+      "firstSeen": "2026-11-30",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "MOC|vacantNotReadyList|91f9cca0-3ad3-44ca-ba7e-00970c4d47b6": {
       "firstSeen": "2026-11-27",
@@ -95,6 +95,10 @@
     "ORT|ntvList|570dce8c-5eac-4231-b375-b3d009788931": {
       "firstSeen": "2026-11-30",
       "lastMsg": "6 business days to get ready"
+    },
+    "ORT|pendingInRealUnitList|4337fa33-a1eb-43ef-ac6b-b198affb94ba": {
+      "firstSeen": "2026-11-30",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "ROP|insufficientNoticeList|43bf149f-f50e-4bef-a3d8-b6c5a66dd619": {
       "firstSeen": "2026-11-28",
