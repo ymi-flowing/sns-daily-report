@@ -8,9 +8,9 @@
       "firstSeen": "2026-11-30",
       "lastMsg": "Lease ends in 58d \u2014 renewal not signed"
     },
-    "49thStr|insufficientNoticeList|ed48a503-6d3e-422e-b36c-c49ce0e7a186": {
-      "firstSeen": "2026-11-26",
-      "lastMsg": "Lease ends in 46d \u2014 renewal not signed"
+    "49thStr|ntvList|ac4e2cb2-ff30-4a1f-af3f-b04805cd2ccf": {
+      "firstSeen": "2026-12-01",
+      "lastMsg": "9 business days to get ready"
     },
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-11-16",
@@ -23,10 +23,6 @@
     "AP|ntvList|be479898-7c5d-4c89-8b69-9ed954c663f4": {
       "firstSeen": "2026-11-29",
       "lastMsg": "Past Move-Out Date"
-    },
-    "AP|ntvList|f707e2d9-4827-4ca0-9984-bc7b11db7be3": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "6 business days to get ready"
     },
     "AP|ntvList|fda58e9d-ad3b-42b1-a0b1-a0a59a4b375e": {
       "firstSeen": "2026-12-01",
@@ -52,10 +48,6 @@
       "firstSeen": "2026-12-01",
       "lastMsg": "No reconciliation 3d after move-out"
     },
-    "EAST|pendingMoRecoList|b94d7041-712f-43b9-8d7e-0e9376404a21": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "No reconciliation 3d after move-out"
-    },
     "MOC|insufficientNoticeList|09f9b5ff-fc85-4680-b86c-812e9dcf7145": {
       "firstSeen": "2026-12-01",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
@@ -68,13 +60,13 @@
       "firstSeen": "2026-11-11",
       "lastMsg": "Lease ends in 39d \u2014 no NTV filed"
     },
+    "MOC|vacantLeasedList|df32dced-14c2-4ac4-bb71-e40b24748337": {
+      "firstSeen": "2026-12-01",
+      "lastMsg": "Past Move-In Date"
+    },
     "MUSO|insufficientNoticeList|a3edb3ce-5021-4a02-8881-f5715508f559": {
       "firstSeen": "2026-11-13",
       "lastMsg": "Lease ends in 41d \u2014 no NTV filed"
-    },
-    "MUSO|ntvList|8db6d574-9aaa-43c3-bff4-8a8b936c7c17": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "5 business days to get ready"
     },
     "ORT|insufficientNoticeList|0312d506-954a-42fa-a7a8-dd2b83b12ee3": {
       "firstSeen": "2026-11-18",
@@ -88,9 +80,17 @@
       "firstSeen": "2026-11-18",
       "lastMsg": "Lease ends in 43d \u2014 no NTV filed"
     },
+    "ORT|ntvList|2ac631a7-dc6d-4489-b86d-4d97ec4380dc": {
+      "firstSeen": "2026-12-01",
+      "lastMsg": "5 business days to get ready"
+    },
     "SJ|ntvLeasedList|60b74a9d-98da-40cf-9581-86175faf73c3": {
       "firstSeen": "2026-11-30",
       "lastMsg": "Past Move-In Date"
+    },
+    "TV|ntvList|0d378bdd-d4fc-4359-bba5-3bf58a2fb57a": {
+      "firstSeen": "2026-12-01",
+      "lastMsg": "8 business days to get ready"
     }
   },
   "updated": "2026-12-01"
