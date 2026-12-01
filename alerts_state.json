@@ -44,14 +44,6 @@
       "firstSeen": "2026-11-21",
       "lastMsg": "Lease ends in 49d \u2014 no NTV filed"
     },
-    "EAST|ntvList|1c2e25aa-7dd1-4b1b-8a41-fa36bf523e3d": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "Classic Unit - please update the unit type"
-    },
-    "EAST|ntvList|3056ee96-245c-4a39-9cda-67a0738067df": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "6 business days to get ready"
-    },
     "EAST|pendingMoRecoList|ade3a273-8a15-4a62-a38b-b72448eb3882": {
       "firstSeen": "2026-12-01",
       "lastMsg": "No reconciliation 3d after move-out"
@@ -75,14 +67,6 @@
     "MUSO|insufficientNoticeList|a3edb3ce-5021-4a02-8881-f5715508f559": {
       "firstSeen": "2026-11-13",
       "lastMsg": "Lease ends in 41d \u2014 no NTV filed"
-    },
-    "MUSO|ntvList|ef39dcac-9e5b-4abe-bdc0-4403814132e8": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "6 business days to get ready"
-    },
-    "MUSO|pendingMoRecoList|da11f938-007c-443a-a1f0-a51a6fa7533b": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "No reconciliation 3d after move-out"
     },
     "ORT|insufficientNoticeList|0312d506-954a-42fa-a7a8-dd2b83b12ee3": {
       "firstSeen": "2026-11-18",
