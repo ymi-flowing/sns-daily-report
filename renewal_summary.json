@@ -1,97 +1,97 @@
 {
-  "month": "2026-11",
-  "monthLabel": "November 2026",
-  "generatedAt": "2026-11-30T15:57:15-05:00",
+  "month": "2026-12",
+  "monthLabel": "December 2026",
+  "generatedAt": "2026-12-01T01:29:57-05:00",
   "properties": {
     "ROP": {
       "current": 0,
       "pendingRenewal": 0,
-      "renewed": 5,
-      "ntvFormers": 1,
+      "renewed": 8,
+      "ntvFormers": 2,
       "underEviction": 0,
-      "total": 6,
-      "renewalPct": 83.3
+      "total": 10,
+      "renewalPct": 80.0
     },
     "TV": {
       "current": 0,
       "pendingRenewal": 0,
-      "renewed": 2,
-      "ntvFormers": 3,
+      "renewed": 5,
+      "ntvFormers": 6,
       "underEviction": 0,
-      "total": 5,
-      "renewalPct": 40.0
+      "total": 11,
+      "renewalPct": 45.5
     },
     "SJ": {
       "current": 0,
       "pendingRenewal": 0,
-      "renewed": 11,
-      "ntvFormers": 6,
+      "renewed": 9,
+      "ntvFormers": 3,
       "underEviction": 0,
-      "total": 17,
-      "renewalPct": 64.7
+      "total": 12,
+      "renewalPct": 75.0
     },
     "MUSO": {
       "current": 0,
       "pendingRenewal": 0,
-      "renewed": 5,
-      "ntvFormers": 3,
+      "renewed": 14,
+      "ntvFormers": 5,
       "underEviction": 0,
-      "total": 8,
-      "renewalPct": 62.5
+      "total": 19,
+      "renewalPct": 73.7
     },
     "MOC": {
       "current": 0,
       "pendingRenewal": 0,
-      "renewed": 14,
-      "ntvFormers": 1,
+      "renewed": 9,
+      "ntvFormers": 3,
       "underEviction": 0,
-      "total": 15,
-      "renewalPct": 93.3
+      "total": 12,
+      "renewalPct": 75.0
     },
     "EAST": {
       "current": 0,
       "pendingRenewal": 0,
-      "renewed": 19,
-      "ntvFormers": 8,
+      "renewed": 14,
+      "ntvFormers": 11,
       "underEviction": 0,
-      "total": 27,
-      "renewalPct": 70.4
+      "total": 25,
+      "renewalPct": 56.0
     },
     "ORT": {
       "current": 0,
       "pendingRenewal": 0,
-      "renewed": 16,
-      "ntvFormers": 12,
-      "underEviction": 2,
-      "total": 30,
-      "renewalPct": 53.3
+      "renewed": 23,
+      "ntvFormers": 11,
+      "underEviction": 0,
+      "total": 34,
+      "renewalPct": 67.6
     },
     "49thStr": {
       "current": 0,
-      "pendingRenewal": 1,
-      "renewed": 11,
-      "ntvFormers": 5,
-      "underEviction": 0,
-      "total": 17,
-      "renewalPct": 68.8
+      "pendingRenewal": 0,
+      "renewed": 9,
+      "ntvFormers": 1,
+      "underEviction": 1,
+      "total": 11,
+      "renewalPct": 81.8
     },
     "AP": {
       "current": 0,
-      "pendingRenewal": 0,
+      "pendingRenewal": 1,
       "renewed": 12,
-      "ntvFormers": 9,
+      "ntvFormers": 1,
       "underEviction": 0,
-      "total": 21,
-      "renewalPct": 57.1
+      "total": 14,
+      "renewalPct": 92.3
     }
   },
   "portfolio": {
     "current": 0,
     "pendingRenewal": 1,
-    "renewed": 95,
-    "ntvFormers": 48,
-    "underEviction": 2,
-    "total": 146,
-    "renewalPct": 65.5
+    "renewed": 103,
+    "ntvFormers": 43,
+    "underEviction": 1,
+    "total": 148,
+    "renewalPct": 70.1
   }
 }
