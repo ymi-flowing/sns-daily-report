@@ -48,6 +48,10 @@
       "firstSeen": "2026-12-01",
       "lastMsg": "Classic Unit - please update the unit type"
     },
+    "EAST|ntvList|3056ee96-245c-4a39-9cda-67a0738067df": {
+      "firstSeen": "2026-12-01",
+      "lastMsg": "6 business days to get ready"
+    },
     "EAST|pendingMoRecoList|ade3a273-8a15-4a62-a38b-b72448eb3882": {
       "firstSeen": "2026-12-01",
       "lastMsg": "No reconciliation 3d after move-out"
@@ -72,7 +76,7 @@
       "firstSeen": "2026-11-13",
       "lastMsg": "Lease ends in 41d \u2014 no NTV filed"
     },
-    "MUSO|ntvList|c4c66192-194d-4e89-b5af-e8f412c541bd": {
+    "MUSO|ntvList|ef39dcac-9e5b-4abe-bdc0-4403814132e8": {
       "firstSeen": "2026-12-01",
       "lastMsg": "6 business days to get ready"
     },
@@ -96,41 +100,13 @@
       "firstSeen": "2026-11-27",
       "lastMsg": "Lease ends in 55d \u2014 renewal not signed"
     },
-    "ORT|pendingInRealUnitList|4337fa33-a1eb-43ef-ac6b-b198affb94ba": {
-      "firstSeen": "2026-11-30",
-      "lastMsg": "Pending applicant in a real unit"
-    },
     "ORT|pendingInRealUnitList|aacc2b0e-9e63-4e77-8401-a748688b0faa": {
       "firstSeen": "2026-12-01",
       "lastMsg": "Pending applicant in a real unit"
     },
-    "ORT|pendingInRealUnitList|ad79170d-66be-4d20-beed-20f5d48f9cd1": {
-      "firstSeen": "2026-11-30",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "ORT|vacantNotReadyList|be1ccb7b-de47-4958-8d35-7df5d6877494": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "Past Available Date"
-    },
     "SJ|ntvLeasedList|60b74a9d-98da-40cf-9581-86175faf73c3": {
       "firstSeen": "2026-11-30",
       "lastMsg": "Past Move-In Date"
-    },
-    "SJ|ntvList|5973571d-c23e-4444-8cb6-cd7ca0406588": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "Past Move-Out Date"
-    },
-    "SJ|pendingMoRecoList|c1448ca1-4448-413e-a0df-ffd37cc36a71": {
-      "firstSeen": "2026-11-27",
-      "lastMsg": "No reconciliation 7d after move-out"
-    },
-    "SJ|vacantNotReadyList|1155a9cf-c203-4fb2-8018-69d7f19e759d": {
-      "firstSeen": "2026-11-26",
-      "lastMsg": "Past Available Date"
-    },
-    "SJ|vacantNotReadyList|8ee520c9-f652-4d69-b5cd-6db0e32f688e": {
-      "firstSeen": "2026-11-27",
-      "lastMsg": "Past Available Date"
     }
   },
   "updated": "2026-12-01"
