@@ -140,14 +140,6 @@
       "firstSeen": "2026-11-27",
       "lastMsg": "Lease ends in 55d \u2014 renewal not signed"
     },
-    "ORT|ntvList|1c7c67e8-6309-4386-8f6b-9fc4a3bc955d": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "5 business days to get ready"
-    },
-    "ORT|ntvList|570dce8c-5eac-4231-b375-b3d009788931": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "7 business days to get ready"
-    },
     "ORT|pendingInRealUnitList|4337fa33-a1eb-43ef-ac6b-b198affb94ba": {
       "firstSeen": "2026-11-30",
       "lastMsg": "Pending applicant in a real unit"
