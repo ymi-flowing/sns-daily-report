@@ -4,14 +4,6 @@
       "firstSeen": "2026-11-30",
       "lastMsg": "Lease ends in 57d \u2014 renewal not signed"
     },
-    "49thStr|ntvList|4594dc71-c719-4ca4-92ed-a2d26859167c": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "5 business days to get ready"
-    },
-    "49thStr|ntvList|555c5e90-aa71-4668-9ec4-37a751294e9e": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "6 business days to get ready"
-    },
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-11-16",
       "lastMsg": "Lease ends in 27d \u2014 renewal not signed"
@@ -44,10 +36,6 @@
       "firstSeen": "2026-11-21",
       "lastMsg": "Lease ends in 48d \u2014 no NTV filed"
     },
-    "EAST|ntvList|10633ce2-4f15-4b84-bfff-4cc1be8e754f": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "6 business days to get ready"
-    },
     "MOC|insufficientNoticeList|09f9b5ff-fc85-4680-b86c-812e9dcf7145": {
       "firstSeen": "2026-12-01",
       "lastMsg": "Lease ends in 58d \u2014 no NTV filed"
@@ -59,18 +47,6 @@
     "MOC|ntvLeasedList|0f7f00af-5835-46aa-b462-5fd51b16154b": {
       "firstSeen": "2026-12-02",
       "lastMsg": "Past Move-In Date"
-    },
-    "MOC|ntvList|65f1552f-572b-4160-bee7-0739fbc04f09": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "Available 57 business days before move-out"
-    },
-    "MOC|ntvList|9e759533-d8c0-4831-b379-4e7f9c40c492": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "6 business days to get ready"
-    },
-    "MOC|ntvList|aceade7b-ef25-496a-99d5-fae76ec0d692": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "5 business days to get ready"
     },
     "MUSO|insufficientNoticeList|a3edb3ce-5021-4a02-8881-f5715508f559": {
       "firstSeen": "2026-11-13",
@@ -100,17 +76,9 @@
       "firstSeen": "2026-12-02",
       "lastMsg": "Past Move-Out Date"
     },
-    "ORT|ntvList|92bd5851-ed68-414a-8eed-be9a79571d28": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "6 business days to get ready"
-    },
     "SJ|ntvLeasedList|60b74a9d-98da-40cf-9581-86175faf73c3": {
       "firstSeen": "2026-11-30",
       "lastMsg": "Past Move-In Date"
-    },
-    "SJ|ntvList|83d19fc7-aa1c-4a4b-a729-37805f1cd8d7": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "5 business days to get ready"
     }
   },
   "updated": "2026-12-02"
