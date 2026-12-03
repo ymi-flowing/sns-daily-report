@@ -8,13 +8,9 @@
       "firstSeen": "2026-11-16",
       "lastMsg": "Lease ends in 26d \u2014 renewal not signed"
     },
-    "AP|insufficientNoticeList|e07141c3-fc87-4c6d-9473-eb0e108f8b75": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "Lease ends in 57d \u2014 no NTV filed"
-    },
-    "AP|ntvList|fda58e9d-ad3b-42b1-a0b1-a0a59a4b375e": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "Past Move-Out Date"
+    "AP|ntvList|e07141c3-fc87-4c6d-9473-eb0e108f8b75": {
+      "firstSeen": "2026-12-03",
+      "lastMsg": "5 business days to get ready"
     },
     "AP|pendingMoRecoList|c149192a-eb5b-4d8e-b572-91f01afd3c5c": {
       "firstSeen": "2026-11-28",
@@ -32,6 +28,10 @@
       "firstSeen": "2026-11-21",
       "lastMsg": "Lease ends in 47d \u2014 no NTV filed"
     },
+    "EAST|insufficientNoticeList|a0559ada-d3c3-47fa-8ec0-a84e9e11b3b8": {
+      "firstSeen": "2026-12-03",
+      "lastMsg": "Lease ends in 53d \u2014 no NTV filed"
+    },
     "MOC|insufficientNoticeList|09f9b5ff-fc85-4680-b86c-812e9dcf7145": {
       "firstSeen": "2026-12-01",
       "lastMsg": "Lease ends in 57d \u2014 no NTV filed"
@@ -44,13 +44,9 @@
       "firstSeen": "2026-12-02",
       "lastMsg": "Past Move-In Date"
     },
-    "MOC|pendingMoRecoList|94b58b5b-72b0-4a20-a30f-48b4e047ea21": {
+    "MOC|pendingInRealUnitList|b883781a-daa0-42ac-b968-5083e55bd050": {
       "firstSeen": "2026-12-03",
-      "lastMsg": "No reconciliation 3d after move-out"
-    },
-    "MOC|vacantNotReadyList|976494e6-b5f5-46b1-a2c8-b7f15965b443": {
-      "firstSeen": "2026-12-03",
-      "lastMsg": "Past Available Date"
+      "lastMsg": "Pending applicant in a real unit"
     },
     "MUSO|insufficientNoticeList|a3edb3ce-5021-4a02-8881-f5715508f559": {
       "firstSeen": "2026-11-13",
@@ -63,10 +59,6 @@
     "MUSO|insufficientNoticeList|f8891a5e-f1ad-45f2-b80c-21f5cbc8077e": {
       "firstSeen": "2026-12-02",
       "lastMsg": "Lease ends in 58d \u2014 renewal not signed"
-    },
-    "MUSO|pendingInRealUnitList|eb967a37-7c79-43c3-a3e1-62adf30cdcc1": {
-      "firstSeen": "2026-12-03",
-      "lastMsg": "Pending applicant in a real unit"
     },
     "ORT|insufficientNoticeList|0312d506-954a-42fa-a7a8-dd2b83b12ee3": {
       "firstSeen": "2026-11-18",
