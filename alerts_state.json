@@ -56,10 +56,6 @@
       "firstSeen": "2026-12-01",
       "lastMsg": "Lease ends in 56d \u2014 renewal not signed"
     },
-    "MOC|ntvList|21ca2717-066a-4e26-823f-775eed82ce23": {
-      "firstSeen": "2026-12-04",
-      "lastMsg": "5 business days to get ready"
-    },
     "MOC|ntvList|47accaa9-bad2-4982-b2e0-4d67af01ebfd": {
       "firstSeen": "2026-12-04",
       "lastMsg": "Past Move-Out Date"
@@ -75,10 +71,6 @@
     "MUSO|insufficientNoticeList|f8891a5e-f1ad-45f2-b80c-21f5cbc8077e": {
       "firstSeen": "2026-12-02",
       "lastMsg": "Lease ends in 57d \u2014 renewal not signed"
-    },
-    "MUSO|ntvList|f07308d1-51bb-49c9-a6eb-88b2a828acbe": {
-      "firstSeen": "2026-12-04",
-      "lastMsg": "8 business days to get ready"
     },
     "ORT|insufficientNoticeList|0312d506-954a-42fa-a7a8-dd2b83b12ee3": {
       "firstSeen": "2026-11-18",
