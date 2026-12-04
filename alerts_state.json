@@ -6,7 +6,7 @@
     },
     "49thStr|ntvList|ac4e2cb2-ff30-4a1f-af3f-b04805cd2ccf": {
       "firstSeen": "2026-12-03",
-      "lastMsg": "Past Move-Out Date"
+      "lastMsg": "8 business days to get ready"
     },
     "AP|insufficientNoticeList|a7112837-11b5-44f8-b4fa-003c2162d49b": {
       "firstSeen": "2026-12-04",
@@ -31,18 +31,6 @@
     "EAST|insufficientNoticeList|a0559ada-d3c3-47fa-8ec0-a84e9e11b3b8": {
       "firstSeen": "2026-12-03",
       "lastMsg": "Lease ends in 52d \u2014 no NTV filed"
-    },
-    "EAST|pendingInRealUnitList|d460363e-0a46-4168-9e9f-3b876818afd4": {
-      "firstSeen": "2026-12-04",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "EAST|pendingInRealUnitList|e50fdcea-b640-4cd7-99b7-a38974b9f746": {
-      "firstSeen": "2026-12-04",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "EAST|vacantLeasedList|e50fdcea-b640-4cd7-99b7-a38974b9f746": {
-      "firstSeen": "2026-12-04",
-      "lastMsg": "Past Move-In Date"
     },
     "EAST|vacantNotReadyList|dd56d17f-9838-4bfd-b213-df0012b92d63": {
       "firstSeen": "2026-12-04",
@@ -76,10 +64,6 @@
       "firstSeen": "2026-11-18",
       "lastMsg": "Lease ends in 43d \u2014 renewal not signed"
     },
-    "ORT|insufficientNoticeList|1c7c67e8-6309-4386-8f6b-9fc4a3bc955d": {
-      "firstSeen": "2026-12-04",
-      "lastMsg": "Lease ends in 51d \u2014 renewal not signed"
-    },
     "ORT|insufficientNoticeList|39b6dea4-7419-4c29-a4c3-d5df00227dac": {
       "firstSeen": "2026-11-27",
       "lastMsg": "Lease ends in 52d \u2014 renewal not signed"
@@ -95,6 +79,10 @@
     "ORT|insufficientNoticeList|ae97944e-f8f6-4b1d-abcf-dc4dd42259fc": {
       "firstSeen": "2026-12-04",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
+    },
+    "ORT|pendingInRealUnitList|737a8c5c-23de-48d3-94e7-6fc341759083": {
+      "firstSeen": "2026-12-04",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "ORT|pendingInRealUnitList|b4e2a994-dc94-432a-a381-9ffec12e2e34": {
       "firstSeen": "2026-12-04",
