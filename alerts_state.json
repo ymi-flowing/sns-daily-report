@@ -8,17 +8,17 @@
       "firstSeen": "2026-12-04",
       "lastMsg": "Lease ends in 58d \u2014 no NTV filed"
     },
+    "49thStr|ntvList|62ebd0ef-b606-454d-a129-9c5cc758ddb0": {
+      "firstSeen": "2026-12-05",
+      "lastMsg": "5 business days to get ready"
+    },
+    "49thStr|ntvList|6a20004b-2e76-4dbb-b333-143e58dcf64c": {
+      "firstSeen": "2026-12-05",
+      "lastMsg": "6 business days to get ready"
+    },
     "49thStr|ntvList|ac4e2cb2-ff30-4a1f-af3f-b04805cd2ccf": {
       "firstSeen": "2026-12-05",
-      "lastMsg": "Past Move-Out Date"
-    },
-    "49thStr|vacantNotReadyList|5f74de22-bf49-4efc-9f0e-f507ba2d366f": {
-      "firstSeen": "2026-12-05",
-      "lastMsg": "Past Available Date"
-    },
-    "49thStr|vacantNotReadyList|a2ad23cc-76f7-4af3-abfc-0ed6ad0142d4": {
-      "firstSeen": "2026-12-05",
-      "lastMsg": "Past Available Date"
+      "lastMsg": "9 business days to get ready"
     },
     "AP|insufficientNoticeList|a7112837-11b5-44f8-b4fa-003c2162d49b": {
       "firstSeen": "2026-12-04",
@@ -60,14 +60,6 @@
       "firstSeen": "2026-12-02",
       "lastMsg": "Lease ends in 56d \u2014 renewal not signed"
     },
-    "MUSO|insufficientNoticeList|f8891a5e-f1ad-45f2-b80c-21f5cbc8077e": {
-      "firstSeen": "2026-12-02",
-      "lastMsg": "Lease ends in 56d \u2014 renewal not signed"
-    },
-    "MUSO|ntvList|da9a4b5d-4ad5-4353-aa64-879e55e40325": {
-      "firstSeen": "2026-12-05",
-      "lastMsg": "Past Move-Out Date"
-    },
     "ORT|insufficientNoticeList|0312d506-954a-42fa-a7a8-dd2b83b12ee3": {
       "firstSeen": "2026-11-18",
       "lastMsg": "Lease ends in 42d \u2014 renewal not signed"
@@ -87,6 +79,10 @@
     "ORT|insufficientNoticeList|ae97944e-f8f6-4b1d-abcf-dc4dd42259fc": {
       "firstSeen": "2026-12-04",
       "lastMsg": "Lease ends in 58d \u2014 no NTV filed"
+    },
+    "ORT|pendingInRealUnitList|418b7cb2-2ab6-4779-9f21-155ba935cb8b": {
+      "firstSeen": "2026-12-05",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "SJ|ntvLeasedList|60b74a9d-98da-40cf-9581-86175faf73c3": {
       "firstSeen": "2026-11-30",
