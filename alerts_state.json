@@ -32,6 +32,10 @@
       "firstSeen": "2026-12-06",
       "lastMsg": "Pending applicant in a real unit"
     },
+    "EAST|pendingInRealUnitList|4fdf5e01-8203-43c5-954c-02bf557d64ee": {
+      "firstSeen": "2026-12-06",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "EAST|pendingMoRecoList|d460363e-0a46-4168-9e9f-3b876818afd4": {
       "firstSeen": "2026-12-05",
       "lastMsg": "No reconciliation 4d after move-out"
@@ -75,26 +79,6 @@
     "ORT|ntvList|6ee5f908-e7d8-4964-92ff-6956af9c6948": {
       "firstSeen": "2026-12-06",
       "lastMsg": "Past Move-Out Date"
-    },
-    "ORT|pendingInRealUnitList|418b7cb2-2ab6-4779-9f21-155ba935cb8b": {
-      "firstSeen": "2026-12-05",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "ORT|pendingInRealUnitList|4337fa33-a1eb-43ef-ac6b-b198affb94ba": {
-      "firstSeen": "2026-12-06",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "ORT|pendingInRealUnitList|ad79170d-66be-4d20-beed-20f5d48f9cd1": {
-      "firstSeen": "2026-12-06",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "ORT|vacantLeasedList|4337fa33-a1eb-43ef-ac6b-b198affb94ba": {
-      "firstSeen": "2026-12-06",
-      "lastMsg": "Past Move-In Date"
-    },
-    "ORT|vacantLeasedList|ad79170d-66be-4d20-beed-20f5d48f9cd1": {
-      "firstSeen": "2026-12-06",
-      "lastMsg": "Past Move-In Date"
     },
     "ORT|vacantNotReadyList|8ade63b6-7330-413f-9ba2-22f57eeedf8a": {
       "firstSeen": "2026-12-06",
