@@ -16,10 +16,6 @@
       "firstSeen": "2026-11-16",
       "lastMsg": "Lease ends in 23d \u2014 renewal not signed"
     },
-    "AP|pendingMoRecoList|c149192a-eb5b-4d8e-b572-91f01afd3c5c": {
-      "firstSeen": "2026-11-28",
-      "lastMsg": "No reconciliation 11d after move-out"
-    },
     "AP|vacantLeasedList|08c98f5b-e90c-4e1c-9cc7-da89e25035d4": {
       "firstSeen": "2026-12-06",
       "lastMsg": "Past Move-In Date"
