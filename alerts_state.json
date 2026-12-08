@@ -12,9 +12,17 @@
       "firstSeen": "2026-12-08",
       "lastMsg": "Past Move-Out Date"
     },
-    "AP|ntvList|9912797f-94c0-4cd4-9180-38469cecf790": {
+    "AP|insufficientNoticeList|a7112837-11b5-44f8-b4fa-003c2162d49b": {
       "firstSeen": "2026-12-08",
-      "lastMsg": "6 business days to get ready"
+      "lastMsg": "Lease ends in 55d \u2014 no NTV filed"
+    },
+    "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "Lease ends in 21d \u2014 renewal not signed"
+    },
+    "AP|vacantLeasedList|08c98f5b-e90c-4e1c-9cc7-da89e25035d4": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "Past Move-In Date"
     },
     "EAST|insufficientNoticeList|49cd8b7f-b97b-46fe-8e60-3393b5ddd703": {
       "firstSeen": "2026-12-01",
@@ -23,6 +31,10 @@
     "EAST|insufficientNoticeList|84c4df7e-405c-42bf-81a0-6c315d01de23": {
       "firstSeen": "2026-11-21",
       "lastMsg": "Lease ends in 42d \u2014 no NTV filed"
+    },
+    "EAST|pendingInRealUnitList|d460363e-0a46-4168-9e9f-3b876818afd4": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "EAST|vacantNotReadyList|858da12b-7b36-46ed-bf02-3653fa98ad40": {
       "firstSeen": "2026-12-08",
@@ -47,22 +59,6 @@
     "ORT|insufficientNoticeList|3bc14216-5d25-419d-89f2-485a8f9498c5": {
       "firstSeen": "2026-11-18",
       "lastMsg": "Lease ends in 36d \u2014 no NTV filed"
-    },
-    "ORT|ntvList|0312d506-954a-42fa-a7a8-dd2b83b12ee3": {
-      "firstSeen": "2026-12-08",
-      "lastMsg": "5 business days to get ready"
-    },
-    "ORT|ntvList|39b6dea4-7419-4c29-a4c3-d5df00227dac": {
-      "firstSeen": "2026-12-08",
-      "lastMsg": "4 business days to get ready"
-    },
-    "ORT|ntvList|459744a5-fc74-4084-9bfd-1e537f6ad539": {
-      "firstSeen": "2026-12-08",
-      "lastMsg": "5 business days to get ready"
-    },
-    "ORT|ntvList|ae97944e-f8f6-4b1d-abcf-dc4dd42259fc": {
-      "firstSeen": "2026-12-08",
-      "lastMsg": "4 business days to get ready"
     },
     "ORT|pendingInRealUnitList|f6909a6b-a897-4f1e-833f-53c9d89795ba": {
       "firstSeen": "2026-12-08",
