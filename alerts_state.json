@@ -2,95 +2,79 @@
   "alerts": {
     "49thStr|insufficientNoticeList|46966460-caf1-4c7f-ae4d-f65a3f136b6b": {
       "firstSeen": "2026-12-05",
-      "lastMsg": "Lease ends in 57d \u2014 renewal not signed"
+      "lastMsg": "Lease ends in 56d \u2014 renewal not signed"
     },
     "49thStr|insufficientNoticeList|db11bf5b-c205-40f5-96f2-5c3ad634a1e5": {
       "firstSeen": "2026-12-04",
-      "lastMsg": "Lease ends in 56d \u2014 no NTV filed"
+      "lastMsg": "Lease ends in 55d \u2014 no NTV filed"
     },
-    "AP|insufficientNoticeList|a7112837-11b5-44f8-b4fa-003c2162d49b": {
-      "firstSeen": "2026-12-07",
-      "lastMsg": "Lease ends in 56d \u2014 no NTV filed"
+    "49thStr|ntvList|ac4e2cb2-ff30-4a1f-af3f-b04805cd2ccf": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "Past Move-Out Date"
     },
-    "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
-      "firstSeen": "2026-12-07",
-      "lastMsg": "Lease ends in 22d \u2014 renewal not signed"
-    },
-    "AP|vacantLeasedList|08c98f5b-e90c-4e1c-9cc7-da89e25035d4": {
-      "firstSeen": "2026-12-07",
-      "lastMsg": "Past Move-In Date"
+    "AP|ntvList|9912797f-94c0-4cd4-9180-38469cecf790": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "6 business days to get ready"
     },
     "EAST|insufficientNoticeList|49cd8b7f-b97b-46fe-8e60-3393b5ddd703": {
       "firstSeen": "2026-12-01",
-      "lastMsg": "Lease ends in 53d \u2014 renewal not signed"
+      "lastMsg": "Lease ends in 52d \u2014 renewal not signed"
     },
     "EAST|insufficientNoticeList|84c4df7e-405c-42bf-81a0-6c315d01de23": {
       "firstSeen": "2026-11-21",
-      "lastMsg": "Lease ends in 43d \u2014 no NTV filed"
+      "lastMsg": "Lease ends in 42d \u2014 no NTV filed"
     },
-    "EAST|pendingInRealUnitList|12f31430-3182-4139-ae4b-8b9e466f6682": {
-      "firstSeen": "2026-12-07",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "EAST|pendingInRealUnitList|a313b0eb-7e17-4f8a-8000-af2a0c62b37a": {
-      "firstSeen": "2026-12-07",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "EAST|pendingMoRecoList|d460363e-0a46-4168-9e9f-3b876818afd4": {
-      "firstSeen": "2026-12-05",
-      "lastMsg": "No reconciliation 5d after move-out"
-    },
-    "EAST|vacantNotReadyList|dd56d17f-9838-4bfd-b213-df0012b92d63": {
-      "firstSeen": "2026-12-04",
+    "EAST|vacantNotReadyList|858da12b-7b36-46ed-bf02-3653fa98ad40": {
+      "firstSeen": "2026-12-08",
       "lastMsg": "Past Available Date"
-    },
-    "MOC|ntvList|51c40d9b-a6ec-4ace-b216-db15e047aef8": {
-      "firstSeen": "2026-12-07",
-      "lastMsg": "5 business days to get ready"
     },
     "MUSO|insufficientNoticeList|a3edb3ce-5021-4a02-8881-f5715508f559": {
       "firstSeen": "2026-11-13",
-      "lastMsg": "Lease ends in 35d \u2014 renewal not signed"
+      "lastMsg": "Lease ends in 34d \u2014 renewal not signed"
     },
     "MUSO|insufficientNoticeList|a6de9991-cd93-48bd-b236-c48b353cd972": {
       "firstSeen": "2026-12-02",
-      "lastMsg": "Lease ends in 54d \u2014 renewal not signed"
+      "lastMsg": "Lease ends in 53d \u2014 renewal not signed"
     },
     "MUSO|insufficientNoticeList|aad2b769-6ac0-47f9-844e-8cbc8e458a6b": {
       "firstSeen": "2026-12-07",
-      "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
+      "lastMsg": "Lease ends in 58d \u2014 no NTV filed"
     },
-    "MUSO|pendingMoRecoList|da9a4b5d-4ad5-4353-aa64-879e55e40325": {
-      "firstSeen": "2026-12-07",
-      "lastMsg": "No reconciliation 3d after move-out"
-    },
-    "ORT|insufficientNoticeList|0312d506-954a-42fa-a7a8-dd2b83b12ee3": {
-      "firstSeen": "2026-11-18",
-      "lastMsg": "Lease ends in 40d \u2014 renewal not signed"
-    },
-    "ORT|insufficientNoticeList|39b6dea4-7419-4c29-a4c3-d5df00227dac": {
-      "firstSeen": "2026-11-27",
-      "lastMsg": "Lease ends in 49d \u2014 renewal not signed"
+    "MUSO|insufficientNoticeList|afae5a53-9bbf-42b2-9a81-4e5b0aed1452": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "Lease ends in 59d \u2014 renewal not signed"
     },
     "ORT|insufficientNoticeList|3bc14216-5d25-419d-89f2-485a8f9498c5": {
       "firstSeen": "2026-11-18",
-      "lastMsg": "Lease ends in 37d \u2014 no NTV filed"
+      "lastMsg": "Lease ends in 36d \u2014 no NTV filed"
     },
-    "ORT|insufficientNoticeList|459744a5-fc74-4084-9bfd-1e537f6ad539": {
-      "firstSeen": "2026-12-03",
-      "lastMsg": "Lease ends in 55d \u2014 no NTV filed"
+    "ORT|ntvList|0312d506-954a-42fa-a7a8-dd2b83b12ee3": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "5 business days to get ready"
     },
-    "ORT|insufficientNoticeList|ae97944e-f8f6-4b1d-abcf-dc4dd42259fc": {
-      "firstSeen": "2026-12-04",
-      "lastMsg": "Lease ends in 56d \u2014 no NTV filed"
+    "ORT|ntvList|39b6dea4-7419-4c29-a4c3-d5df00227dac": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "4 business days to get ready"
     },
-    "ORT|ntvList|6ee5f908-e7d8-4964-92ff-6956af9c6948": {
-      "firstSeen": "2026-12-06",
-      "lastMsg": "Past Move-Out Date"
+    "ORT|ntvList|459744a5-fc74-4084-9bfd-1e537f6ad539": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "5 business days to get ready"
     },
-    "ORT|vacantNotReadyList|8ade63b6-7330-413f-9ba2-22f57eeedf8a": {
-      "firstSeen": "2026-12-06",
-      "lastMsg": "Past Available Date"
+    "ORT|ntvList|ae97944e-f8f6-4b1d-abcf-dc4dd42259fc": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "4 business days to get ready"
+    },
+    "ORT|pendingInRealUnitList|f6909a6b-a897-4f1e-833f-53c9d89795ba": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "ORT|pendingMoRecoList|6ee5f908-e7d8-4964-92ff-6956af9c6948": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "No reconciliation 3d after move-out"
+    },
+    "ROP|insufficientNoticeList|af1947e9-f2c6-4bef-b72d-51c8b0d56c4f": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
     },
     "SJ|ntvLeasedList|60b74a9d-98da-40cf-9581-86175faf73c3": {
       "firstSeen": "2026-11-30",
@@ -98,8 +82,12 @@
     },
     "SJ|pendingMoRecoList|1e9a7137-0837-44fe-a7f4-ba795b61631d": {
       "firstSeen": "2026-12-07",
-      "lastMsg": "No reconciliation 3d after move-out"
+      "lastMsg": "No reconciliation 4d after move-out"
+    },
+    "TV|pendingInRealUnitList|ba14ff7b-af4f-47ce-aa7e-16dfddea8b37": {
+      "firstSeen": "2026-12-08",
+      "lastMsg": "Pending applicant in a real unit"
     }
   },
-  "updated": "2026-12-07"
+  "updated": "2026-12-08"
 }
