@@ -51,6 +51,10 @@
     "ROP|insufficientNoticeList|7300837e-3331-4977-a079-c79c49fa1e29": {
       "firstSeen": "2026-12-10",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
+    },
+    "SJ|ntvList|52239e6a-acf8-429d-8f54-723539624758": {
+      "firstSeen": "2026-12-10",
+      "lastMsg": "6 business days to get ready"
     }
   },
   "updated": "2026-12-10"
