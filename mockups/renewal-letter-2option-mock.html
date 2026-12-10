@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Renewal Letter Mockup — Two Options</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: #f0f2f5; color: #111; line-height: 1.5;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .letter-wrapper { width: 720px; max-width: 100%; margin: 0 auto 40px; }
+  .letter-container {
+    background: #fff; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.06);
+  }
+  .letter-header {
+    padding: 6px; background: #fff; border-bottom: 1px solid #eee;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .letter-logo { border-radius: 16px; overflow: hidden; display: inline-block; }
+  .letter-logo img { display: block; height: auto; max-width: 140px; }
+  .header-meta { padding-right: 14px; text-align: right; font-size: 12px; color: #555; line-height: 1.4; }
+  .header-meta .property { font-weight: 900; color: #003f75; font-size: 13px; }
+  .header-meta .date { color: #666; }
+  .letter-body { padding: 24px 26px; }
+  .letter-title { font-size: 22px; font-weight: 900; color: #111; margin-bottom: 12px; }
+  .greeting { font-size: 14px; color: #111; font-weight: 600; margin-bottom: 6px; }
+  .letter-intro { font-size: 14px; color: #333; margin-bottom: 14px; }
+  .letter-intro strong { font-weight: 900; color: #111; }
+  .lease-bar {
+    display: flex; background: #fafafa; border: 1px solid #eee; border-radius: 12px;
+    padding: 9px 16px; margin-bottom: 14px; font-size: 13px; color: #222; gap: 10px;
+  }
+  .lease-bar .item { flex: 1; }
+  .lease-bar .item + .item { padding-left: 12px; border-left: 1px solid #e5e5e5; }
+  .lease-bar .k {
+    display: block; font-size: 10.5px; color: #666;
+    text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; margin-bottom: 2px;
+  }
+  .lease-bar .v { font-size: 13px; font-weight: 900; color: #111; }
+
+  /* === TWO-OPTION GRID === */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  /* Single-option mode: hide Option 2, stretch Option 1, restyle header to original look. */
+  .options-grid.single { grid-template-columns: 1fr; }
+  .options-grid.single .offer-col.secondary { display: none; }
+  .options-grid.single .offer-col.primary { border-color: #eee; }
+  .options-grid.single .offer-col.primary .offer-header {
+    background: #fafafa; border-bottom-color: #eee;
+    text-align: left; padding: 12px 14px;
+  }
+  .options-grid.single .offer-col.primary .offer-eyebrow { display: none; }
+  .options-grid.single .offer-col.primary .single-title { display: block; }
+  .options-grid.single .offer-col.primary .offer-term { color: #333; font-size: 12.5px; font-weight: 600; }
+  .options-grid.single .offer-col.primary .offer-term .months-num { font-size: 13px; color: #003f75; }
+  .single-title {
+    display: none; font-size: 15px; font-weight: 900; color: #003f75; margin-bottom: 3px;
+  }
+  .offer-col {
+    border: 1px solid #e5e5e5; border-radius: 12px; overflow: hidden; background: #fff;
+    display: flex; flex-direction: column;
+  }
+  .offer-col.primary { border-color: #cfe2ff; }
+  .offer-col .offer-header {
+    padding: 12px 14px 10px; background: #fafafa; border-bottom: 1px solid #eee;
+    text-align: center;
+  }
+  .offer-col.primary .offer-header { background: #eff6ff; border-bottom-color: #dbeafe; }
+  .offer-col .offer-eyebrow {
+    display: inline-block;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 1.2px;
+    color: #003f75; text-transform: uppercase; margin-bottom: 4px;
+  }
+  .offer-col.secondary .offer-eyebrow { color: #4a5568; }
+  .offer-col .offer-term {
+    font-size: 15px; font-weight: 900; color: #111; line-height: 1.15;
+    letter-spacing: -0.2px;
+  }
+  .offer-col.primary .offer-term { color: #003f75; }
+  .offer-col .offer-term .months-num { font-size: 18px; }
+  .offer-col .offer-subtitle { font-size: 11.5px; color: #666; margin-top: 4px; }
+
+  .offer-body { padding: 10px 14px; flex: 1; }
+  .charges-table { width: 100%; border-collapse: collapse; }
+  .charges-table tr td { padding: 6px 0; border-bottom: 1px solid #eee; font-size: 12.5px; }
+  .charges-table tr:last-child td { border-bottom: none; }
+  .charges-table .label { color: #111; }
+  .charges-table .value { text-align: right; font-weight: 900; color: #111; font-variant-numeric: tabular-nums; }
+  .charges-table .rent-row .label { font-weight: 700; }
+  .charges-table .total-row td { padding-top: 10px; border-top: 2px solid #003f75; border-bottom: none; }
+  .charges-table .total-row .label { font-weight: 900; color: #003f75; }
+  .charges-table .total-row .value { font-size: 15px; color: #003f75; }
+
+  .deposit-inline {
+    margin-bottom: 14px; padding: 10px 12px; background: #f0f7ff; border-radius: 10px;
+    font-size: 12px; color: #333; display: flex; justify-content: space-between;
+    flex-wrap: wrap; gap: 4px 12px;
+  }
+  .deposit-inline .item strong { color: #003f75; font-weight: 900; }
+
+  .card { background: #fafafa; border: 1px solid #eee; border-radius: 12px; margin-bottom: 14px; }
+  .card-body { padding: 12px 14px; }
+  .card-title { font-size: 13px; font-weight: 900; color: #111; margin-bottom: 8px; }
+  .card-list { margin: 0; padding: 0 0 0 18px; font-size: 12px; color: #222; }
+  .card-list li { margin-bottom: 5px; }
+  .card-list li:last-child { margin-bottom: 0; }
+  .card-list strong { font-weight: 900; }
+
+  .letter-footer { text-align: center; border-top: 1px solid #eee; padding-top: 10px; margin-top: 4px; }
+  .closing-message { font-size: 12.5px; color: #333; margin-bottom: 6px; }
+  .footer-contact { font-size: 12px; color: #666; }
+  .footer-contact .property-name { font-weight: 900; color: #111; }
+
+  /* ============================================================
+     DASHBOARD-CONTROL STRIP — screen only. In the real dashboard
+     this input lives in the Renewal Offers popup UI (outside the
+     letter) and applies globally to every letter in the batch.
+     ============================================================ */
+  .dash-control {
+    width: 720px; max-width: 100%; margin: 24px auto 16px;
+    padding: 14px 18px; background: #fff; border: 1px solid #e5e5e5;
+    border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .dash-control .dash-eyebrow {
+    display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px;
+    color: #4a5568; text-transform: uppercase;
+    background: #edf2f7; border-radius: 10px; padding: 3px 9px;
+  }
+  .dash-control label {
+    font-size: 13px; font-weight: 700; color: #111;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .dash-control .term-input {
+    width: 58px; font: inherit; font-size: 15px; font-weight: 900; color: #003f75;
+    text-align: center; padding: 6px 4px;
+    border: 1.5px solid #cfe2ff; border-radius: 8px; background: #fff;
+    -moz-appearance: textfield;
+  }
+  .dash-control .term-input::-webkit-outer-spin-button,
+  .dash-control .term-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .dash-control .term-input:focus { outline: none; border-color: #003f75; background: #eff6ff; }
+  .dash-control .hint { font-size: 12px; color: #666; line-height: 1.4; flex: 1; min-width: 180px; }
+  .dash-control .prefix { font-size: 15px; font-weight: 900; color: #003f75; margin-right: 1px; }
+  /* Toggle switch */
+  .toggle-switch {
+    position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0;
+  }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; cursor: pointer; inset: 0;
+    background: #cbd5e0; border-radius: 24px; transition: background 0.15s ease;
+  }
+  .toggle-slider::before {
+    content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: transform 0.15s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  }
+  .toggle-switch input:checked + .toggle-slider { background: #003f75; }
+  .toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px); }
+  .dash-control .disabled-field { opacity: 0.4; pointer-events: none; }
+
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: #fff; font-size: 12.5px; line-height: 1.38; }
+    .letter-wrapper { width: 100%; max-width: 100%; margin: 0; }
+    .letter-container { box-shadow: none; border-radius: 0; }
+    .letter-header { padding: 4px 6px; }
+    .letter-logo img { max-width: 110px; }
+    .header-meta { font-size: 10.5px; padding-right: 10px; }
+    .header-meta .property { font-size: 12px; }
+    .letter-body { padding: 10px 18px; }
+    .letter-title { font-size: 19px; margin-bottom: 8px; }
+    .greeting { font-size: 13px; margin-bottom: 4px; }
+    .letter-intro { font-size: 12.5px; margin-bottom: 10px; }
+    .lease-bar { padding: 7px 12px; margin-bottom: 10px; }
+    .lease-bar .k { font-size: 10px; }
+    .lease-bar .v { font-size: 12px; }
+
+    .options-grid { gap: 10px; margin-bottom: 10px; }
+    .offer-col { border-radius: 10px; }
+    .offer-col .offer-header { padding: 8px 10px 7px; }
+    .offer-col .offer-eyebrow { font-size: 9.5px; margin-bottom: 2px; }
+    .offer-col .offer-term { font-size: 14px; }
+    .offer-col .offer-term .months-num { font-size: 16px; }
+    .offer-col .offer-subtitle { font-size: 10.5px; margin-top: 2px; }
+    .offer-body { padding: 8px 10px; }
+    .charges-table tr td { padding: 4px 0; font-size: 11.5px; }
+    .charges-table .total-row td { padding-top: 7px; }
+    .charges-table .total-row .label { font-size: 12.5px; }
+    .charges-table .total-row .value { font-size: 14px; }
+
+    .deposit-inline { padding: 8px 12px; margin-bottom: 10px; font-size: 11px; }
+    .card { margin-bottom: 10px; border-radius: 10px; }
+    .card-body { padding: 10px 12px; }
+    .card-title { font-size: 12.5px; margin-bottom: 6px; }
+    .card-list { font-size: 11px; padding-left: 15px; line-height: 1.38; }
+    .card-list li { margin-bottom: 3px; }
+    .letter-footer { padding-top: 8px; margin-top: 4px; }
+    .closing-message { font-size: 11.5px; margin-bottom: 4px; }
+    .footer-contact { font-size: 11px; }
+
+    .dash-control { display: none; }
+
+    @page { margin: 8mm; size: A4; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Simulates the dashboard-side control that will live in the real UI.
+       Change the number to see Option 1's term update across every letter
+       in the batch. (Hidden in print.) -->
+  <div class="dash-control">
+    <span class="dash-eyebrow">Dashboard control</span>
+    <label>
+      <span class="toggle-switch">
+        <input type="checkbox" id="toggle-two-options" />
+        <span class="toggle-slider"></span>
+      </span>
+      Show second option
+    </label>
+    <label>
+      Option 1 term:
+      <input type="number" class="term-input" id="batch-term" value="12" min="1" max="24" />
+      months
+    </label>
+    <label id="bump-field" class="disabled-field">
+      Option 2 rent change:
+      <span class="prefix">$</span>
+      <input type="number" class="term-input" id="batch-bump" value="30" min="-500" max="500" step="5" />
+    </label>
+    <span class="hint">Applies globally to every letter in this batch.</span>
+  </div>
+
+  <div class="letter-wrapper">
+    <div class="letter-container">
+      <div class="letter-header">
+        <div class="letter-logo">
+          <img src="../SNS-letter-logo.jpg" alt="SNS Logo" />
+        </div>
+        <div class="header-meta">
+          <div class="property">The Riverside</div>
+          <div class="date">December 10, 2026</div>
+        </div>
+      </div>
+      <div class="letter-body">
+        <div class="letter-title">Renewal Letter</div>
+        <div class="greeting">Dear Jane,</div>
+        <div class="letter-intro">
+          Thank you for making <strong>The Riverside</strong> your home. We'd love for
+          you to continue calling us home after your current lease expires on
+          <strong>01/31/2027</strong>. <span data-intro-suffix>Please see our renewal offer for you below.</span>
+        </div>
+        <div class="lease-bar">
+          <div class="item"><span class="k">Resident</span><span class="v">Jane Doe</span></div>
+          <div class="item"><span class="k">Apartment</span><span class="v">Unit 204</span></div>
+          <div class="item"><span class="k">Floorplan</span><span class="v">A2 — 1BR</span></div>
+          <div class="item"><span class="k">Lease Expires</span><span class="v">01/31/2027</span></div>
+        </div>
+
+        <div class="options-grid single" id="options-grid">
+          <!-- OPTION 1 -->
+          <div class="offer-col primary">
+            <div class="offer-header">
+              <h3 class="single-title">Here's our renewal offer for you</h3>
+              <div class="offer-eyebrow">Option 1</div>
+              <div class="offer-term">
+                <span class="months-num" data-option1-term>12</span>-month lease
+              </div>
+              <div class="offer-subtitle">02/01/2027 &ndash; <span data-option1-end>01/31/2028</span></div>
+            </div>
+            <div class="offer-body">
+              <table class="charges-table">
+                <tr class="rent-row"><td class="label">Rent</td><td class="value">$2,180</td></tr>
+                <tr><td class="label">Utility</td><td class="value">$65</td></tr>
+                <tr><td class="label">Valet Trash</td><td class="value">$25</td></tr>
+                <tr><td class="label">Pest Control</td><td class="value">$5</td></tr>
+                <tr><td class="label">Internet</td><td class="value">$50</td></tr>
+                <tr><td class="label">Property's Amenities Fee</td><td class="value">$20</td></tr>
+                <tr class="total-row"><td class="label">Total Monthly</td><td class="value">$2,345</td></tr>
+              </table>
+            </div>
+          </div>
+
+          <!-- OPTION 2 -->
+          <div class="offer-col secondary">
+            <div class="offer-header">
+              <div class="offer-eyebrow">Option 2</div>
+              <div class="offer-term">
+                <span class="months-num">12</span>-month lease
+              </div>
+              <div class="offer-subtitle">02/01/2027 &ndash; 01/31/2028</div>
+            </div>
+            <div class="offer-body">
+              <table class="charges-table">
+                <tr class="rent-row"><td class="label">Rent</td><td class="value" data-option2-rent>$2,210</td></tr>
+                <tr><td class="label">Utility</td><td class="value">$65</td></tr>
+                <tr><td class="label">Valet Trash</td><td class="value">$25</td></tr>
+                <tr><td class="label">Pest Control</td><td class="value">$5</td></tr>
+                <tr><td class="label">Internet</td><td class="value">$50</td></tr>
+                <tr><td class="label">Property's Amenities Fee</td><td class="value">$20</td></tr>
+                <tr class="total-row"><td class="label">Total Monthly</td><td class="value" data-option2-total>$2,375</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="deposit-inline">
+          <span class="item">Security Deposit Held: <strong>$500</strong></span>
+          <span class="item">Required Deposit: <strong>$600</strong></span>
+          <span class="item">Required Addition: <strong>$100</strong></span>
+        </div>
+
+        <div class="card">
+          <div class="card-body">
+            <div class="card-title">Please note</div>
+            <ul class="card-list">
+              <li>The leasing team may require a valid ID and SSN for all leaseholders to complete the renewal.</li>
+              <li>If no lease is signed and no notice to vacate is provided, your lease will automatically convert to month-to-month with the charges above plus a Month-to-Month Fee of $450.</li>
+              <li>Any unpaid balance on your account must be paid in full before the renewal lease can be signed. This offer may be withdrawn at any time by Management prior to both parties' written acceptance and execution.</li>
+              <li>If you choose to move out at the end of your term, please provide at least 60 days written notice to avoid an Insufficient Notice Penalty.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="letter-footer">
+          <div class="closing-message">
+            We appreciate you being part of our community and look forward to your reply.
+          </div>
+          <div class="footer-contact">
+            <div class="property-name">The Riverside</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Simulates the real-dashboard batch control. In production this input
+  // lives in the Renewal Offers popup UI and drives a data attribute on
+  // every letter in the batch before Ctrl+P.
+  (function () {
+    var termInput = document.getElementById('batch-term');
+    var bumpInput = document.getElementById('batch-bump');
+    var toggle = document.getElementById('toggle-two-options');
+    var grid = document.getElementById('options-grid');
+    var bumpField = document.getElementById('bump-field');
+    var introSuffix = document.querySelector('[data-intro-suffix]');
+    // Lease start + default offer rent + non-rent charges for this mockup —
+    // in production these are per-letter from the row data.
+    var LEASE_START = new Date(2027, 1, 1);       // 02/01/2027
+    var RENT_A = 2180;                            // Option 1's rent (sheet's Rent A)
+    var OTHER_CHARGES = 65 + 25 + 5 + 50 + 20;    // utilities + fees = 165
+    function fmtDate(d) {
+      var mm = String(d.getMonth() + 1).padStart(2, '0');
+      var dd = String(d.getDate()).padStart(2, '0');
+      return mm + '/' + dd + '/' + d.getFullYear();
+    }
+    function fmtMoney(n) {
+      return '$' + Math.round(n).toLocaleString('en-US');
+    }
+    function endDate(startDate, months) {
+      var d = new Date(startDate.getFullYear(), startDate.getMonth() + months, startDate.getDate());
+      d.setDate(d.getDate() - 1);
+      return d;
+    }
+    function updateOption1() {
+      var v = parseInt(termInput.value, 10);
+      if (isNaN(v) || v <= 0) return;
+      document.querySelectorAll('[data-option1-term]').forEach(function (el) { el.textContent = String(v); });
+      var endStr = fmtDate(endDate(LEASE_START, v));
+      document.querySelectorAll('[data-option1-end]').forEach(function (el) { el.textContent = endStr; });
+    }
+    function updateOption2() {
+      var b = parseInt(bumpInput.value, 10);
+      if (isNaN(b)) return;
+      var rent = RENT_A + b;
+      var total = rent + OTHER_CHARGES;
+      document.querySelectorAll('[data-option2-rent]').forEach(function (el) { el.textContent = fmtMoney(rent); });
+      document.querySelectorAll('[data-option2-total]').forEach(function (el) { el.textContent = fmtMoney(total); });
+    }
+    function applyMode() {
+      var on = !!(toggle && toggle.checked);
+      if (on) {
+        grid.classList.remove('single');
+        bumpField.classList.remove('disabled-field');
+        if (introSuffix) introSuffix.textContent = 'Please see our two renewal options below.';
+      } else {
+        grid.classList.add('single');
+        bumpField.classList.add('disabled-field');
+        if (introSuffix) introSuffix.textContent = 'Please see our renewal offer for you below.';
+      }
+    }
+    if (termInput) termInput.addEventListener('input', updateOption1);
+    if (bumpInput) bumpInput.addEventListener('input', updateOption2);
+    if (toggle) toggle.addEventListener('change', applyMode);
+    // URL hash #two-options pre-checks the toggle (used by the PDF renderer).
+    if (window.location.hash === '#two-options' && toggle) toggle.checked = true;
+    applyMode();
+  })();
+</script>
+</body>
+</html>

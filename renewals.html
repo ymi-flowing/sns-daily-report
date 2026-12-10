@@ -4438,14 +4438,49 @@ const LETTER_TEMPLATE = `<!DOCTYPE html>
     text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; margin-bottom: 2px;
   }
   .lease-bar .v { font-size: 13px; font-weight: 900; color: #111; }
-  .section-card {
-    border: 1px solid #eee; border-radius: 12px; overflow: hidden;
-    background: #fff; margin-bottom: 16px;
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .options-grid.single { grid-template-columns: 1fr; }
+  .options-grid.single .offer-col.secondary { display: none; }
+  .offer-col {
+    border: 1px solid #e5e5e5; border-radius: 12px; overflow: hidden; background: #fff;
+    display: flex; flex-direction: column;
   }
-  .section-card-header { padding: 12px 14px; background: #fafafa; border-bottom: 1px solid #eee; }
-  .section-card-header h3 { font-size: 15px; font-weight: 900; color: #003f75; margin-bottom: 3px; }
-  .section-card-header .subtitle { font-size: 12px; color: #666; }
-  .section-card-body { padding: 12px 14px; }
+  .offer-col.primary { border-color: #cfe2ff; }
+  .offer-col .offer-header {
+    padding: 12px 14px 10px; background: #fafafa; border-bottom: 1px solid #eee;
+    text-align: center;
+  }
+  .offer-col.primary .offer-header { background: #eff6ff; border-bottom-color: #dbeafe; }
+  .offer-col .offer-eyebrow {
+    display: inline-block;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 1.2px;
+    color: #003f75; text-transform: uppercase; margin-bottom: 4px;
+  }
+  .offer-col.secondary .offer-eyebrow { color: #4a5568; }
+  .offer-col .offer-term {
+    font-size: 15px; font-weight: 900; color: #111; line-height: 1.15;
+    letter-spacing: -0.2px;
+  }
+  .offer-col.primary .offer-term { color: #003f75; }
+  .offer-col .offer-term .months-num { font-size: 18px; }
+  .offer-col .offer-subtitle { font-size: 11.5px; color: #666; margin-top: 4px; }
+  .single-title {
+    display: none; font-size: 15px; font-weight: 900; color: #003f75; margin-bottom: 3px;
+  }
+  .options-grid.single .single-title { display: block; }
+  .options-grid.single .offer-col.primary { border-color: #eee; }
+  .options-grid.single .offer-col.primary .offer-header {
+    background: #fafafa; border-bottom-color: #eee; text-align: left; padding: 12px 14px;
+  }
+  .options-grid.single .offer-eyebrow { display: none; }
+  .options-grid.single .offer-col.primary .offer-term {
+    color: #333; font-size: 12.5px; font-weight: 600;
+  }
+  .options-grid.single .offer-col.primary .offer-term .months-num {
+    font-size: 13px; color: #003f75;
+  }
+  .offer-body { padding: 12px 14px; flex: 1; }
+  body.two-mode .letter-wrapper { width: 720px; }
   .charges-table { width: 100%; border-collapse: collapse; }
   .charges-table tr td { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 13px; }
   .charges-table tr:last-child td { border-bottom: none; }
@@ -4476,43 +4511,63 @@ const LETTER_TEMPLATE = `<!DOCTYPE html>
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     body { background: #fff; font-size: 13px; line-height: 1.4; }
     .letter-wrapper { width: 100%; max-width: 100%; margin: 0; }
+    body.two-mode .letter-wrapper { width: 100%; }
     .letter-container { box-shadow: none; border-radius: 0; }
     .letter-header { padding: 4px 6px; }
     .letter-logo img { max-width: 115px; }
     .header-meta { font-size: 11px; padding-right: 10px; }
     .header-meta .property { font-size: 12.5px; }
     .letter-body { padding: 16px 22px; }
+    body.two-mode .letter-body { padding: 10px 18px; }
     .letter-title { font-size: 22px; margin-bottom: 12px; }
     .greeting { font-size: 14px; margin-bottom: 8px; }
     .letter-intro { font-size: 13.5px; margin-bottom: 14px; }
     .lease-bar { padding: 10px 14px; margin-bottom: 14px; }
     .lease-bar .k { font-size: 11px; }
     .lease-bar .v { font-size: 13px; }
-    .section-card { margin-bottom: 12px; border-radius: 10px; }
-    .section-card-header { padding: 10px 14px; }
-    .section-card-header h3 { font-size: 15px; margin-bottom: 4px; }
-    .section-card-header .subtitle { font-size: 12.5px; }
-    .section-card-body { padding: 11px 14px; }
+    .options-grid { margin-bottom: 12px; gap: 10px; }
+    body.two-mode .options-grid { gap: 10px; margin-bottom: 10px; }
+    .offer-col { border-radius: 10px; }
+    .offer-col .offer-header { padding: 10px 14px; }
+    body.two-mode .offer-col .offer-header { padding: 8px 10px 7px; }
+    body.two-mode .offer-col .offer-eyebrow { font-size: 9.5px; margin-bottom: 2px; }
+    body.two-mode .offer-col .offer-term { font-size: 14px; }
+    body.two-mode .offer-col .offer-term .months-num { font-size: 16px; }
+    body.two-mode .offer-col .offer-subtitle { font-size: 10.5px; margin-top: 2px; }
+    .offer-body { padding: 11px 14px; }
+    body.two-mode .offer-body { padding: 8px 10px; }
+    .single-title { font-size: 15px; margin-bottom: 4px; }
     .charges-table tr td { padding: 6px 0; font-size: 13px; }
+    body.two-mode .charges-table tr td { padding: 4px 0; font-size: 11.5px; }
     .charges-table .total-row td { padding-top: 10px; border-top: 2px solid #003f75; }
+    body.two-mode .charges-table .total-row td { padding-top: 7px; }
     .charges-table .total-row .label { font-size: 14px; }
     .charges-table .total-row .value { font-size: 17px; }
+    body.two-mode .charges-table .total-row .label { font-size: 12.5px; }
+    body.two-mode .charges-table .total-row .value { font-size: 14px; }
     .deposit-inline { margin-top: 10px; padding: 9px 12px; font-size: 12px; }
+    body.two-mode .deposit-inline { padding: 8px 12px; margin-top: 0; margin-bottom: 10px; font-size: 11px; }
     .card { margin-bottom: 10px; border-radius: 10px; }
     .card-body { padding: 12px 14px; }
     .card-title { font-size: 14px; margin-bottom: 8px; }
     .card-list { font-size: 13px; padding-left: 16px; line-height: 1.45; }
+    body.two-mode .card-list { font-size: 11px; line-height: 1.38; }
     .card-list li { margin-bottom: 4px; }
+    body.two-mode .card-list li { margin-bottom: 3px; }
     .letter-footer { padding-top: 10px; margin-top: 6px; }
     .closing-message { font-size: 13px; margin-bottom: 6px; }
     .footer-contact { font-size: 12px; }
     @page { margin: 10mm; size: A4; }
+    body.two-mode { font-size: 12.5px; line-height: 1.38; }
   }
 </style>
 </head>
 <body>
   <div class="letter-wrapper">
-    <div class="letter-container">
+    <div class="letter-container"
+         data-rent-a="{{rent_a_num}}"
+         data-non-rent-charges="{{non_rent_charges_num}}"
+         data-lease-start-iso="{{lease_start_iso}}">
       <div class="letter-header">
         <div class="letter-logo">
           <img src="{{logo_url}}" alt="SNS Logo" />
@@ -4528,7 +4583,7 @@ const LETTER_TEMPLATE = `<!DOCTYPE html>
         <div class="letter-intro">
           Thank you for making <strong>{{property_name}}</strong> your home. We'd love for
           you to continue calling us home after your current lease expires on
-          <strong>{{exp_date}}</strong>. Please see our renewal offer for you below.
+          <strong>{{exp_date}}</strong>. <span data-intro-suffix>Please see our renewal offer for you below.</span>
         </div>
         <div class="lease-bar">
           <div class="item"><span class="k">Resident</span><span class="v">{{resident_name}}</span></div>
@@ -4536,19 +4591,36 @@ const LETTER_TEMPLATE = `<!DOCTYPE html>
           <div class="item"><span class="k">Floorplan</span><span class="v">{{floorplan}}</span></div>
           <div class="item"><span class="k">Lease Expires</span><span class="v">{{exp_date}}</span></div>
         </div>
-        <div class="section-card">
-          <div class="section-card-header">
-            <h3>Here's our renewal offer for you</h3>
-            <div class="subtitle"><strong>12-month</strong> lease beginning on {{lease_start}}.</div>
-          </div>
-          <div class="section-card-body">
-            <table class="charges-table">
+        <div class="options-grid single">
+          <div class="offer-col primary">
+            <div class="offer-header">
+              <h3 class="single-title">Here's our renewal offer for you</h3>
+              <div class="offer-eyebrow">Option 1</div>
+              <div class="offer-term"><span class="months-num" data-option1-term>12</span>-month lease</div>
+              <div class="offer-subtitle">{{lease_start}} &ndash; <span data-option1-end>{{option1_end_default}}</span></div>
+            </div>
+            <div class="offer-body">
+              <table class="charges-table">
 {{charges_rows}}
-              <tr class="total-row"><td class="label">Total Monthly Charges</td><td class="value">{{total_display}}</td></tr>
-            </table>
-{{deposit_block}}
+                <tr class="total-row"><td class="label">Total Monthly</td><td class="value">{{total_display}}</td></tr>
+              </table>
+            </div>
+          </div>
+          <div class="offer-col secondary">
+            <div class="offer-header">
+              <div class="offer-eyebrow">Option 2</div>
+              <div class="offer-term"><span class="months-num">12</span>-month lease</div>
+              <div class="offer-subtitle">{{lease_start}} &ndash; {{option2_end}}</div>
+            </div>
+            <div class="offer-body">
+              <table class="charges-table">
+{{charges_rows_option2}}
+                <tr class="total-row"><td class="label">Total Monthly</td><td class="value" data-option2-total>{{option2_total_display}}</td></tr>
+              </table>
+            </div>
           </div>
         </div>
+{{deposit_block}}
         <div class="card">
           <div class="card-body">
             <div class="card-title">Please note</div>
@@ -4580,19 +4652,28 @@ function firstNameOf(full) {
     if (!full) return '';
     return String(full).trim().split(/\s+/)[0];
 }
-function buildChargesRowsHtml(row) {
+function buildChargesRowsHtml(row, variant) {
+    variant = variant || 'A';
     const prop = row.property;
     const internetLabel = LANDSCAPING_PROPS.has(prop) ? 'Landscaping' : 'Internet';
     const lines = [];
-    const rentDisp = moneyOrBlank(row['Rent A']) || '$0';
-    lines.push(['Rent', rentDisp]);
+    let rentDisp;
+    let rentDataAttr = '';
+    if (variant === 'A') {
+        rentDisp = moneyOrBlank(row['Rent A']) || '$0';
+    } else {
+        const rentA = numOrNull(row['Rent A']) || 0;
+        rentDisp = '$' + (rentA + 30).toLocaleString('en-US');
+        rentDataAttr = ' data-option2-rent';
+    }
+    lines.push({ label: 'Rent', val: rentDisp, dataAttr: rentDataAttr });
     for (const c of OFFER_LETTER_CHARGES) {
         const label = c.key === 'Internet' ? internetLabel : c.label;
         const disp = moneyOrBlank(row[c.key]);
-        if (disp) lines.push([label, disp]);
+        if (disp) lines.push({ label, val: disp, dataAttr: '' });
     }
     return lines
-        .map(([label, val]) => `              <tr><td class="label">${escapeHtml(label)}</td><td class="value">${escapeHtml(val)}</td></tr>`)
+        .map(({ label, val, dataAttr }) => `              <tr><td class="label">${escapeHtml(label)}</td><td class="value"${dataAttr}>${escapeHtml(val)}</td></tr>`)
         .join('\n');
 }
 function buildDepositBlockHtml(row) {
@@ -4647,6 +4728,21 @@ function buildLetterContext(row) {
     const resident = (row['Resident Name'] || '').toString().trim();
     const expDate = parseExpDateForLetter(row);
     const leaseStart = expDate ? new Date(expDate.getTime() + 86400000) : null;
+    const rentANum = numOrNull(row['Rent A']) || 0;
+    const totalANum = numOrNull(row['Total Offer A']) || 0;
+    const nonRentNum = Math.max(0, totalANum - rentANum);
+    // Default term for the editable Option 1 = 12 months; Option 2 is always 12.
+    const endFrom = (startDate, months) => {
+        if (!startDate) return '';
+        const d = new Date(startDate.getFullYear(), startDate.getMonth() + months, startDate.getDate());
+        d.setDate(d.getDate() - 1);
+        return fmtMDY(d);
+    };
+    const option1EndDefault = endFrom(leaseStart, 12);
+    const option2End = endFrom(leaseStart, 12);
+    const option2RentNum = rentANum + 30;
+    const option2TotalNum = option2RentNum + nonRentNum;
+    const fmtMoney = n => '$' + Math.round(n).toLocaleString('en-US');
     return {
         logo_url:      window.location.origin + '/SNS-letter-logo.jpg',
         property_name: propertyName,
@@ -4657,10 +4753,17 @@ function buildLetterContext(row) {
         floorplan:     String(row['Floorplan'] ?? ''),
         exp_date:      expDate ? fmtMDY(expDate) : '',
         lease_start:   leaseStart ? fmtMDY(leaseStart) : '',
+        lease_start_iso: leaseStart ? leaseStart.toISOString().slice(0, 10) : '',
         month_label:   expDate ? expDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '',
         total_display: moneyOrBlank(row['Total Offer A']) || '$0',
-        charges_rows:  buildChargesRowsHtml(row),
+        charges_rows:  buildChargesRowsHtml(row, 'A'),
+        charges_rows_option2: buildChargesRowsHtml(row, 'B'),
         deposit_block: buildDepositBlockHtml(row),
+        rent_a_num:    String(rentANum),
+        non_rent_charges_num: String(nonRentNum),
+        option1_end_default: option1EndDefault,
+        option2_end:   option2End,
+        option2_total_display: fmtMoney(option2TotalNum),
     };
 }
 function fillLetterTemplate(ctx) {
@@ -4670,9 +4773,140 @@ function fillLetterTemplate(ctx) {
     }
     return s;
 }
+// Dashboard-control strip injected above the letter(s) in preview windows.
+// Lives outside the .letter-container so it hides cleanly on print and the
+// single global control applies to every letter in a batch.
+const DASH_CONTROL_CSS = `<style>
+  .dash-control {
+    width: 720px; max-width: 100%; margin: 24px auto 16px;
+    padding: 14px 18px; background: #fff; border: 1px solid #e5e5e5;
+    border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  .dash-control .dash-eyebrow {
+    display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px;
+    color: #4a5568; text-transform: uppercase;
+    background: #edf2f7; border-radius: 10px; padding: 3px 9px;
+  }
+  .dash-control label {
+    font-size: 13px; font-weight: 700; color: #111;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .dash-control .term-input {
+    width: 58px; font: inherit; font-size: 15px; font-weight: 900; color: #003f75;
+    text-align: center; padding: 6px 4px;
+    border: 1.5px solid #cfe2ff; border-radius: 8px; background: #fff;
+    -moz-appearance: textfield;
+  }
+  .dash-control .term-input::-webkit-outer-spin-button,
+  .dash-control .term-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .dash-control .term-input:focus { outline: none; border-color: #003f75; background: #eff6ff; }
+  .dash-control .prefix { font-size: 15px; font-weight: 900; color: #003f75; margin-right: 1px; }
+  .dash-control .disabled-field { opacity: 0.4; pointer-events: none; }
+  .toggle-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; cursor: pointer; inset: 0;
+    background: #cbd5e0; border-radius: 24px; transition: background 0.15s ease;
+  }
+  .toggle-slider::before {
+    content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: transform 0.15s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  }
+  .toggle-switch input:checked + .toggle-slider { background: #003f75; }
+  .toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px); }
+  @media print { .dash-control { display: none !important; } }
+</style>`;
+
+const DASH_CONTROL_HTML = `<div class="dash-control no-print">
+  <span class="dash-eyebrow">Dashboard control</span>
+  <label>
+    <span class="toggle-switch">
+      <input type="checkbox" id="toggle-two-options" />
+      <span class="toggle-slider"></span>
+    </span>
+    Show second option
+  </label>
+  <label>
+    Option 1 term:
+    <input type="number" class="term-input" id="batch-term" value="12" min="1" max="24" />
+    months
+  </label>
+  <label id="bump-field" class="disabled-field">
+    Option 2 rent change:
+    <span class="prefix">$</span>
+    <input type="number" class="term-input" id="batch-bump" value="30" min="-500" max="500" step="5" />
+  </label>
+</div>`;
+
+const DASH_CONTROL_JS = `<script>
+(function () {
+  var toggleEl = document.getElementById('toggle-two-options');
+  var termInput = document.getElementById('batch-term');
+  var bumpInput = document.getElementById('batch-bump');
+  var bumpField = document.getElementById('bump-field');
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtDate(d) { return pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + '/' + d.getFullYear(); }
+  function fmtMoney(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+  function endDate(startDate, months) {
+    var d = new Date(startDate.getFullYear(), startDate.getMonth() + months, startDate.getDate());
+    d.setDate(d.getDate() - 1);
+    return d;
+  }
+  function parseIsoDate(iso) {
+    if (!iso) return null;
+    var parts = iso.split('-');
+    if (parts.length !== 3) return null;
+    var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function recomputeAll() {
+    var term = parseInt(termInput && termInput.value, 10);
+    var bump = parseInt(bumpInput && bumpInput.value, 10);
+    if (isNaN(term) || term <= 0) term = 12;
+    if (isNaN(bump)) bump = 30;
+    document.querySelectorAll('.letter-container').forEach(function (container) {
+      var rentA = parseFloat(container.getAttribute('data-rent-a')) || 0;
+      var nonRent = parseFloat(container.getAttribute('data-non-rent-charges')) || 0;
+      var startIso = container.getAttribute('data-lease-start-iso');
+      var start = parseIsoDate(startIso);
+      container.querySelectorAll('[data-option1-term]').forEach(function (el) { el.textContent = String(term); });
+      if (start) {
+        var endStr = fmtDate(endDate(start, term));
+        container.querySelectorAll('[data-option1-end]').forEach(function (el) { el.textContent = endStr; });
+      }
+      var rent2 = rentA + bump;
+      var total2 = rent2 + nonRent;
+      container.querySelectorAll('[data-option2-rent]').forEach(function (el) { el.textContent = fmtMoney(rent2); });
+      container.querySelectorAll('[data-option2-total]').forEach(function (el) { el.textContent = fmtMoney(total2); });
+    });
+  }
+  function applyMode() {
+    var on = !!(toggleEl && toggleEl.checked);
+    document.body.classList.toggle('two-mode', on);
+    document.querySelectorAll('.options-grid').forEach(function (grid) { grid.classList.toggle('single', !on); });
+    if (bumpField) bumpField.classList.toggle('disabled-field', !on);
+    document.querySelectorAll('[data-intro-suffix]').forEach(function (el) {
+      el.textContent = on ? 'Please see our two renewal options below.' : 'Please see our renewal offer for you below.';
+    });
+  }
+  if (termInput) termInput.addEventListener('input', recomputeAll);
+  if (bumpInput) bumpInput.addEventListener('input', recomputeAll);
+  if (toggleEl) toggleEl.addEventListener('change', applyMode);
+  applyMode();
+  recomputeAll();
+})();
+<\/script>`;
+
 function openOfferLetter(row) {
     const ctx = buildLetterContext(row);
-    const html = fillLetterTemplate(ctx);
+    let html = fillLetterTemplate(ctx);
+    // Inject the dashboard-control strip + its CSS/JS into the single-letter preview.
+    html = html.replace('</head>', DASH_CONTROL_CSS + '</head>');
+    html = html.replace(/<body([^>]*)>/i, '<body$1>' + DASH_CONTROL_HTML);
+    html = html.replace('</body>', DASH_CONTROL_JS + '</body>');
     const w = window.open('', '_blank');
     if (!w) { alert('Pop-up blocked. Allow pop-ups for this site to preview the letter.'); return; }
     w.document.open();
@@ -4730,6 +4964,7 @@ function openBulkLetters(rows) {
 <meta charset="UTF-8" />
 <title>Renewal Letters — ${rows.length} residents</title>
 ${style}
+${DASH_CONTROL_CSS}
 <style>
   @media print { .no-print { display: none !important; } }
   body {
@@ -4915,6 +5150,8 @@ ${style}
     <button class="btn btn-primary" onclick="window.print()">Print</button>
   </div>
 </div>
+
+${DASH_CONTROL_HTML}
 
 <div class="send-log no-print" id="send-log"></div>
 
@@ -5174,6 +5411,7 @@ async function retryFailed() {
   }
 }
 <\/script>
+${DASH_CONTROL_JS}
 </body>
 </html>`;
     const w = window.open('', '_blank');
