@@ -48,10 +48,6 @@
       "firstSeen": "2026-12-10",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
     },
-    "ORT|ntvList|ceef0e57-a9ef-4ff8-9682-b22ef194c51a": {
-      "firstSeen": "2026-12-10",
-      "lastMsg": "Past Move-Out Date"
-    },
     "ORT|pendingMoRecoList|6ee5f908-e7d8-4964-92ff-6956af9c6948": {
       "firstSeen": "2026-12-08",
       "lastMsg": "No reconciliation 5d after move-out"
@@ -63,14 +59,6 @@
     "ROP|insufficientNoticeList|7300837e-3331-4977-a079-c79c49fa1e29": {
       "firstSeen": "2026-12-10",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
-    },
-    "ROP|insufficientNoticeList|af1947e9-f2c6-4bef-b72d-51c8b0d56c4f": {
-      "firstSeen": "2026-12-08",
-      "lastMsg": "Lease ends in 57d \u2014 renewal not signed"
-    },
-    "TV|ntvList|c0814b7d-ae6b-4a02-a519-509d2182e324": {
-      "firstSeen": "2026-12-09",
-      "lastMsg": "5 business days to get ready"
     }
   },
   "updated": "2026-12-10"
