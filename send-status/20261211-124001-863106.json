@@ -2,7 +2,7 @@
   "runId": "20261211-124001-863106",
   "startedAt": "2026-12-11T12:40:37",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 17,
   "sent": [
     {
@@ -134,9 +134,49 @@
       "detail": "",
       "attachment": "The Mustang - Mar 2027 - 20501.pdf",
       "at": "2026-12-11T12:41:40"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10802",
+      "resident": "Alexander Cowley",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10802.pdf",
+      "at": "2026-12-11T12:41:44"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "20505",
+      "resident": "Wren Wilson",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 20505.pdf",
+      "at": "2026-12-11T12:41:47"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10906",
+      "resident": "Henry Neace",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10906.pdf",
+      "at": "2026-12-11T12:41:50"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "11207",
+      "resident": "Matthew Vila",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 11207.pdf",
+      "at": "2026-12-11T12:41:53"
     }
   ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:41:53"
 }
