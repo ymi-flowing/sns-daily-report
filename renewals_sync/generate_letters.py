@@ -123,16 +123,19 @@ def num(v):
         return None
 
 
-def build_charges_rows(row_dict: dict, abbr: str) -> str:
+def build_charges_rows(row_dict: dict, abbr: str, rent_override: float | None = None) -> str:
     """
     Build HTML table rows for charges. Skip any charge that's $0/blank.
-    Rent (col P) is always shown even if 0.
+    Rent is always shown even if 0. If rent_override is given it replaces the
+    Rent A value (used for Option 2's bumped rent).
     """
     z_label = "Landscaping" if abbr in LANDSCAPING_PROPS else "Internet"
 
     lines: list[tuple[str, str]] = []
-    # (label, sheet col header)
-    rent_disp = money(row_dict.get("Rent A")) or "$0"
+    if rent_override is not None:
+        rent_disp = "${:,.0f}".format(rent_override) if rent_override else "$0"
+    else:
+        rent_disp = money(row_dict.get("Rent A")) or "$0"
     lines.append(("Rent", rent_disp))
 
     for label, header in [
@@ -157,23 +160,43 @@ def build_charges_rows(row_dict: dict, abbr: str) -> str:
     return "\n".join(html)
 
 
+def end_date_for(start: datetime, months: int) -> str:
+    """Return MM/DD/YYYY = start + N months - 1 day."""
+    y = start.year + (start.month - 1 + months) // 12
+    m = (start.month - 1 + months) % 12 + 1
+    d = start.day
+    # Clamp to month-end if needed (e.g. start=Jan 31, +1mo -> Feb 28).
+    try:
+        ed = datetime(y, m, d) - timedelta(days=1)
+    except ValueError:
+        # Day out of range — step back until valid.
+        for dd in range(d, 0, -1):
+            try:
+                ed = datetime(y, m, dd) - timedelta(days=1)
+                break
+            except ValueError:
+                continue
+    return ed.strftime("%m/%d/%Y")
+
+
 def build_deposit_block(row_dict: dict) -> str:
     """
-    Return the deposit-inline HTML block iff 'Deposit D' > 0; else empty string.
+    Always show Deposit Held + Required Deposit. Append Required Addition
+    only when 'Deposit D' > 0.
     """
-    dep_addition = num(row_dict.get("Deposit D"))
-    if not dep_addition or dep_addition <= 0:
-        return ""
     held = money(row_dict.get("Deposit")) or "$0"
     required = money(row_dict.get("R Deposit")) or "$0"
-    addition = money(row_dict.get("Deposit D")) or "$0"
-    return (
-        '            <div class="deposit-inline">\n'
-        f'              <span class="item">Security Deposit Held: <strong>{held}</strong></span>\n'
-        f'              <span class="item">Required Deposit: <strong>{required}</strong></span>\n'
-        f'              <span class="item">Required Addition: <strong>{addition}</strong></span>\n'
-        '            </div>'
-    )
+    items = [
+        f'              <span class="item">Security Deposit Held: <strong>{held}</strong></span>',
+        f'              <span class="item">Required Deposit: <strong>{required}</strong></span>',
+    ]
+    dep_addition = num(row_dict.get("Deposit D"))
+    if dep_addition and dep_addition > 0:
+        addition = money(row_dict.get("Deposit D")) or "$0"
+        items.append(
+            f'              <span class="item">Required Addition: <strong>{addition}</strong></span>'
+        )
+    return '            <div class="deposit-inline">\n' + "\n".join(items) + "\n            </div>"
 
 
 def first_name_of(full: str) -> str:
@@ -182,9 +205,20 @@ def first_name_of(full: str) -> str:
     return str(full).strip().split(" ")[0]
 
 
+LOGO_URL = "https://www.dropbox.com/scl/fi/8i6y3e0lnjhm65s2ymhr9/SNS.jpg?rlkey=6ca6wtkxp5hr4l16ppu9hkj1z&raw=1"
+
+
 def row_context(row_dict: dict, abbr: str, property_name: str,
-                header_date_str: str, year: int, month: int) -> dict | None:
-    """Return the template context dict, or None if the row is unrenderable."""
+                header_date_str: str, year: int, month: int,
+                two_options: bool = False,
+                option1_term: int = 12,
+                option2_bump: float = 30.0) -> dict | None:
+    """Return the template context dict, or None if the row is unrenderable.
+
+    two_options: if True, render Option 1 + Option 2 side-by-side.
+    option1_term: months for Option 1 lease (applied in both modes).
+    option2_bump: $ added to Rent A for Option 2's rent (only used when two_options).
+    """
     unit = str(row_dict.get("Unit", "")).strip()
     resident = str(row_dict.get("Resident Name", "")).strip()
     floorplan = str(row_dict.get("Floorplan", "")).strip()
@@ -195,11 +229,37 @@ def row_context(row_dict: dict, abbr: str, property_name: str,
     if not exp_dt:
         return None
     exp_str = exp_dt.strftime("%m/%d/%Y")
-    lease_start = (exp_dt + timedelta(days=1)).strftime("%m/%d/%Y")
+    lease_start_dt = exp_dt + timedelta(days=1)
+    lease_start = lease_start_dt.strftime("%m/%d/%Y")
+
+    rent_a = num(row_dict.get("Rent A")) or 0.0
+    total_a = num(row_dict.get("Total Offer A")) or 0.0
+    non_rent = max(0.0, total_a - rent_a)
 
     total_display = money(row_dict.get("Total Offer A")) or "$0"
 
+    # Option 2 (two-mode only) = Rent A + bump, same non-rent charges.
+    option2_rent = rent_a + option2_bump
+    option2_total = option2_rent + non_rent
+    option2_total_display = "${:,.0f}".format(option2_total) if option2_total else "$0"
+
+    option1_end = end_date_for(lease_start_dt, option1_term)
+    option2_end = end_date_for(lease_start_dt, 12)
+
+    if two_options:
+        body_class_attr = ' class="two-mode"'
+        options_grid_class = "options-grid"
+        intro_suffix = "Please see our two renewal options below."
+        charges_rows_option2 = build_charges_rows(row_dict, abbr, rent_override=option2_rent)
+    else:
+        body_class_attr = ""
+        options_grid_class = "options-grid single"
+        intro_suffix = "Please see our renewal offer for you below."
+        # Keep Option 2 placeholders filled (hidden by CSS) so render is consistent.
+        charges_rows_option2 = build_charges_rows(row_dict, abbr, rent_override=option2_rent)
+
     return {
+        "logo_url":      LOGO_URL,
         "property_name": property_name,
         "header_date":   header_date_str,
         "first_name":    first_name_of(resident),
@@ -209,9 +269,17 @@ def row_context(row_dict: dict, abbr: str, property_name: str,
         "exp_date":      exp_str,
         "lease_start":   lease_start,
         "month_label":   datetime(year, month, 1).strftime("%b %Y"),
-        "charges_rows":  build_charges_rows(row_dict, abbr),
-        "deposit_block": build_deposit_block(row_dict),
-        "total_display": total_display,
+        "body_class_attr":      body_class_attr,
+        "options_grid_class":   options_grid_class,
+        "intro_suffix":         intro_suffix,
+        "option1_months":       str(option1_term),
+        "option1_end":          option1_end,
+        "option2_end":          option2_end,
+        "charges_rows":         build_charges_rows(row_dict, abbr),
+        "charges_rows_option2": charges_rows_option2,
+        "total_display":        total_display,
+        "option2_total_display": option2_total_display,
+        "deposit_block":        build_deposit_block(row_dict),
     }
 
 
@@ -272,7 +340,10 @@ def load_month_rows(abbr: str, year: int, month: int) -> tuple[list[dict], dict]
 
 def generate(abbr: str, year: int, month: int,
              units: list[str] | None = None,
-             out_root: Path | None = None) -> int:
+             out_root: Path | None = None,
+             two_options: bool = False,
+             option1_term: int = 12,
+             option2_bump: float = 30.0) -> int:
     property_name = PROPERTY_NAMES.get(abbr)
     if not property_name:
         print(f"ERROR: unknown property abbr '{abbr}' — extend PROPERTY_NAMES in letter_config.py")
@@ -314,7 +385,12 @@ def generate(abbr: str, year: int, month: int,
         page.emulate_media(media="print")
 
         for r in rows:
-            ctx = row_context(r, abbr, property_name, header_date_str, year, month)
+            ctx = row_context(
+                r, abbr, property_name, header_date_str, year, month,
+                two_options=two_options,
+                option1_term=option1_term,
+                option2_bump=option2_bump,
+            )
             if not ctx:
                 skipped.append(f"unit {r.get('Unit', '?')}: missing data")
                 continue
@@ -367,6 +443,12 @@ def main() -> int:
                     help="Comma-separated unit numbers to filter (default: all eligible)")
     ap.add_argument("--out-dir", default="",
                     help="Root output directory (default: <project>/Generated Letters)")
+    ap.add_argument("--two-options", action="store_true",
+                    help="Render Option 1 + Option 2 side-by-side.")
+    ap.add_argument("--option1-term", type=int, default=12,
+                    help="Months for Option 1 lease (default 12).")
+    ap.add_argument("--option2-bump", type=float, default=30.0,
+                    help="$ added to Rent A for Option 2 (default 30).")
     args = ap.parse_args()
     try:
         target = datetime.strptime(args.month, "%Y-%m")
@@ -376,7 +458,10 @@ def main() -> int:
     units = [u.strip() for u in args.units.split(",") if u.strip()] or None
     out_root = Path(args.out_dir).expanduser().resolve() if args.out_dir else None
     return generate(args.abbr.upper(), target.year, target.month,
-                    units=units, out_root=out_root)
+                    units=units, out_root=out_root,
+                    two_options=args.two_options,
+                    option1_term=args.option1_term,
+                    option2_bump=args.option2_bump)
 
 
 if __name__ == "__main__":

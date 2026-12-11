@@ -1019,6 +1019,10 @@
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6M9.5 8.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
                 Invoices
             </a>
+            <a href="delinquency.html" class="app-tab" title="Delinquency Dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                Delinquency
+            </a>
         </div>
     </nav>
 
@@ -4678,14 +4682,18 @@ function buildChargesRowsHtml(row, variant) {
 }
 function buildDepositBlockHtml(row) {
     const addition = numOrNull(row['Deposit D']);
-    if (!addition || addition <= 0) return '';
     const held = moneyOrBlank(row['Deposit']) || '$0';
     const required = moneyOrBlank(row['R Deposit']) || '$0';
-    const add = moneyOrBlank(row['Deposit D']) || '$0';
+    const items = [
+        `<span class="item">Security Deposit Held: <strong>${escapeHtml(held)}</strong></span>`,
+        `<span class="item">Required Deposit: <strong>${escapeHtml(required)}</strong></span>`,
+    ];
+    if (addition && addition > 0) {
+        const add = moneyOrBlank(row['Deposit D']) || '$0';
+        items.push(`<span class="item">Required Addition: <strong>${escapeHtml(add)}</strong></span>`);
+    }
     return `            <div class="deposit-inline">
-              <span class="item">Security Deposit Held: <strong>${escapeHtml(held)}</strong></span>
-              <span class="item">Required Deposit: <strong>${escapeHtml(required)}</strong></span>
-              <span class="item">Required Addition: <strong>${escapeHtml(add)}</strong></span>
+              ${items.join('\n              ')}
             </div>`;
 }
 function fmtMDY(d) {
@@ -5228,9 +5236,19 @@ function startSend(dryRun) {
   icon.className = 'mode-icon' + (dryRun ? ' dry' : '');
   icon.textContent = dryRun ? '⏸' : '✉';
   document.getElementById('confirm-title').textContent = dryRun ? 'Dry-run' : 'Confirm live send';
-  document.getElementById('confirm-text').textContent = dryRun
+  const toggleEl = document.getElementById('toggle-two-options');
+  const termEl = document.getElementById('batch-term');
+  const bumpEl = document.getElementById('batch-bump');
+  const twoOptions = !!(toggleEl && toggleEl.checked);
+  const term = parseInt(termEl && termEl.value, 10) || 12;
+  const bump = parseFloat(bumpEl && bumpEl.value);
+  const modeDesc = twoOptions
+    ? ('2-option letter (' + term + '-month Option 1 · +$' + (isNaN(bump) ? 30 : bump) + ' Option 2)')
+    : ('1-option letter (' + term + '-month lease)');
+  const base = dryRun
     ? 'Stage every letter in ResMan without clicking Send. Nothing is actually mailed.'
     : 'Send ' + CURRENT_LETTERS.length + ' letter' + (CURRENT_LETTERS.length !== 1 ? 's' : '') + ' via ResMan. This cannot be undone.';
+  document.getElementById('confirm-text').textContent = base + ' Mode: ' + modeDesc + '.';
   document.getElementById('confirm-props').innerHTML = propHtml;
   document.getElementById('confirm-go').textContent = dryRun ? 'Start dry-run' : 'Send live';
   document.getElementById('confirm-modal').style.display = 'flex';
@@ -5248,7 +5266,19 @@ async function dispatchSend() {
   document.getElementById('send-log').style.display = 'block';
   document.getElementById('send-log').innerHTML = '';
   POLL_SEEN = { sent: 0, staged: 0, failed: 0 };
-  appendLog('info', 'Dispatching batch (' + CURRENT_LETTERS.length + ' letters, ' + (CURRENT_DRY ? 'DRY-RUN' : 'LIVE') + ')...');
+  // Read current state of the dashboard-control strip on this bulk-letters page.
+  // Server-side generator re-renders the letter in the same mode.
+  const toggleEl = document.getElementById('toggle-two-options');
+  const termEl = document.getElementById('batch-term');
+  const bumpEl = document.getElementById('batch-bump');
+  const twoOptions = !!(toggleEl && toggleEl.checked);
+  let option1Term = parseInt(termEl && termEl.value, 10);
+  if (isNaN(option1Term) || option1Term <= 0) option1Term = 12;
+  let option2Bump = parseFloat(bumpEl && bumpEl.value);
+  if (isNaN(option2Bump)) option2Bump = 30;
+  appendLog('info', 'Dispatching batch (' + CURRENT_LETTERS.length + ' letters, ' + (CURRENT_DRY ? 'DRY-RUN' : 'LIVE') +
+    ', mode=' + (twoOptions ? '2-OPTION' : '1-OPTION') + ', term=' + option1Term + 'mo' +
+    (twoOptions ? ', bump=$' + option2Bump : '') + ')...');
   try {
     const r = await fetch('/api/trigger_send_letters', {
       method: 'POST',
@@ -5256,6 +5286,9 @@ async function dispatchSend() {
       body: JSON.stringify({
         password: EDIT_PWD,
         dryRun: CURRENT_DRY,
+        twoOptions: twoOptions,
+        option1Term: option1Term,
+        option2Bump: option2Bump,
         letters: CURRENT_LETTERS,
       }),
     });

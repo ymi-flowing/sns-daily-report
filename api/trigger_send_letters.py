@@ -7,6 +7,9 @@ Body:
   {
     "password": "Tali124$",
     "dryRun":   true | false,
+    "twoOptions":  true | false,   // optional, default false
+    "option1Term": 12,             // optional, default 12
+    "option2Bump": 30,             // optional, default 30
     "letters":  [
       {"property": "49THSTR", "month": "2026-12", "unit": "1015",
        "resident": "Jane Doe"},
@@ -110,9 +113,21 @@ class handler(BaseHTTPRequestHandler):
 
         run_id = _new_run_id()
         dry_run = bool(body.get("dryRun", False))
+        two_options = bool(body.get("twoOptions", False))
+        try:
+            option1_term = int(body.get("option1Term", 12) or 12)
+        except (TypeError, ValueError):
+            option1_term = 12
+        try:
+            option2_bump = float(body.get("option2Bump", 30) or 30)
+        except (TypeError, ValueError):
+            option2_bump = 30.0
         client_payload = {
             "runId": run_id,
             "dryRun": dry_run,
+            "twoOptions": two_options,
+            "option1Term": option1_term,
+            "option2Bump": option2_bump,
             "letters": normed,
         }
 

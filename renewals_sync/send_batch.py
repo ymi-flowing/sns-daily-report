@@ -67,6 +67,12 @@ def main() -> int:
     run_id = batch.get("runId", "")
     letters = batch.get("letters", [])
     dry_run = bool(args.dry_run or batch.get("dryRun"))
+    two_options = bool(batch.get("twoOptions", False))
+    option1_term = int(batch.get("option1Term", 12) or 12)
+    try:
+        option2_bump = float(batch.get("option2Bump", 30) or 30)
+    except (TypeError, ValueError):
+        option2_bump = 30.0
     if not run_id or not letters:
         print("ERROR: batch missing runId or letters", flush=True)
         return 2
@@ -78,7 +84,8 @@ def main() -> int:
     pdf_root = Path(args.pdf_root).expanduser().resolve() if args.pdf_root else (HERE / "generated-letters")
 
     groups = group_letters(letters)
-    print(f"=== send_batch: runId={run_id} dryRun={dry_run} ===", flush=True)
+    print(f"=== send_batch: runId={run_id} dryRun={dry_run} "
+          f"twoOptions={two_options} option1Term={option1_term} option2Bump=${option2_bump} ===", flush=True)
     print(f"Groups: {len(groups)}  Total letters: {len(letters)}", flush=True)
 
     overall_rc = 0
@@ -96,6 +103,9 @@ def main() -> int:
             prop, dt.year, dt.month,
             units=units,
             out_root=pdf_root,
+            two_options=two_options,
+            option1_term=option1_term,
+            option2_bump=option2_bump,
         )
         if gen_rc not in (0, 1):
             print(f"  generate_letters returned rc={gen_rc}; skipping send", flush=True)

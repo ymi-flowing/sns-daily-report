@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "renewals_sync/letter_template.html"
+        ],
+        "createdAt": "2026-12-11T12:02:38.837Z",
+        "reason": "print-only PDF document: body.two-mode print CSS mirrors the approved preview (12.5/11.5px) to fit two charge tables on one A4 page at 10mm margins. User confirmed two-option defaults in this session."
+      }
+    ]
+  }
+}
