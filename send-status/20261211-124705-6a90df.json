@@ -2,7 +2,7 @@
   "runId": "20261211-124705-6a90df",
   "startedAt": "2026-12-11T12:48:04",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 8,
   "sent": [
     {
@@ -54,6 +54,26 @@
       "detail": "",
       "attachment": "The Mustang - Mar 2027 - 10501.pdf",
       "at": "2026-12-11T12:49:05"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10401",
+      "resident": "Logan Hill",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10401.pdf",
+      "at": "2026-12-11T12:49:08"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10309",
+      "resident": "Richie Rivera",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10309.pdf",
+      "at": "2026-12-11T12:49:11"
     }
   ],
   "staged": [],
@@ -69,5 +89,5 @@
       "at": "2026-12-11T12:48:48"
     }
   ],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:49:11"
 }
