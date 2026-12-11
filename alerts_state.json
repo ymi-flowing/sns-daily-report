@@ -32,9 +32,9 @@
       "firstSeen": "2026-12-11",
       "lastMsg": "Pending applicant in a real unit"
     },
-    "EAST|vacantLeasedList|af98c8c0-4ca8-4f3b-baf3-3f90bda781f0": {
+    "MOC|ntvList|ed2abd23-4472-40c6-8d04-b02003eb06b8": {
       "firstSeen": "2026-12-11",
-      "lastMsg": "Past Move-In Date"
+      "lastMsg": "5 business days to get ready"
     },
     "MOC|vacantLeasedList|df32dced-14c2-4ac4-bb71-e40b24748337": {
       "firstSeen": "2026-12-11",
@@ -55,6 +55,10 @@
     "ORT|insufficientNoticeList|18e7ea37-a02a-4b95-8eb6-576779882c6e": {
       "firstSeen": "2026-12-10",
       "lastMsg": "Lease ends in 58d \u2014 no NTV filed"
+    },
+    "ORT|insufficientNoticeList|fedb72d0-8de1-40b0-80a7-c3892cb20b8d": {
+      "firstSeen": "2026-12-11",
+      "lastMsg": "Lease ends in 32d \u2014 renewal not signed"
     },
     "ROP|insufficientNoticeList|7300837e-3331-4977-a079-c79c49fa1e29": {
       "firstSeen": "2026-12-10",
