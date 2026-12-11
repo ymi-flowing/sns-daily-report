@@ -2,7 +2,7 @@
   "runId": "20261211-121249-96eec6",
   "startedAt": "2026-12-11T12:13:25",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 40,
   "sent": [
     {
@@ -384,9 +384,29 @@
       "detail": "",
       "attachment": "The Villas - Mar 2027 - C043.pdf",
       "at": "2026-12-11T12:15:47"
+    },
+    {
+      "property": "ORT",
+      "month": "2027-03",
+      "unit": "T125",
+      "resident": "Chizoba Mandoli",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Villas - Mar 2027 - T125.pdf",
+      "at": "2026-12-11T12:15:50"
+    },
+    {
+      "property": "ORT",
+      "month": "2027-03",
+      "unit": "T022",
+      "resident": "Nina Senterfitt",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Villas - Mar 2027 - T022.pdf",
+      "at": "2026-12-11T12:15:53"
     }
   ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:15:53"
 }
