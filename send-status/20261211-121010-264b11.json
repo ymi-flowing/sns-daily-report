@@ -4,7 +4,48 @@
   "mode": "live",
   "status": "running",
   "total": 15,
-  "sent": [],
+  "sent": [
+    {
+      "property": "MOC",
+      "month": "2027-03",
+      "unit": "1804",
+      "resident": "Douglas Garcia Rivera",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Morgan - Mar 2027 - 1804.pdf",
+      "at": "2026-12-11T12:11:06"
+    },
+    {
+      "property": "MOC",
+      "month": "2027-03",
+      "unit": "2506",
+      "resident": "Yonathan Quintanilla Hernandez",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Morgan - Mar 2027 - 2506.pdf",
+      "at": "2026-12-11T12:11:09"
+    },
+    {
+      "property": "MOC",
+      "month": "2027-03",
+      "unit": "1108",
+      "resident": "Raymisha Smalls",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Morgan - Mar 2027 - 1108.pdf",
+      "at": "2026-12-11T12:11:12"
+    },
+    {
+      "property": "MOC",
+      "month": "2027-03",
+      "unit": "1107",
+      "resident": "Kristell Burgos",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Morgan - Mar 2027 - 1107.pdf",
+      "at": "2026-12-11T12:11:15"
+    }
+  ],
   "staged": [],
   "failed": [],
   "completedAt": null
