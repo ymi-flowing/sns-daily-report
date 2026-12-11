@@ -44,6 +44,56 @@
       "detail": "",
       "attachment": "Arbor Place - Mar 2027 - 091.pdf",
       "at": "2026-12-11T12:06:34"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "001",
+      "resident": "Faith Abraham",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 001.pdf",
+      "at": "2026-12-11T12:06:37"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "203",
+      "resident": "Katelyn Floyd",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 203.pdf",
+      "at": "2026-12-11T12:06:40"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "119",
+      "resident": "Hilary Davis",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 119.pdf",
+      "at": "2026-12-11T12:06:43"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "032",
+      "resident": "Jose Diaz Lopez",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 032.pdf",
+      "at": "2026-12-11T12:06:46"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "192",
+      "resident": "Marisleidy Alvarez Turino",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 192.pdf",
+      "at": "2026-12-11T12:06:49"
     }
   ],
   "staged": [],
