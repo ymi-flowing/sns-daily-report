@@ -4,7 +4,38 @@
   "mode": "live",
   "status": "running",
   "total": 17,
-  "sent": [],
+  "sent": [
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "09A1",
+      "resident": "Darlyn Ravelo",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 09A1.pdf",
+      "at": "2026-12-11T12:08:25"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "07C2",
+      "resident": "Yves Colas",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 07C2.pdf",
+      "at": "2026-12-11T12:08:29"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "71C2",
+      "resident": "Solveig Kirker",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 71C2.pdf",
+      "at": "2026-12-11T12:08:32"
+    }
+  ],
   "staged": [],
   "failed": [],
   "completedAt": null
