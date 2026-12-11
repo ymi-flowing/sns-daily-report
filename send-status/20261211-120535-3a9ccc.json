@@ -4,7 +4,48 @@
   "mode": "live",
   "status": "running",
   "total": 16,
-  "sent": [],
+  "sent": [
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "117",
+      "resident": "Tahsiah Case",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 117.pdf",
+      "at": "2026-12-11T12:06:24"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "054",
+      "resident": "sreykoum thia",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 054.pdf",
+      "at": "2026-12-11T12:06:27"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "196",
+      "resident": "Guerda Civil",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 196.pdf",
+      "at": "2026-12-11T12:06:31"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "091",
+      "resident": "Aaron Moore",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 091.pdf",
+      "at": "2026-12-11T12:06:34"
+    }
+  ],
   "staged": [],
   "failed": [],
   "completedAt": null
