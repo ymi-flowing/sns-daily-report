@@ -1,0 +1,22 @@
+{
+  "runId": "20261211-124921-516f4e",
+  "startedAt": "2026-12-11T12:52:02",
+  "mode": "live",
+  "status": "complete",
+  "total": 1,
+  "sent": [
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10211",
+      "resident": "Jennifer Loynes",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10211.pdf",
+      "at": "2026-12-11T12:52:15"
+    }
+  ],
+  "staged": [],
+  "failed": [],
+  "completedAt": "2026-12-11T12:52:15"
+}
