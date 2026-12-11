@@ -4,7 +4,58 @@
   "mode": "live",
   "status": "running",
   "total": 10,
-  "sent": [],
+  "sent": [
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "311",
+      "resident": "Donovan Parry",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 311.pdf",
+      "at": "2026-12-11T12:36:31"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "605",
+      "resident": "Lashann Coleman",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 605.pdf",
+      "at": "2026-12-11T12:36:34"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "811",
+      "resident": "Stephen Monahan",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 811.pdf",
+      "at": "2026-12-11T12:36:37"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "508",
+      "resident": "Michael Miller",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 508.pdf",
+      "at": "2026-12-11T12:36:39"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "810",
+      "resident": "Susan Six",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 810.pdf",
+      "at": "2026-12-11T12:36:43"
+    }
+  ],
   "staged": [],
   "failed": [],
   "completedAt": null
