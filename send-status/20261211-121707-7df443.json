@@ -4,7 +4,38 @@
   "mode": "live",
   "status": "running",
   "total": 11,
-  "sent": [],
+  "sent": [
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "5521AS",
+      "resident": "Cedric Williams",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 5521AS.pdf",
+      "at": "2026-12-11T12:18:16"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "5449BS",
+      "resident": "Keenan Goode",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 5449BS.pdf",
+      "at": "2026-12-11T12:18:20"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "5550DA",
+      "resident": "Ladarius Carter",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 5550DA.pdf",
+      "at": "2026-12-11T12:18:23"
+    }
+  ],
   "staged": [],
   "failed": [],
   "completedAt": null
