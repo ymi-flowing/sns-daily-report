@@ -2,7 +2,7 @@
   "runId": "20261211-123538-ad7a41",
   "startedAt": "2026-12-11T12:36:13",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 10,
   "sent": [
     {
@@ -54,9 +54,59 @@
       "detail": "",
       "attachment": "Riverside - Mar 2027 - 810.pdf",
       "at": "2026-12-11T12:36:43"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "314",
+      "resident": "Zachary Rich",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 314.pdf",
+      "at": "2026-12-11T12:36:46"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "814",
+      "resident": "Nicole Young",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 814.pdf",
+      "at": "2026-12-11T12:36:49"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "812",
+      "resident": "Brittany Horan",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 812.pdf",
+      "at": "2026-12-11T12:36:51"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "504",
+      "resident": "Jose Bueno",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 504.pdf",
+      "at": "2026-12-11T12:36:54"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "606",
+      "resident": "Casen Beasley",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 606.pdf",
+      "at": "2026-12-11T12:36:57"
     }
   ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:36:57"
 }
