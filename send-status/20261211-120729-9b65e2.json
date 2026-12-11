@@ -2,7 +2,7 @@
   "runId": "20261211-120729-9b65e2",
   "startedAt": "2026-12-11T12:08:01",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 17,
   "sent": [
     {
@@ -134,9 +134,49 @@
       "detail": "",
       "attachment": "Eastpointe - Mar 2027 - 57B2.pdf",
       "at": "2026-12-11T12:09:03"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "35B1",
+      "resident": "Richard Edwards",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 35B1.pdf",
+      "at": "2026-12-11T12:09:06"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "33D2",
+      "resident": "Abdiel Jimenez",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 33D2.pdf",
+      "at": "2026-12-11T12:09:09"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "29C1",
+      "resident": "Jolan Espinal",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 29C1.pdf",
+      "at": "2026-12-11T12:09:12"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "47B2",
+      "resident": "Marie Romain",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 47B2.pdf",
+      "at": "2026-12-11T12:09:15"
     }
   ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:09:15"
 }
