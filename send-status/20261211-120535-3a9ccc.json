@@ -2,7 +2,7 @@
   "runId": "20261211-120535-3a9ccc",
   "startedAt": "2026-12-11T12:06:04",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 16,
   "sent": [
     {
@@ -144,9 +144,29 @@
       "detail": "",
       "attachment": "Arbor Place - Mar 2027 - 039.pdf",
       "at": "2026-12-11T12:07:05"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "135",
+      "resident": "Orlin Centeno",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 135.pdf",
+      "at": "2026-12-11T12:07:08"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "092",
+      "resident": "Bbasa Jawiyambe",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 092.pdf",
+      "at": "2026-12-11T12:07:11"
     }
   ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:07:12"
 }
