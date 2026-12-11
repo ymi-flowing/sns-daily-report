@@ -94,6 +94,56 @@
       "detail": "",
       "attachment": "Arbor Place - Mar 2027 - 192.pdf",
       "at": "2026-12-11T12:06:49"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "200",
+      "resident": "Demetrice Edwards",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 200.pdf",
+      "at": "2026-12-11T12:06:52"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "068",
+      "resident": "Christiana Lloyd",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 068.pdf",
+      "at": "2026-12-11T12:06:55"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "181",
+      "resident": "kalina baez",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 181.pdf",
+      "at": "2026-12-11T12:06:59"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "089",
+      "resident": "Destiny Boston",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 089.pdf",
+      "at": "2026-12-11T12:07:02"
+    },
+    {
+      "property": "AP",
+      "month": "2027-03",
+      "unit": "039",
+      "resident": "Luis Sosa Quiala",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Arbor Place - Mar 2027 - 039.pdf",
+      "at": "2026-12-11T12:07:05"
     }
   ],
   "staged": [],
