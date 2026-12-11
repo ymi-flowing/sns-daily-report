@@ -2,7 +2,7 @@
   "runId": "20261211-121707-7df443",
   "startedAt": "2026-12-11T12:17:55",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 11,
   "sent": [
     {
@@ -94,9 +94,29 @@
       "detail": "",
       "attachment": "San Jose - Mar 2027 - 5600BA.pdf",
       "at": "2026-12-11T12:18:42"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "5449DS",
+      "resident": "Stacey Boston",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 5449DS.pdf",
+      "at": "2026-12-11T12:18:45"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "5634BA",
+      "resident": "Loretta Swan",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 5634BA.pdf",
+      "at": "2026-12-11T12:18:48"
     }
   ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:18:48"
 }
