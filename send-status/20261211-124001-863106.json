@@ -4,7 +4,38 @@
   "mode": "live",
   "status": "running",
   "total": 17,
-  "sent": [],
+  "sent": [
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "20107",
+      "resident": "Lisandra Rosario",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 20107.pdf",
+      "at": "2026-12-11T12:40:59"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "20704",
+      "resident": "NyAsia Walker",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 20704.pdf",
+      "at": "2026-12-11T12:41:03"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10604",
+      "resident": "Jessenia Martinez",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10604.pdf",
+      "at": "2026-12-11T12:41:06"
+    }
+  ],
   "staged": [],
   "failed": [],
   "completedAt": null
