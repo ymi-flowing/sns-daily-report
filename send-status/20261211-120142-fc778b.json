@@ -74,6 +74,56 @@
       "detail": "",
       "attachment": "49th - Mar 2027 - 1709.pdf",
       "at": "2026-12-11T12:03:06"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "312",
+      "resident": "Rozel Abarquez Canedo",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 312.pdf",
+      "at": "2026-12-11T12:03:10"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "1910",
+      "resident": "Shauna Rivers",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 1910.pdf",
+      "at": "2026-12-11T12:03:13"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "1310",
+      "resident": "JAMIE COWENS",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 1310.pdf",
+      "at": "2026-12-11T12:03:16"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "102",
+      "resident": "VU MERCER",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 102.pdf",
+      "at": "2026-12-11T12:03:19"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "1703",
+      "resident": "ARTHUR LUCY",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 1703.pdf",
+      "at": "2026-12-11T12:03:22"
     }
   ],
   "staged": [],
