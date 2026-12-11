@@ -4,7 +4,28 @@
   "mode": "live",
   "status": "running",
   "total": 23,
-  "sent": [],
+  "sent": [
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "706",
+      "resident": "Maria Oliveira",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 706.pdf",
+      "at": "2026-12-11T12:02:47"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "1609",
+      "resident": "Ener Sardina Rey",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 1609.pdf",
+      "at": "2026-12-11T12:02:50"
+    }
+  ],
   "staged": [],
   "failed": [],
   "completedAt": null
