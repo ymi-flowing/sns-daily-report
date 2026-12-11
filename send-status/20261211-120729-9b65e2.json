@@ -34,6 +34,56 @@
       "detail": "",
       "attachment": "Eastpointe - Mar 2027 - 71C2.pdf",
       "at": "2026-12-11T12:08:32"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "73C1",
+      "resident": "Candisdin Clark",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 73C1.pdf",
+      "at": "2026-12-11T12:08:35"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "53B1",
+      "resident": "Carlos Fuenmayor",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 53B1.pdf",
+      "at": "2026-12-11T12:08:38"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "59D1",
+      "resident": "Darlene Wellington",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 59D1.pdf",
+      "at": "2026-12-11T12:08:41"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "75C1",
+      "resident": "Pilar Colon",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 75C1.pdf",
+      "at": "2026-12-11T12:08:44"
+    },
+    {
+      "property": "EAST",
+      "month": "2027-03",
+      "unit": "49B2",
+      "resident": "Brandon Morgan",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Eastpointe - Mar 2027 - 49B2.pdf",
+      "at": "2026-12-11T12:08:47"
     }
   ],
   "staged": [],
