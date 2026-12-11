@@ -2,7 +2,7 @@
   "runId": "20261211-121908-089a97",
   "startedAt": "2026-12-11T12:19:46",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 3,
   "sent": [
     {
@@ -14,9 +14,29 @@
       "detail": "",
       "attachment": "The Vista - Mar 2027 - 4736-1.pdf",
       "at": "2026-12-11T12:19:59"
+    },
+    {
+      "property": "TV",
+      "month": "2027-03",
+      "unit": "4749-3",
+      "resident": "Lawanda Williams",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Vista - Mar 2027 - 4749-3.pdf",
+      "at": "2026-12-11T12:20:02"
+    },
+    {
+      "property": "TV",
+      "month": "2027-03",
+      "unit": "4749-4",
+      "resident": "Junior Garraud",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Vista - Mar 2027 - 4749-4.pdf",
+      "at": "2026-12-11T12:20:05"
     }
   ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:20:05"
 }
