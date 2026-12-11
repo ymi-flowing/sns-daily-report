@@ -4,7 +4,58 @@
   "mode": "live",
   "status": "running",
   "total": 8,
-  "sent": [],
+  "sent": [
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10407",
+      "resident": "Sean Malloy",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10407.pdf",
+      "at": "2026-12-11T12:48:52"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10308",
+      "resident": "Paul Rutgersen",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10308.pdf",
+      "at": "2026-12-11T12:48:55"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10206",
+      "resident": "Emily Roberts",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10206.pdf",
+      "at": "2026-12-11T12:48:58"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10303",
+      "resident": "Evin Vazquez",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10303.pdf",
+      "at": "2026-12-11T12:49:01"
+    },
+    {
+      "property": "MUSO",
+      "month": "2027-03",
+      "unit": "10501",
+      "resident": "Jennifer Cook",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Mustang - Mar 2027 - 10501.pdf",
+      "at": "2026-12-11T12:49:05"
+    }
+  ],
   "staged": [],
   "failed": [
     {
