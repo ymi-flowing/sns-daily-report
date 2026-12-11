@@ -4899,6 +4899,11 @@ const DASH_CONTROL_JS = `<script>
     document.querySelectorAll('[data-intro-suffix]').forEach(function (el) {
       el.textContent = on ? 'Please see our two renewal options below.' : 'Please see our renewal offer for you below.';
     });
+    var badge = document.getElementById('mode-badge');
+    if (badge) {
+      badge.textContent = on ? '2-OPTION' : '1-OPTION';
+      badge.classList.toggle('on', on);
+    }
   }
   if (termInput) termInput.addEventListener('input', recomputeAll);
   if (bumpInput) bumpInput.addEventListener('input', recomputeAll);
@@ -5139,6 +5144,22 @@ ${DASH_CONTROL_CSS}
   .send-modal-footer .btn.btn-amber:hover:not(:disabled) { background: #d97706; }
   .send-modal-footer .btn.btn-ghost { background: #f1f5f9; color: #334155; border-color: #e2e8f0; }
   .send-modal-footer .btn.btn-ghost:hover:not(:disabled) { background: #e2e8f0; }
+  .mode-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    padding: 4px 9px; border-radius: 999px;
+    background: #e2e8f0; color: #475569;
+    border: 1px solid #cbd5e1;
+    text-transform: uppercase; font-variant-numeric: tabular-nums;
+  }
+  .mode-badge.on {
+    background: #cffafe; color: #0e7490; border-color: #67e8f9;
+    box-shadow: 0 0 0 2px rgba(6,182,212,0.12);
+  }
+  .mode-badge-lg {
+    font-size: 13px; padding: 6px 14px; letter-spacing: 0.1em;
+  }
+  @media print { .mode-badge { display: none !important; } }
 </style>
 </head>
 <body>
@@ -5147,6 +5168,7 @@ ${DASH_CONTROL_CSS}
   <h1 id="send-title">
     <span class="count-pill">${rows.length}</span>
     renewal letter${rows.length !== 1 ? 's' : ''}
+    <span class="mode-badge" id="mode-badge" title="Toggle 'Show second option' below to change">1-OPTION</span>
   </h1>
   <div class="send-progress-wrap" id="send-progress">
     <div class="send-progress-bar"><div class="send-progress-bar-fill" id="send-progress-fill"></div></div>
@@ -5168,6 +5190,7 @@ ${DASH_CONTROL_HTML}
     <div class="send-modal-header">
       <div class="mode-icon" id="confirm-icon">✉</div>
       <h2 id="confirm-title">Confirm Send</h2>
+      <span class="mode-badge mode-badge-lg" id="confirm-mode-badge" style="margin-left: auto;">1-OPTION</span>
     </div>
     <p id="confirm-text">—</p>
     <div class="send-prop-list" id="confirm-props"></div>
@@ -5245,6 +5268,11 @@ function startSend(dryRun) {
   const modeDesc = twoOptions
     ? ('2-option letter (' + term + '-month Option 1 · +$' + (isNaN(bump) ? 30 : bump) + ' Option 2)')
     : ('1-option letter (' + term + '-month lease)');
+  const modeBadge = document.getElementById('confirm-mode-badge');
+  if (modeBadge) {
+    modeBadge.textContent = twoOptions ? '2-OPTION' : '1-OPTION';
+    modeBadge.classList.toggle('on', twoOptions);
+  }
   const base = dryRun
     ? 'Stage every letter in ResMan without clicking Send. Nothing is actually mailed.'
     : 'Send ' + CURRENT_LETTERS.length + ' letter' + (CURRENT_LETTERS.length !== 1 ? 's' : '') + ' via ResMan. This cannot be undone.';
