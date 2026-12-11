@@ -34,6 +34,66 @@
       "detail": "",
       "attachment": "San Jose - Mar 2027 - 5550DA.pdf",
       "at": "2026-12-11T12:18:23"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "1747BU",
+      "resident": "Melissa Valdes",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 1747BU.pdf",
+      "at": "2026-12-11T12:18:26"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "1725AU",
+      "resident": "David Campbell",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 1725AU.pdf",
+      "at": "2026-12-11T12:18:30"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "1741CU",
+      "resident": "Kaori Miyazono",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 1741CU.pdf",
+      "at": "2026-12-11T12:18:33"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "5525AA",
+      "resident": "Laura Rivera",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 5525AA.pdf",
+      "at": "2026-12-11T12:18:36"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "5465AS",
+      "resident": "Richmall Pacheco",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 5465AS.pdf",
+      "at": "2026-12-11T12:18:39"
+    },
+    {
+      "property": "SJ",
+      "month": "2027-03",
+      "unit": "5600BA",
+      "resident": "Ma Theresa Miranda",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "San Jose - Mar 2027 - 5600BA.pdf",
+      "at": "2026-12-11T12:18:42"
     }
   ],
   "staged": [],
