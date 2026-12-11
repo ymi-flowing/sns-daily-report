@@ -2,10 +2,51 @@
   "runId": "20261211-124418-8e15ea",
   "startedAt": "2026-12-11T12:44:56",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 4,
-  "sent": [],
+  "sent": [
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "201",
+      "resident": "Jhony Portocarrero",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 201.pdf",
+      "at": "2026-12-11T12:45:11"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "307",
+      "resident": "Gilna Nelson",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 307.pdf",
+      "at": "2026-12-11T12:45:14"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "107",
+      "resident": "Kimberly Solis Esparza",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 107.pdf",
+      "at": "2026-12-11T12:45:17"
+    },
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "112",
+      "resident": "Nicole Swift",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 112.pdf",
+      "at": "2026-12-11T12:45:20"
+    }
+  ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:45:20"
 }
