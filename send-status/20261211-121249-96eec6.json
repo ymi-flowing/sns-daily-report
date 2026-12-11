@@ -4,7 +4,58 @@
   "mode": "live",
   "status": "running",
   "total": 40,
-  "sent": [],
+  "sent": [
+    {
+      "property": "ORT",
+      "month": "2027-03",
+      "unit": "C037",
+      "resident": "Joseph SAINT JACQUES",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Villas - Mar 2027 - C037.pdf",
+      "at": "2026-12-11T12:14:00"
+    },
+    {
+      "property": "ORT",
+      "month": "2027-03",
+      "unit": "T029",
+      "resident": "LaTasha Anderson",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Villas - Mar 2027 - T029.pdf",
+      "at": "2026-12-11T12:14:02"
+    },
+    {
+      "property": "ORT",
+      "month": "2027-03",
+      "unit": "T096",
+      "resident": "Nicholas Cordero",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Villas - Mar 2027 - T096.pdf",
+      "at": "2026-12-11T12:14:05"
+    },
+    {
+      "property": "ORT",
+      "month": "2027-03",
+      "unit": "T234",
+      "resident": "Lasonya Lowe",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Villas - Mar 2027 - T234.pdf",
+      "at": "2026-12-11T12:14:08"
+    },
+    {
+      "property": "ORT",
+      "month": "2027-03",
+      "unit": "T117",
+      "resident": "Ma Rowella Benusa",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Villas - Mar 2027 - T117.pdf",
+      "at": "2026-12-11T12:14:11"
+    }
+  ],
   "staged": [],
   "failed": [],
   "completedAt": null
