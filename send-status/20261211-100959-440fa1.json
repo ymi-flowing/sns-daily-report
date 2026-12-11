@@ -1,0 +1,22 @@
+{
+  "runId": "20261211-100959-440fa1",
+  "startedAt": "2026-12-11T10:10:35",
+  "mode": "live",
+  "status": "complete",
+  "total": 1,
+  "sent": [
+    {
+      "property": "ROP",
+      "month": "2027-03",
+      "unit": "201",
+      "resident": "Jhony Portocarrero",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "Riverside - Mar 2027 - 201.pdf",
+      "at": "2026-12-11T10:10:48"
+    }
+  ],
+  "staged": [],
+  "failed": [],
+  "completedAt": "2026-12-11T10:10:49"
+}
