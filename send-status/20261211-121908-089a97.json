@@ -1,0 +1,22 @@
+{
+  "runId": "20261211-121908-089a97",
+  "startedAt": "2026-12-11T12:19:46",
+  "mode": "live",
+  "status": "running",
+  "total": 3,
+  "sent": [
+    {
+      "property": "TV",
+      "month": "2027-03",
+      "unit": "4736-1",
+      "resident": "Wilson Carmona",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Vista - Mar 2027 - 4736-1.pdf",
+      "at": "2026-12-11T12:19:59"
+    }
+  ],
+  "staged": [],
+  "failed": [],
+  "completedAt": null
+}
