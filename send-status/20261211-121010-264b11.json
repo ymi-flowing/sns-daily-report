@@ -2,7 +2,7 @@
   "runId": "20261211-121010-264b11",
   "startedAt": "2026-12-11T12:10:45",
   "mode": "live",
-  "status": "running",
+  "status": "complete",
   "total": 15,
   "sent": [
     {
@@ -144,9 +144,19 @@
       "detail": "",
       "attachment": "The Morgan - Mar 2027 - 2711.pdf",
       "at": "2026-12-11T12:11:47"
+    },
+    {
+      "property": "MOC",
+      "month": "2027-03",
+      "unit": "101",
+      "resident": "Reinaldo Perez",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "The Morgan - Mar 2027 - 101.pdf",
+      "at": "2026-12-11T12:11:51"
     }
   ],
   "staged": [],
   "failed": [],
-  "completedAt": null
+  "completedAt": "2026-12-11T12:11:51"
 }
