@@ -124,6 +124,56 @@
       "detail": "",
       "attachment": "49th - Mar 2027 - 1703.pdf",
       "at": "2026-12-11T12:03:22"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "1615",
+      "resident": "Daniel Ricottilli",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 1615.pdf",
+      "at": "2026-12-11T12:03:26"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "1110",
+      "resident": "Christina Lembo",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 1110.pdf",
+      "at": "2026-12-11T12:03:29"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "909",
+      "resident": "Amber Porta",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 909.pdf",
+      "at": "2026-12-11T12:03:32"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "1502",
+      "resident": "Kevin Richmond",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 1502.pdf",
+      "at": "2026-12-11T12:03:35"
+    },
+    {
+      "property": "49THSTR",
+      "month": "2027-03",
+      "unit": "103",
+      "resident": "Owen Cramer",
+      "status": "SENT",
+      "detail": "",
+      "attachment": "49th - Mar 2027 - 103.pdf",
+      "at": "2026-12-11T12:03:39"
     }
   ],
   "staged": [],
