@@ -8,17 +8,25 @@
       "firstSeen": "2026-12-04",
       "lastMsg": "Lease ends in 51d \u2014 no NTV filed"
     },
+    "49thStr|pendingInRealUnitList|3ef2f4b0-6a32-4bcb-8196-4f83a67a77e1": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "49thStr|pendingInRealUnitList|9de6a92b-0915-4dea-9317-4f8502f45a0c": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "49thStr|pendingMoRecoList|ac4e2cb2-ff30-4a1f-af3f-b04805cd2ccf": {
       "firstSeen": "2026-12-11",
       "lastMsg": "No reconciliation 4d after move-out"
     },
-    "AP|insufficientNoticeList|a7112837-11b5-44f8-b4fa-003c2162d49b": {
-      "firstSeen": "2026-12-08",
-      "lastMsg": "Lease ends in 51d \u2014 no NTV filed"
-    },
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 17d \u2014 renewal not signed"
+    },
+    "AP|ntvList|a7112837-11b5-44f8-b4fa-003c2162d49b": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "5 business days to get ready"
     },
     "EAST|insufficientNoticeList|49cd8b7f-b97b-46fe-8e60-3393b5ddd703": {
       "firstSeen": "2026-12-01",
@@ -28,17 +36,25 @@
       "firstSeen": "2026-12-11",
       "lastMsg": "Lease ends in 58d \u2014 no NTV filed"
     },
-    "EAST|ntvList|47681217-2a4a-4341-bb79-4b2484a9b178": {
+    "EAST|pendingInRealUnitList|1dd8b049-5d20-4438-92e2-5f27be859a02": {
       "firstSeen": "2026-12-12",
-      "lastMsg": "Past Move-Out Date"
+      "lastMsg": "Pending applicant in a real unit"
     },
     "EAST|pendingInRealUnitList|af98c8c0-4ca8-4f3b-baf3-3f90bda781f0": {
       "firstSeen": "2026-12-11",
       "lastMsg": "Pending applicant in a real unit"
     },
+    "EAST|pendingInRealUnitList|d460363e-0a46-4168-9e9f-3b876818afd4": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "EAST|vacantLeasedList|d9fae18e-1008-4924-8edc-a76d0811c3c3": {
       "firstSeen": "2026-12-12",
       "lastMsg": "Past Move-In Date"
+    },
+    "MOC|ntvList|e2fa3b1c-1b54-402a-a809-5c40383d762b": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "5 business days to get ready"
     },
     "MUSO|insufficientNoticeList|a6de9991-cd93-48bd-b236-c48b353cd972": {
       "firstSeen": "2026-12-02",
@@ -52,6 +68,10 @@
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 55d \u2014 renewal not signed"
     },
+    "MUSO|pendingInRealUnitList|ef39dcac-9e5b-4abe-bdc0-4403814132e8": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "ORT|insufficientNoticeList|04f33c5a-af3d-4d05-a112-85eaac0dfb15": {
       "firstSeen": "2026-12-12",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
@@ -60,9 +80,45 @@
       "firstSeen": "2026-12-10",
       "lastMsg": "Lease ends in 57d \u2014 no NTV filed"
     },
+    "ORT|pendingInRealUnitList|0e9218b5-4400-4fa4-8ea2-1ca331e455bd": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "ORT|pendingInRealUnitList|118b0e74-01ea-4b5c-8edf-e9a366ced2f6": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "ORT|pendingInRealUnitList|342156c5-7d80-4ae8-b530-1eb2951aafe9": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "ORT|pendingInRealUnitList|737a8c5c-23de-48d3-94e7-6fc341759083": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "ORT|pendingInRealUnitList|8ade63b6-7330-413f-9ba2-22f57eeedf8a": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "ROP|insufficientNoticeList|7300837e-3331-4977-a079-c79c49fa1e29": {
       "firstSeen": "2026-12-10",
       "lastMsg": "Lease ends in 57d \u2014 no NTV filed"
+    },
+    "SJ|ntvList|8a4968ba-b934-4a33-b6a4-43a1ac46f6db": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "6 business days to get ready"
+    },
+    "SJ|pendingInRealUnitList|8ee520c9-f652-4d69-b5cd-6db0e32f688e": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "SJ|pendingInRealUnitList|c1448ca1-4448-413e-a0df-ffd37cc36a71": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "TV|pendingInRealUnitList|ba14ff7b-af4f-47ce-aa7e-16dfddea8b37": {
+      "firstSeen": "2026-12-12",
+      "lastMsg": "Pending applicant in a real unit"
     }
   },
   "updated": "2026-12-12"
