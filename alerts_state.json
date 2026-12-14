@@ -16,25 +16,13 @@
       "firstSeen": "2026-12-14",
       "lastMsg": "No reconciliation 3d after move-out"
     },
-    "49thStr|pendingMoRecoList|ac4e2cb2-ff30-4a1f-af3f-b04805cd2ccf": {
-      "firstSeen": "2026-12-11",
-      "lastMsg": "No reconciliation 6d after move-out"
-    },
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 15d \u2014 renewal not signed"
     },
-    "AP|ntvList|5c9810c5-014b-4e5d-addd-d9d793567f16": {
+    "AP|ntvList|c0580791-aa05-431b-a74e-74ec423e1dcc": {
       "firstSeen": "2026-12-14",
       "lastMsg": "6 business days to get ready"
-    },
-    "AP|ntvList|f23cce8a-b277-4ad7-994b-c3d72d7e2797": {
-      "firstSeen": "2026-12-14",
-      "lastMsg": "5 business days to get ready"
-    },
-    "AP|ntvList|f637abbc-be87-4f17-811d-77cda2a3c71b": {
-      "firstSeen": "2026-12-14",
-      "lastMsg": "5 business days to get ready"
     },
     "EAST|insufficientNoticeList|49cd8b7f-b97b-46fe-8e60-3393b5ddd703": {
       "firstSeen": "2026-12-01",
@@ -52,6 +40,10 @@
       "firstSeen": "2026-12-14",
       "lastMsg": "Lease ends in 59d \u2014 renewal not signed"
     },
+    "MOC|pendingInRealUnitList|f67c2192-06d2-454e-bcf3-8494e4e026ee": {
+      "firstSeen": "2026-12-14",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "MOC|pendingMoRecoList|0f7f00af-5835-46aa-b462-5fd51b16154b": {
       "firstSeen": "2026-12-14",
       "lastMsg": "No reconciliation 3d after move-out"
@@ -68,29 +60,9 @@
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 53d \u2014 renewal not signed"
     },
-    "ORT|insufficientNoticeList|04f33c5a-af3d-4d05-a112-85eaac0dfb15": {
-      "firstSeen": "2026-12-12",
-      "lastMsg": "Lease ends in 57d \u2014 no NTV filed"
-    },
-    "ORT|insufficientNoticeList|18e7ea37-a02a-4b95-8eb6-576779882c6e": {
-      "firstSeen": "2026-12-10",
-      "lastMsg": "Lease ends in 55d \u2014 no NTV filed"
-    },
-    "ORT|ntvList|24a14009-206f-4222-9535-567d3f5405f5": {
+    "ORT|ntvList|04f33c5a-af3d-4d05-a112-85eaac0dfb15": {
       "firstSeen": "2026-12-14",
       "lastMsg": "4 business days to get ready"
-    },
-    "ORT|ntvList|fedb72d0-8de1-40b0-80a7-c3892cb20b8d": {
-      "firstSeen": "2026-12-13",
-      "lastMsg": "8 business days to get ready"
-    },
-    "ROP|ntvList|7300837e-3331-4977-a079-c79c49fa1e29": {
-      "firstSeen": "2026-12-14",
-      "lastMsg": "6 business days to get ready"
-    },
-    "SJ|ntvList|68cc6731-ffea-4827-be17-65266b531469": {
-      "firstSeen": "2026-12-14",
-      "lastMsg": "7 business days to get ready"
     },
     "SJ|pendingInRealUnitList|8ee520c9-f652-4d69-b5cd-6db0e32f688e": {
       "firstSeen": "2026-12-12",
