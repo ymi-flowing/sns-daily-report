@@ -1,7 +1,7 @@
 {
   "month": "2026-12",
   "monthLabel": "December 2026",
-  "generatedAt": "2026-12-15T13:34:27-05:00",
+  "generatedAt": "2026-12-15T14:03:08-05:00",
   "properties": {
     "ROP": {
       "current": 0,
@@ -70,8 +70,8 @@
       "current": 0,
       "pendingRenewal": 0,
       "renewed": 9,
-      "ntvFormers": 1,
-      "underEviction": 1,
+      "ntvFormers": 2,
+      "underEviction": 0,
       "total": 11,
       "renewalPct": 81.8
     },
@@ -89,8 +89,8 @@
     "current": 0,
     "pendingRenewal": 1,
     "renewed": 102,
-    "ntvFormers": 44,
-    "underEviction": 1,
+    "ntvFormers": 45,
+    "underEviction": 0,
     "total": 148,
     "renewalPct": 69.4
   }
