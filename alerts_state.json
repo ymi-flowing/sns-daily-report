@@ -24,13 +24,13 @@
       "firstSeen": "2026-12-15",
       "lastMsg": "Past Available Date"
     },
-    "EAST|insufficientNoticeList|49cd8b7f-b97b-46fe-8e60-3393b5ddd703": {
-      "firstSeen": "2026-12-01",
-      "lastMsg": "Lease ends in 44d \u2014 renewal not signed"
-    },
     "EAST|insufficientNoticeList|89d4eef9-d75a-439d-90cf-524ebcc119db": {
       "firstSeen": "2026-12-11",
       "lastMsg": "Lease ends in 54d \u2014 renewal not signed"
+    },
+    "EAST|ntvList|84c4df7e-405c-42bf-81a0-6c315d01de23": {
+      "firstSeen": "2026-12-16",
+      "lastMsg": "32 business days after move-out"
     },
     "EAST|pendingMoRecoList|47681217-2a4a-4341-bb79-4b2484a9b178": {
       "firstSeen": "2026-12-14",
@@ -40,17 +40,13 @@
       "firstSeen": "2026-12-15",
       "lastMsg": "Past Available Date"
     },
-    "EAST|vacantNotReadyList|4fdf5e01-8203-43c5-954c-02bf557d64ee": {
-      "firstSeen": "2026-12-15",
-      "lastMsg": "Past Available Date"
-    },
     "EAST|vacantNotReadyList|d460363e-0a46-4168-9e9f-3b876818afd4": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
     },
     "MOC|insufficientNoticeList|390546cc-b139-4125-bc80-78c8013d5ad4": {
       "firstSeen": "2026-12-15",
-      "lastMsg": "Lease ends in 58d \u2014 no NTV filed"
+      "lastMsg": "Lease ends in 58d \u2014 renewal not signed"
     },
     "MOC|insufficientNoticeList|59d879d0-6a75-45d2-888f-e1a587ad9920": {
       "firstSeen": "2026-12-14",
@@ -74,15 +70,7 @@
     },
     "ORT|ntvList|fedb72d0-8de1-40b0-80a7-c3892cb20b8d": {
       "firstSeen": "2026-12-16",
-      "lastMsg": "Past Move-Out Date"
-    },
-    "ORT|pendingMoRecoList|c25935a6-c3f5-47a5-8360-8794122d52c7": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "No reconciliation 5d after move-out"
-    },
-    "ORT|vacantLeasedList|737a8c5c-23de-48d3-94e7-6fc341759083": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "Past Move-In Date"
+      "lastMsg": "Available 10 business days before move-out"
     },
     "ORT|vacantNotReadyList|3e6082c0-384b-4754-8551-1d25bec24670": {
       "firstSeen": "2026-12-16",
@@ -93,10 +81,6 @@
       "lastMsg": "Past Available Date"
     },
     "ORT|vacantNotReadyList|fc3d613e-1390-44ff-9423-e686fc0f748c": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "Past Available Date"
-    },
-    "SJ|vacantNotReadyList|e158bd11-cc5a-4c13-9214-7fa836e681f0": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
     }
