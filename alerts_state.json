@@ -8,10 +8,6 @@
       "firstSeen": "2026-12-04",
       "lastMsg": "Lease ends in 47d \u2014 no NTV filed"
     },
-    "49thStr|vacantLeasedList|db80da3e-9261-476a-aa3a-5b11432ea6dd": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "Past Move-In Date"
-    },
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 13d \u2014 renewal not signed"
@@ -35,10 +31,6 @@
     "EAST|insufficientNoticeList|89d4eef9-d75a-439d-90cf-524ebcc119db": {
       "firstSeen": "2026-12-11",
       "lastMsg": "Lease ends in 54d \u2014 renewal not signed"
-    },
-    "EAST|ntvList|db1d6c30-09a9-4689-9793-32914bec76f1": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "6 business days to get ready"
     },
     "EAST|pendingMoRecoList|47681217-2a4a-4341-bb79-4b2484a9b178": {
       "firstSeen": "2026-12-14",
