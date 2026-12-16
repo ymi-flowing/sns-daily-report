@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNS Delinquency Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        html, body { overflow-x: hidden; max-width: 100vw; }
+        html:not(.dark) .bg-white { background-color: #fafbfc !important; }
+
+        * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        .dark * { scrollbar-color: #475569 transparent; }
+        *::-webkit-scrollbar { width: 10px; height: 10px; }
+        *::-webkit-scrollbar-track { background: transparent; }
+        *::-webkit-scrollbar-thumb {
+            background: #cbd5e1; border-radius: 10px;
+            border: 2px solid transparent; background-clip: content-box;
+        }
+        *::-webkit-scrollbar-thumb:hover { background: #94a3b8; background-clip: content-box; }
+        .dark *::-webkit-scrollbar-thumb { background: #475569; background-clip: content-box; }
+        .dark *::-webkit-scrollbar-thumb:hover { background: #64748b; background-clip: content-box; }
+        *::-webkit-scrollbar-corner { background: transparent; }
+
+        /* --- Multi-select popovers (ported from Expenses.html) --- */
+        .multi-wrap { position: relative; }
+        .multi-trigger {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 14px; min-width: 180px;
+            border-radius: 12px; border: 2px solid #e2e8f0; background: #fafbfc;
+            color: #334155; font-size: 13px; font-weight: 500; cursor: pointer;
+            transition: border-color 0.15s;
+        }
+        .dark .multi-trigger { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+        .multi-trigger:hover { border-color: #94a3b8; }
+        .dark .multi-trigger:hover { border-color: #64748b; }
+        .multi-trigger.active { border-color: #64748b; background: #f1f5f9; }
+        .dark .multi-trigger.active { background: #334155; border-color: #94a3b8; }
+        .multi-trigger .count-badge {
+            background: #0e7490; color: white; font-size: 10px; font-weight: 700;
+            border-radius: 10px; padding: 2px 7px; margin-left: 2px;
+        }
+        .multi-trigger svg { opacity: 0.5; }
+        .multi-panel {
+            position: absolute; top: calc(100% + 6px); left: 0; z-index: 50;
+            min-width: 280px; max-height: 420px; overflow: auto;
+            background: #fafbfc; border: 1px solid #e2e8f0; border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15); padding: 8px;
+            white-space: nowrap;
+        }
+        .dark .multi-panel { background: #1e293b; border-color: #334155; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .multi-panel.hidden { display: none; }
+        .multi-item {
+            display: flex; align-items: center; gap: 8px;
+            padding: 7px 10px; border-radius: 8px; cursor: pointer;
+            font-size: 13px; color: #334155; white-space: nowrap;
+        }
+        .dark .multi-item { color: #cbd5e1; }
+        .multi-item:hover { background: #eff6ff; }
+        .dark .multi-item:hover { background: #1e293b80; }
+        .multi-item input[type="checkbox"] {
+            appearance: none; -webkit-appearance: none;
+            width: 16px; height: 16px; border: 1.5px solid #94a3b8; border-radius: 4px;
+            background: transparent; cursor: pointer; position: relative; flex-shrink: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .multi-item input[type="checkbox"]:hover { border-color: #64748b; }
+        .dark .multi-item input[type="checkbox"] { border-color: #64748b; }
+        .multi-item input[type="checkbox"]:checked::after {
+            content: '✓'; font-size: 11px; font-weight: 900; line-height: 1; color: #64748b;
+        }
+        .dark .multi-item input[type="checkbox"]:checked::after { color: #94a3b8; }
+        .multi-actions {
+            display: flex; justify-content: space-between; padding: 6px 10px 2px;
+            font-size: 11px; border-bottom: 1px solid #e2e8f0; margin-bottom: 6px;
+            gap: 8px;
+        }
+        .dark .multi-actions { border-color: #334155; }
+        .multi-actions button {
+            background: none; border: none; color: #1e40af; cursor: pointer; font-weight: 600;
+        }
+        .dark .multi-actions button { color: #60a5fa; }
+
+        /* --- Toggle chip --- */
+        .toggle-filter {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 14px; border-radius: 12px; border: 2px solid #e2e8f0;
+            background: #fafbfc; color: #334155; font-size: 13px; font-weight: 500;
+            cursor: pointer; transition: border-color 0.15s;
+        }
+        .dark .toggle-filter { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+        .toggle-filter:hover { border-color: #94a3b8; }
+        .toggle-filter.active { background: #f1f5f9; border-color: #64748b; }
+        .dark .toggle-filter.active { background: #334155; border-color: #94a3b8; }
+        .toggle-box {
+            width: 16px; height: 16px; border: 1.5px solid #94a3b8; border-radius: 4px;
+            background: transparent; display: inline-flex; align-items: center; justify-content: center;
+        }
+        .toggle-filter.active .toggle-box::after {
+            content: '✓'; font-size: 11px; font-weight: 900; color: #64748b; line-height: 1;
+        }
+        .dark .toggle-filter.active .toggle-box::after { color: #94a3b8; }
+
+        /* --- Tables --- */
+        #roster-table { border-collapse: separate; border-spacing: 0; }
+        #roster-table th, #roster-table td { white-space: nowrap; font-size: 13px; }
+        #roster-table tbody td { background-color: #ffffff; border-bottom: 1px solid rgba(100,116,139,0.08); }
+        .dark #roster-table tbody td { background-color: #1e293b; border-bottom-color: rgba(148,163,184,0.08); }
+        #roster-table tbody tr:hover td { background-color: #f0f9ff; }
+        .dark #roster-table tbody tr:hover td { background-color: #253551; }
+        #roster-table thead th {
+            background-color: #f8fafc;
+            padding-top: 10px; padding-bottom: 10px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .dark #roster-table thead th { background-color: #0f172a; border-bottom-color: #334155; }
+        #roster-table th.sortable { cursor: pointer; user-select: none; }
+        #roster-table th.sortable:hover { color: #0891b2; }
+        .dark #roster-table th.sortable:hover { color: #67e8f9; }
+        /* Notes column: let it take the remaining width + ellipsize nicely */
+        #roster-table .notes-cell {
+            white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
+            max-width: 420px; min-width: 240px;
+        }
+
+        /* Child rows inside an expanded property group */
+        #roster-table tbody tr.child-row td {
+            background-color: #fafbfc;
+            border-top: 1px dashed rgba(100, 116, 139, 0.15);
+        }
+        .dark #roster-table tbody tr.child-row td {
+            background-color: #15202d;
+            border-top-color: rgba(148, 163, 184, 0.12);
+        }
+        #roster-table tbody tr.child-row td.child-rail {
+            background-color: #fafbfc;
+            border-left: 2px solid #06b6d4;
+            padding: 0;
+        }
+        .dark #roster-table tbody tr.child-row td.child-rail {
+            background-color: #15202d;
+            border-left-color: #22d3ee;
+        }
+        #roster-table tbody tr.child-row:hover td { background-color: #eff6ff; }
+        .dark #roster-table tbody tr.child-row:hover td { background-color: #1d2a3f; }
+
+        .group-chevron {
+            width: 14px; height: 14px;
+            color: #94a3b8;
+            transition: transform 0.15s ease, color 0.15s ease;
+            flex-shrink: 0;
+        }
+        .dark .group-chevron { color: #64748b; }
+        .group-row:hover .group-chevron { color: #06b6d4; }
+        .group-row.open .group-chevron { transform: rotate(90deg); color: #06b6d4; }
+        .dark .group-row.open .group-chevron { color: #22d3ee; }
+
+        /* Sticky 2-row totals footer */
+        #roster-table tfoot td {
+            position: sticky; z-index: 2;
+            background-color: #f1f5f9;
+            padding: 10px 12px;
+        }
+        .dark #roster-table tfoot td { background-color: #0f172a; }
+        #roster-table tfoot tr.tfoot-sum td {
+            bottom: 34px;
+            font-weight: 700;
+            border-top: 2px solid rgba(100, 116, 139, 0.3);
+        }
+        .dark #roster-table tfoot tr.tfoot-sum td { border-top-color: rgba(148, 163, 184, 0.3); }
+        #roster-table tfoot tr.tfoot-avg td {
+            bottom: 0;
+            background-color: #f8fafc;
+            border-top: 1px dashed rgba(100, 116, 139, 0.25);
+            font-weight: 600;
+            padding: 7px 12px;
+        }
+        .dark #roster-table tfoot tr.tfoot-avg td {
+            background-color: #0b1220;
+            border-top-color: rgba(148, 163, 184, 0.2);
+        }
+
+        #roster-scroll { height: 560px; }
+        #roster-resize:active { background-color: #e2e8f0; }
+        .dark #roster-resize:active { background-color: #1e293b; }
+
+        /* --- Charts --- */
+        .chart-card {
+            background: white; border-radius: 16px; padding: 16px;
+            border: 1px solid #e2e8f0; position: relative;
+        }
+        .dark .chart-card { background: #1e293b; border-color: #334155; }
+        .chart-title {
+            font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 4px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .dark .chart-title { color: #cbd5e1; }
+        .chart-expand {
+            background: none; border: none; cursor: pointer; padding: 4px;
+            color: #94a3b8; border-radius: 6px; line-height: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .chart-expand:hover { background: #f1f5f9; color: #475569; }
+        .dark .chart-expand { color: #64748b; }
+        .dark .chart-expand:hover { background: #334155; color: #cbd5e1; }
+        .chart-canvas-box { position: relative; height: 260px; }
+        .chart-canvas-box.tall { height: 320px; }
+
+        /* --- Modals --- */
+        .modal-backdrop {
+            position: fixed; inset: 0; background: rgba(15,23,42,0.5); z-index: 100;
+            display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .modal-backdrop.hidden { display: none; }
+        .modal-box {
+            background: white; border-radius: 16px; padding: 20px;
+            max-width: 90vw; max-height: 90vh; overflow: auto;
+            box-shadow: 0 20px 60px rgba(15,23,42,0.4);
+        }
+        .dark .modal-box { background: #1e293b; }
+        #chart-expand-modal .modal-box {
+            width: 96vw; height: 94vh; max-width: 96vw; max-height: 94vh; padding: 24px;
+            display: flex; flex-direction: column;
+        }
+
+        /* --- KPI cards --- */
+        .kpi-card {
+            background: white; border-radius: 16px; padding: 16px;
+            border: 2px solid #e2e8f0;
+        }
+        .dark .kpi-card { background: #1e293b; border-color: #334155; }
+
+        /* --- Status pills --- */
+        .pill {
+            display: inline-flex; align-items: center;
+            padding: 2px 8px; border-radius: 999px;
+            font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
+            line-height: 1.4; white-space: nowrap;
+        }
+        .pill-current { background: #dbeafe; color: #1e40af; }
+        .dark .pill-current { background: #1e3a8a; color: #93c5fd; }
+        .pill-ntv { background: #fef3c7; color: #92400e; }
+        .dark .pill-ntv { background: #78350f; color: #fcd34d; }
+        .pill-ue { background: #fee2e2; color: #991b1b; }
+        .dark .pill-ue { background: #7f1d1d; color: #fca5a5; }
+        .pill-e { background: #450a0a; color: #fca5a5; }
+        .dark .pill-e { background: #450a0a; color: #fecaca; }
+        .pill-f { background: #e2e8f0; color: #475569; }
+        .dark .pill-f { background: #334155; color: #cbd5e1; }
+        .pill-pr { background: #cffafe; color: #155e75; }
+        .dark .pill-pr { background: #164e63; color: #67e8f9; }
+        .pill-p { background: #f3e8ff; color: #6b21a8; }
+        .dark .pill-p { background: #581c87; color: #e9d5ff; }
+        .pill-x { background: #1e293b; color: #cbd5e1; }
+        .dark .pill-x { background: #0f172a; color: #94a3b8; }
+
+        /* Severity text */
+        .bal-hot { color: #b91c1c; font-weight: 700; }
+        .dark .bal-hot { color: #fca5a5; }
+
+        /* --- Hover summary card --- */
+        #hover-card {
+            position: fixed; z-index: 150; pointer-events: none;
+            opacity: 0; transition: opacity 0.1s;
+            min-width: 340px; max-width: 420px;
+            background: white; border: 1px solid #e2e8f0; border-radius: 14px;
+            box-shadow: 0 20px 50px rgba(15,23,42,0.25);
+            padding: 14px 16px; font-size: 12.5px; color: #334155;
+        }
+        .dark #hover-card {
+            background: #1e293b; border-color: #334155; color: #cbd5e1;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        }
+        #hover-card.visible { opacity: 1; }
+        #hover-card .hc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        #hover-card .hc-name {
+            font-weight: 700; font-size: 14px; color: #0f172a; line-height: 1.2;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .dark #hover-card .hc-name { color: #f1f5f9; }
+        #hover-card .hc-row {
+            display: flex; justify-content: space-between; gap: 12px;
+            padding: 3px 0; border-top: 1px dashed rgba(100,116,139,0.18);
+        }
+        #hover-card .hc-row:first-of-type { border-top: 0; }
+        #hover-card .hc-label { color: #64748b; font-weight: 500; }
+        .dark #hover-card .hc-label { color: #94a3b8; }
+        #hover-card .hc-val {
+            font-variant-numeric: tabular-nums;
+            text-align: right; color: #0f172a;
+            overflow: hidden; text-overflow: ellipsis;
+        }
+        .dark #hover-card .hc-val { color: #e2e8f0; }
+        #hover-card .hc-notes {
+            margin-top: 10px; padding-top: 10px;
+            border-top: 1px dashed rgba(100,116,139,0.3);
+            white-space: pre-wrap; line-height: 1.5;
+            max-height: 240px; overflow-y: auto;
+            font-size: 12px; color: #334155;
+        }
+        .dark #hover-card .hc-notes { color: #cbd5e1; }
+        #hover-card .hc-empty-notes { color: #64748b; font-style: italic; }
+        .dark #hover-card .hc-empty-notes { color: #94a3b8; }
+
+        /* --- Shared App Tabs --- */
+        .app-tabs { display: flex; justify-content: center; }
+        .app-tabs .app-tabs-inner {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        }
+        .dark .app-tabs .app-tabs-inner {
+            background: #1e293b;
+            border-color: #334155;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+        }
+        .app-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            text-decoration: none;
+            transition: background-color 0.15s, color 0.15s;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .app-tab:hover { color: #0f172a; background: #f1f5f9; }
+        .dark .app-tab { color: #94a3b8; }
+        .dark .app-tab:hover { color: #e2e8f0; background: #334155; }
+        .app-tab.app-tab-active,
+        .app-tab.app-tab-active:hover {
+            background: #06b6d4; color: #ffffff;
+            box-shadow: 0 1px 2px rgba(6, 182, 212, 0.35);
+        }
+        .dark .app-tab.app-tab-active,
+        .dark .app-tab.app-tab-active:hover {
+            background: #0891b2; color: #ffffff;
+        }
+        .app-tab svg { width: 15px; height: 15px; flex-shrink: 0; }
+        @media (max-width: 640px) {
+            .app-tab { padding: 7px 14px; font-size: 12.5px; gap: 5px; }
+            .app-tab svg { width: 14px; height: 14px; }
+        }
+
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+        @media (max-width: 768px) {
+            .multi-trigger { min-width: 140px; padding: 8px 10px; font-size: 12px; }
+            .multi-panel { min-width: 240px; max-height: 320px; }
+            .kpi-card { padding: 12px; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen">
+
+<div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-5 space-y-4">
+
+    <!-- APP TABS -->
+    <nav class="app-tabs" aria-label="App navigation">
+        <div class="app-tabs-inner">
+            <a href="dashboard_live.html" class="app-tab" title="Portfolio Daily KPIs">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3v18h18M7 14l4-4 4 4 5-6"/></svg>
+                Daily KPIs
+            </a>
+            <a href="renewals.html" class="app-tab" title="Renewals Dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                Renewals
+            </a>
+            <a href="Expenses.html" class="app-tab" title="Expenses Dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6M9.5 8.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
+                Expenses
+            </a>
+            <a href="delinquency.html" class="app-tab app-tab-active" aria-current="page" title="Delinquency Dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                Delinquency
+            </a>
+            <a href="Audit.html" class="app-tab" title="Audit Dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                Audit
+            </a>
+        </div>
+    </nav>
+
+    <style>.max-w-\[1600px\] > *:not(nav):not(.in-dev-card) { display: none !important; }</style>
+    <div class="in-dev-card bg-white dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl p-14 text-center">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 mb-4">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">In Development</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">The Delinquency dashboard is still being built. Check back soon.</p>
+    </div>
+
+    <!-- HEADER -->
+    <div class="flex flex-wrap items-end justify-between gap-3 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 sm:w-14 sm:h-14 flex items-center justify-center">
+                <img src="/sns-logo-light.png" alt="SNS Logo" class="w-10 h-10 sm:w-14 sm:h-14 object-contain dark:hidden">
+                <img src="/sns-logo-dark.png" alt="SNS Logo" class="w-10 h-10 sm:w-14 sm:h-14 object-contain hidden dark:block">
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">Delinquency Dashboard</h1>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Resident balances, collections &amp; eviction status across the portfolio</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div class="h-11 py-2.5 px-4 bg-slate-100 dark:bg-slate-700 rounded-xl border-2 border-slate-200 dark:border-slate-600 flex items-center text-sm font-semibold text-slate-700 dark:text-slate-200" title="Freshness = latest Del tab timestamp">
+                <span id="window-chip">Loading…</span>
+            </div>
+            <button id="refresh-btn" onclick="refreshData()" class="h-11 w-11 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600 flex items-center justify-center" title="Re-fetch from Google Sheets">
+                <svg id="refresh-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <svg id="refresh-spinner" class="w-5 h-5 hidden animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
+            </button>
+            <button id="theme-toggle" class="h-11 w-11 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600 flex items-center justify-center" title="Toggle theme">
+                <svg id="theme-dark-icon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+                <svg id="theme-light-icon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- FILTER BAR -->
+    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+        <div class="flex flex-wrap items-center gap-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 pr-1">Filters</span>
+
+            <div class="multi-wrap" id="filter-property">
+                <button class="multi-trigger" data-key="property">
+                    <span class="label">Property</span>
+                    <span class="count-badge hidden">0</span>
+                    <svg class="w-3 h-3 ml-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
+                </button>
+                <div class="multi-panel hidden">
+                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
+                    <div class="multi-list"></div>
+                </div>
+            </div>
+
+            <div class="multi-wrap" id="filter-bucket">
+                <button class="multi-trigger" data-key="bucket">
+                    <span class="label">Bucket</span>
+                    <span class="count-badge hidden">0</span>
+                    <svg class="w-3 h-3 ml-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
+                </button>
+                <div class="multi-panel hidden">
+                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
+                    <div class="multi-list"></div>
+                </div>
+            </div>
+
+            <div class="multi-wrap" id="filter-status">
+                <button class="multi-trigger" data-key="status">
+                    <span class="label">Status</span>
+                    <span class="count-badge hidden">0</span>
+                    <svg class="w-3 h-3 ml-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
+                </button>
+                <div class="multi-panel hidden">
+                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
+                    <div class="multi-list"></div>
+                </div>
+            </div>
+
+            <div class="multi-wrap" id="filter-balband">
+                <button class="multi-trigger" data-key="balband">
+                    <span class="label">Balance band</span>
+                    <span class="count-badge hidden">0</span>
+                    <svg class="w-3 h-3 ml-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
+                </button>
+                <div class="multi-panel hidden">
+                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
+                    <div class="multi-list"></div>
+                </div>
+            </div>
+
+            <button id="toggle-3dn" class="toggle-filter">
+                <span class="toggle-box"></span>
+                <span>Has 3DN</span>
+            </button>
+
+            <button id="toggle-group" class="toggle-filter">
+                <span class="toggle-box"></span>
+                <span>Group by property</span>
+            </button>
+
+            <button id="reset-filters" class="text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:underline ml-2">Reset</button>
+        </div>
+    </div>
+
+    <!-- ROSTER TABLE -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+            <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <span id="roster-heading">Residents</span>
+                <span id="roster-count" class="text-slate-500 dark:text-slate-400 font-normal">—</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <button id="roster-expand-all" class="hidden text-xs font-semibold text-cyan-700 dark:text-cyan-400 hover:underline">Expand all</button>
+                <button id="roster-collapse-all" class="hidden text-xs font-semibold text-cyan-700 dark:text-cyan-400 hover:underline">Collapse all</button>
+                <div class="text-xs text-slate-500 dark:text-slate-400" id="roster-sum">—</div>
+            </div>
+        </div>
+        <div id="roster-scroll" class="overflow-auto">
+            <table id="roster-table" class="w-full text-sm">
+                <thead class="sticky top-0 z-10"><tr id="roster-thead"></tr></thead>
+                <tbody id="roster-tbody"></tbody>
+                <tfoot></tfoot>
+            </table>
+        </div>
+        <div id="roster-resize" role="separator" aria-label="Resize table" tabindex="0"
+             class="flex items-center justify-center py-1.5 cursor-ns-resize bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 touch-none select-none"
+             title="Drag to resize">
+            <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full"></div>
+        </div>
+    </div>
+
+    <!-- KPI STRIP -->
+    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div class="kpi-card"><div class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Total Del $</div><div id="kpi-total" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-total-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
+        <div class="kpi-card"><div class="text-xs font-semibold uppercase text-red-700 dark:text-red-300">Under Eviction</div><div id="kpi-ue" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-ue-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
+        <div class="kpi-card"><div class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Formers $</div><div id="kpi-formers" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-formers-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
+        <div class="kpi-card"><div class="text-xs font-semibold uppercase text-blue-700 dark:text-blue-300">Current $</div><div id="kpi-current" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-current-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
+        <div class="kpi-card"><div class="text-xs font-semibold uppercase text-emerald-700 dark:text-emerald-300">Collection Rate</div><div id="kpi-cr" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-cr-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
+        <div class="kpi-card"><div class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Avg Balance</div><div id="kpi-avgbal" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-avgbal-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
+        <div class="kpi-card"><div class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Avg Times Late</div><div id="kpi-avglate" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-avglate-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
+    </div>
+
+    <!-- CHART GRID -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div class="chart-card">
+            <div class="chart-title"><span>Delinquency by Property</span><button class="chart-expand" data-chart="chart-property" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Stacked by bucket · click to filter</div>
+            <div class="chart-canvas-box tall"><canvas id="chart-property"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title"><span>Bucket mix</span><button class="chart-expand" data-chart="chart-bucket" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Portfolio share · click to filter</div>
+            <div class="chart-canvas-box"><canvas id="chart-bucket"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title"><span>Charges vs Collected</span><button class="chart-expand" data-chart="chart-cash" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Grouped bars + collection-rate line</div>
+            <div class="chart-canvas-box tall"><canvas id="chart-cash"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title"><span>Balance distribution</span><button class="chart-expand" data-chart="chart-balhist" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Residents per balance band · click to filter</div>
+            <div class="chart-canvas-box"><canvas id="chart-balhist"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title"><span>Times late distribution</span><button class="chart-expand" data-chart="chart-latehist" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Repeat-offender bands</div>
+            <div class="chart-canvas-box"><canvas id="chart-latehist"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title"><span>Top 10 delinquent residents</span><button class="chart-expand" data-chart="chart-top10" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Largest individual balances</div>
+            <div class="chart-canvas-box tall"><canvas id="chart-top10"></canvas></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Chart expand modal -->
+<div id="chart-expand-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeChartExpand()">
+    <div class="modal-box">
+        <div class="flex items-center justify-between mb-3">
+            <h3 id="chart-expand-title" class="text-lg font-bold text-slate-800 dark:text-slate-100">Chart</h3>
+            <button onclick="closeChartExpand()" class="text-slate-500 dark:text-slate-400 hover:text-red-500 text-2xl font-bold">×</button>
+        </div>
+        <div class="flex-1 relative min-h-0"><canvas id="chart-expand-canvas"></canvas></div>
+    </div>
+</div>
+
+<!-- Row hover summary card -->
+<div id="hover-card" aria-hidden="true"></div>
+
+<script>
+// ============================================================================
+// Constants
+// ============================================================================
+const SHEET_ID = '19kOaIUZbXcoN3BvNRUkuzkvBrb7mQL8FFLK1PgvYlCM';
+// gviz-by-name works for most tabs, but strips values that Google parses as
+// numbers (e.g. unit "03B2" becomes blank). Residents is text-heavy with
+// those collisions, so we pull it via the raw /export endpoint by gid.
+const CSV = name => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}`;
+const CSV_RESIDENTS = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=1145142014`;
+
+// Hard filter — never surfaces on the page.
+const EXCLUDED_PROPERTIES = new Set(['AN3 Investments', 'The River Apartments', 'Marbella Park']);
+
+// Residents.status → bucket + label
+const STATUS_LABELS = {
+    'C':   'Current',
+    'NTV': 'Notice to Vacate',
+    'PR':  'Pre-Rent',
+    'P':   'Prospect',
+    'UE':  'Under Eviction',
+    'E':   'Evicted',
+    'F':   'Former',
+    'X':   'Cancelled',
+};
+const STATUS_BUCKET = {
+    'C':   'Current',
+    'NTV': 'Current',
+    'PR':  'Current',
+    'P':   'Current',
+    'UE':  'Under Eviction',
+    'E':   'Under Eviction',
+    'F':   'Formers',
+    'X':   'Formers',
+};
+const BUCKETS = ['Current', 'Under Eviction', 'Formers'];
+const BUCKET_COLORS = {
+    'Current':        '#3b82f6',   // blue
+    'Under Eviction': '#dc2626',   // red
+    'Formers':        '#64748b',   // slate
+};
+
+// Balance bands
+const BAL_BANDS = [
+    { label: '$0–100',     min: 0,     max: 100 },
+    { label: '$100–500',   min: 100,   max: 500 },
+    { label: '$500–1k',    min: 500,   max: 1000 },
+    { label: '$1k–2.5k',   min: 1000,  max: 2500 },
+    { label: '$2.5k–5k',   min: 2500,  max: 5000 },
+    { label: '$5k+',       min: 5000,  max: Infinity },
+];
+
+// Times-late bands
+const LATE_BANDS = [
+    { label: '0',       min: 0,  max: 0 },
+    { label: '1–2',     min: 1,  max: 2 },
+    { label: '3–5',     min: 3,  max: 5 },
+    { label: '6–10',    min: 6,  max: 10 },
+    { label: '11–20',   min: 11, max: 20 },
+    { label: '21+',     min: 21, max: Infinity },
+];
+
+// ============================================================================
+// State
+// ============================================================================
+const STATE = {
+    residents: [],   // enriched + filtered
+    del: [],         // {property, category, total, count}
+    txn: [],         // {property, amount, kind:'charge'|'credit'}
+    freshness: null, // Date — latest Del timestamp
+    filters: {
+        property: new Set(),
+        bucket:   new Set(),
+        status:   new Set(),
+        balband:  new Set(),
+        has3dn:   false,
+    },
+    groupByProperty: false,
+    expandedGroups: new Set(),
+    sort: { col: 'total', dir: 'desc' },
+    charts: {},
+    expandChart: null,
+};
+
+// ============================================================================
+// Theme
+// ============================================================================
+function applyTheme(theme) {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.getElementById('theme-dark-icon').classList.toggle('hidden', theme !== 'dark');
+    document.getElementById('theme-light-icon').classList.toggle('hidden', theme === 'dark');
+    try { localStorage.setItem('delinquency-theme', theme); } catch (e) {}
+    if (STATE.residents.length) renderCharts();
+}
+document.getElementById('theme-toggle').addEventListener('click', () => {
+    const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    applyTheme(next);
+});
+(function initTheme() {
+    let t = 'light';
+    try { t = localStorage.getItem('delinquency-theme') || 'light'; } catch (e) {}
+    applyTheme(t);
+})();
+
+// ============================================================================
+// CSV parsing (minimal RFC 4180 w/ quotes + embedded commas + newlines)
+// ============================================================================
+function parseCSV(text) {
+    const rows = [];
+    let row = [], field = '', inQ = false, i = 0;
+    while (i < text.length) {
+        const c = text[i];
+        if (inQ) {
+            if (c === '"') {
+                if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+                inQ = false; i++;
+            } else { field += c; i++; }
+        } else {
+            if (c === '"') { inQ = true; i++; }
+            else if (c === ',') { row.push(field); field = ''; i++; }
+            else if (c === '\r') { i++; }
+            else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; }
+            else { field += c; i++; }
+        }
+    }
+    if (field.length || row.length) { row.push(field); rows.push(row); }
+    return rows;
+}
+
+function csvToObjects(text) {
+    const rows = parseCSV(text);
+    if (!rows.length) return [];
+    const headers = rows[0].map(h => (h || '').trim());
+    const out = [];
+    for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row || !row.length) continue;
+        const o = {};
+        let empty = true;
+        for (let c = 0; c < headers.length; c++) {
+            const v = (row[c] == null ? '' : String(row[c])).trim();
+            if (v) empty = false;
+            o[headers[c]] = v;
+        }
+        if (!empty) out.push(o);
+    }
+    return out;
+}
+
+// ============================================================================
+// Number + date helpers
+// ============================================================================
+function toNum(v) {
+    if (v == null || v === '') return 0;
+    const s = String(v).replace(/[$,\s]/g, '').replace(/−/g, '-');
+    const n = parseFloat(s);
+    return isFinite(n) ? n : 0;
+}
+function fmtMoney(n, {dash = true} = {}) {
+    if (!isFinite(n) || n === 0) return dash ? '$0.00' : '—';
+    const sign = n < 0 ? '-' : '';
+    const v = Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return sign + '$' + v;
+}
+function fmtMoneyShort(n) {
+    const v = Math.abs(n);
+    if (v >= 1000000) return (n < 0 ? '-' : '') + '$' + (v / 1000000).toFixed(1) + 'M';
+    if (v >= 1000)    return (n < 0 ? '-' : '') + '$' + (v / 1000).toFixed(1) + 'k';
+    return (n < 0 ? '-' : '') + '$' + v.toFixed(0);
+}
+function fmtPct(n) {
+    if (!isFinite(n)) return '—';
+    return (n * 100).toFixed(1) + '%';
+}
+function fmtDateUS(mdy) {
+    if (!mdy) return '';
+    // Sheet already returns m/d/yy — pass through.
+    return String(mdy).trim();
+}
+
+// Parse "12/10/2026, 22:02" → Date
+function parseTimestamp(s) {
+    if (!s) return null;
+    const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    const [, mo, d, y, h, mi] = m;
+    return new Date(+y, +mo - 1, +d, +h, +mi);
+}
+function fmtWhen(d) {
+    if (!d) return '—';
+    const diff = (Date.now() - d.getTime()) / 1000;
+    if (diff < 3600)  return Math.max(1, Math.floor(diff / 60)) + 'm ago';
+    if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function escapeHtml(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+function phoneHref(p) {
+    if (!p) return '';
+    const digits = String(p).replace(/\D/g, '');
+    return digits ? ('tel:' + digits) : '';
+}
+
+function has3DN(notes) {
+    if (!notes) return false;
+    return /\b3DN\b/i.test(notes) || /\bthree.?day\b/i.test(notes);
+}
+
+function balBandFor(n) {
+    const v = n < 0 ? 0 : n;
+    for (const b of BAL_BANDS) if (v >= b.min && v < b.max) return b.label;
+    return BAL_BANDS[BAL_BANDS.length - 1].label;
+}
+function lateBandFor(n) {
+    for (const b of LATE_BANDS) if (n >= b.min && n <= b.max) return b.label;
+    return LATE_BANDS[LATE_BANDS.length - 1].label;
+}
+
+// ============================================================================
+// Data load
+// ============================================================================
+async function loadData() {
+    showRefreshing(true);
+    try {
+        const [delText, resText, txnText] = await Promise.all([
+            fetch(CSV('Del'),      { cache: 'no-store' }).then(r => r.text()),
+            fetch(CSV_RESIDENTS,   { cache: 'no-store' }).then(r => r.text()),
+            fetch(CSV('Transactions Summary'), { cache: 'no-store' }).then(r => r.text()),
+        ]);
+
+        const delRows = csvToObjects(delText);
+        const resRows = csvToObjects(resText);
+        const txnRows = csvToObjects(txnText);
+
+        STATE.del = delRows
+            .filter(r => r.Property && !EXCLUDED_PROPERTIES.has(r.Property))
+            .map(r => ({
+                property: r.Property,
+                category: r.Category,
+                total:    toNum(r.Total),
+                count:    toNum(r.Count),
+                ts:       parseTimestamp(r.Timestamp),
+            }));
+
+        STATE.txn = txnRows
+            .filter(r => r.Property && !EXCLUDED_PROPERTIES.has(r.Property))
+            .map(r => ({
+                property: r.Property,
+                kind:     (r.Category || '').toLowerCase(),
+                amount:   toNum(r.Amount),
+            }));
+
+        // Source sheet occasionally contains exact duplicate rows for the same
+        // resident (same property+unit+name, identical balances). Dedupe by
+        // composite key — keeping the first occurrence — so totals aren't
+        // double-counted and the roster doesn't show twins.
+        const seen = new Set();
+        const dedupedRes = [];
+        for (const r of resRows) {
+            const key = (r.property || '') + '|' + (r.unit || '') + '|' + (r.residents || '');
+            if (seen.has(key)) continue;
+            seen.add(key);
+            dedupedRes.push(r);
+        }
+
+        STATE.residents = dedupedRes
+            .filter(r => r.property && !EXCLUDED_PROPERTIES.has(r.property))
+            .map(r => {
+                const total       = toNum(r.total);
+                const prev        = toNum(r.previousBalance);
+                const net         = toNum(r.netChange);
+                const timesLate   = toNum(r.timesLate);
+                const status      = (r.status || '').toUpperCase();
+                const bucket      = STATUS_BUCKET[status] || 'Current';
+                return {
+                    property:         r.property,
+                    unit:             r.unit || '',
+                    residents:        r.residents || '',
+                    phone:            r.phone || '',
+                    status:           status,
+                    statusLabel:      r.statusLabel || STATUS_LABELS[status] || status,
+                    leaseStartDate:   r.leaseStartDate || '',
+                    leaseEndDate:     r.leaseEndDate || '',
+                    moveOutDate:      r.moveOutDate || '',
+                    netChange:        net,
+                    previousBalance:  prev,
+                    total:            total,
+                    timesLate:        timesLate,
+                    notes:            r.notes || '',
+                    bucket:           bucket,
+                    has3DN:           has3DN(r.notes),
+                    balBand:          balBandFor(total),
+                    lateBand:         lateBandFor(timesLate),
+                };
+            });
+
+        STATE.freshness = STATE.del.reduce((max, r) => {
+            if (r.ts && (!max || r.ts > max)) return r.ts;
+            return max;
+        }, null);
+
+        initFilters();
+        renderAll();
+        updateHeader();
+    } catch (err) {
+        console.error('[delinquency] load failed:', err);
+        document.getElementById('window-chip').textContent = 'Load failed';
+        alert('Failed to load data from Google Sheets. See console for details.');
+    } finally {
+        showRefreshing(false);
+    }
+}
+
+function showRefreshing(on) {
+    document.getElementById('refresh-icon').classList.toggle('hidden', on);
+    document.getElementById('refresh-spinner').classList.toggle('hidden', !on);
+}
+async function refreshData() { await loadData(); }
+
+function updateHeader() {
+    const chip = document.getElementById('window-chip');
+    if (!STATE.freshness) { chip.textContent = 'No data'; return; }
+    chip.textContent = 'Data as of ' + STATE.freshness.toLocaleString(undefined, {
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    }) + ' · ' + fmtWhen(STATE.freshness);
+}
+
+// ============================================================================
+// Filters
+// ============================================================================
+function initFilters() {
+    const props = [...new Set(STATE.residents.map(r => r.property))].sort();
+    buildMultiList('filter-property', props.map(p => ({ value: p, label: p })));
+    buildMultiList('filter-bucket',   BUCKETS.map(b => ({ value: b, label: b })));
+    const statuses = [...new Set(STATE.residents.map(r => r.status))].sort();
+    buildMultiList('filter-status',   statuses.map(s => ({ value: s, label: s + ' — ' + (STATUS_LABELS[s] || s) })));
+    buildMultiList('filter-balband',  BAL_BANDS.map(b => ({ value: b.label, label: b.label })));
+
+    document.getElementById('toggle-3dn').addEventListener('click', () => {
+        STATE.filters.has3dn = !STATE.filters.has3dn;
+        document.getElementById('toggle-3dn').classList.toggle('active', STATE.filters.has3dn);
+        renderAll();
+    });
+    document.getElementById('toggle-group').addEventListener('click', () => {
+        STATE.groupByProperty = !STATE.groupByProperty;
+        document.getElementById('toggle-group').classList.toggle('active', STATE.groupByProperty);
+        document.getElementById('roster-expand-all').classList.toggle('hidden', !STATE.groupByProperty);
+        document.getElementById('roster-collapse-all').classList.toggle('hidden', !STATE.groupByProperty);
+        document.getElementById('roster-heading').textContent = STATE.groupByProperty ? 'Properties' : 'Residents';
+        STATE.expandedGroups.clear();
+        renderRoster();
+    });
+    document.getElementById('roster-expand-all').addEventListener('click', () => {
+        [...new Set(getFilteredResidents().map(r => r.property))].forEach(k => STATE.expandedGroups.add(k));
+        renderRoster();
+    });
+    document.getElementById('roster-collapse-all').addEventListener('click', () => {
+        STATE.expandedGroups.clear();
+        renderRoster();
+    });
+    document.getElementById('reset-filters').addEventListener('click', () => {
+        Object.values(STATE.filters).forEach(v => { if (v && typeof v.clear === 'function') v.clear(); });
+        STATE.filters.has3dn = false;
+        STATE.groupByProperty = false;
+        STATE.expandedGroups.clear();
+        document.getElementById('toggle-3dn').classList.remove('active');
+        document.getElementById('toggle-group').classList.remove('active');
+        document.getElementById('roster-expand-all').classList.add('hidden');
+        document.getElementById('roster-collapse-all').classList.add('hidden');
+        document.getElementById('roster-heading').textContent = 'Residents';
+        document.querySelectorAll('.multi-list input[type="checkbox"]').forEach(cb => cb.checked = false);
+        document.querySelectorAll('.multi-trigger').forEach(t => updateMultiTriggerLabel(t));
+        renderAll();
+    });
+
+    // Popover trigger toggles + outside-click dismiss
+    document.querySelectorAll('.multi-trigger').forEach(trigger => {
+        trigger.addEventListener('click', e => {
+            e.stopPropagation();
+            const panel = trigger.nextElementSibling;
+            const open = !panel.classList.contains('hidden');
+            document.querySelectorAll('.multi-panel').forEach(p => p.classList.add('hidden'));
+            document.querySelectorAll('.multi-trigger').forEach(t => t.classList.remove('active'));
+            if (!open) { panel.classList.remove('hidden'); trigger.classList.add('active'); }
+        });
+    });
+    document.addEventListener('click', e => {
+        if (!e.target.closest('.multi-wrap')) {
+            document.querySelectorAll('.multi-panel').forEach(p => p.classList.add('hidden'));
+            document.querySelectorAll('.multi-trigger').forEach(t => t.classList.remove('active'));
+        }
+    });
+    document.querySelectorAll('.multi-actions button').forEach(btn => {
+        btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const action = btn.dataset.action;
+            const panel = btn.closest('.multi-panel');
+            const wrap = panel.parentElement;
+            const key = wrap.id.replace('filter-', '');
+            const checkboxes = panel.querySelectorAll('.multi-list input[type="checkbox"]');
+            if (action === 'all')  { checkboxes.forEach(cb => { cb.checked = true; STATE.filters[key].add(cb.value); }); }
+            else                    { checkboxes.forEach(cb => cb.checked = false); STATE.filters[key].clear(); }
+            updateMultiTriggerLabel(wrap.querySelector('.multi-trigger'));
+            renderAll();
+        });
+    });
+}
+
+function buildMultiList(wrapId, options) {
+    const list = document.querySelector('#' + wrapId + ' .multi-list');
+    const key  = wrapId.replace('filter-', '');
+    const selected = STATE.filters[key];
+    list.innerHTML = '';
+    options.forEach(opt => {
+        const row = document.createElement('label');
+        row.className = 'multi-item';
+        const isChecked = selected && typeof selected.has === 'function' && selected.has(opt.value);
+        row.innerHTML = '<input type="checkbox"' + (isChecked ? ' checked' : '') + ' value="' + escapeAttr(opt.value) + '"><span>' + escapeHtml(opt.label) + '</span>';
+        list.appendChild(row);
+        row.querySelector('input').addEventListener('change', e => {
+            const v = e.target.value;
+            if (e.target.checked) STATE.filters[key].add(v); else STATE.filters[key].delete(v);
+            updateMultiTriggerLabel(document.querySelector('#' + wrapId + ' .multi-trigger'));
+            renderAll();
+        });
+    });
+    updateMultiTriggerLabel(document.querySelector('#' + wrapId + ' .multi-trigger'));
+}
+
+function updateMultiTriggerLabel(trigger) {
+    if (!trigger) return;
+    const key = trigger.dataset.key;
+    const n = STATE.filters[key] && STATE.filters[key].size ? STATE.filters[key].size : 0;
+    const badge = trigger.querySelector('.count-badge');
+    if (n > 0) { badge.textContent = n; badge.classList.remove('hidden'); }
+    else       { badge.classList.add('hidden'); }
+}
+
+function filterPasses(r) {
+    const f = STATE.filters;
+    if (f.property.size && !f.property.has(r.property)) return false;
+    if (f.bucket.size   && !f.bucket.has(r.bucket))     return false;
+    if (f.status.size   && !f.status.has(r.status))     return false;
+    if (f.balband.size  && !f.balband.has(r.balBand))   return false;
+    if (f.has3dn && !r.has3DN) return false;
+    return true;
+}
+
+function getFilteredResidents() {
+    return STATE.residents.filter(filterPasses);
+}
+
+// ============================================================================
+// Roster rendering
+// ============================================================================
+const ROSTER_COLS = [
+    { key: 'status',          label: 'Status',       className: 'px-3 py-2.5 text-left sortable' },
+    { key: 'previousBalance', label: 'Previous',     className: 'px-3 py-2.5 num sortable' },
+    { key: 'total',           label: 'Current',      className: 'px-3 py-2.5 num sortable' },
+    { key: 'netChange',       label: 'Δ Change',     className: 'px-3 py-2.5 num sortable' },
+    { key: 'residents',       label: 'Resident',     className: 'px-3 py-2.5 text-left sortable' },
+    { key: 'phone',           label: 'Phone',        className: 'px-3 py-2.5 text-left' },
+    { key: 'loc',             label: 'Property · Unit', className: 'px-3 py-2.5 text-left sortable' },
+    { key: 'timesLate',       label: 'Late',         className: 'px-3 py-2.5 num sortable' },
+    { key: 'leaseEndDate',    label: 'Lease End',    className: 'px-3 py-2.5 text-left sortable' },
+    { key: 'moveOutDate',     label: 'MO Date',      className: 'px-3 py-2.5 text-left sortable' },
+    { key: 'notes',           label: 'Notes',        className: 'px-3 py-2.5 text-left' },
+];
+
+function statusPillHtml(status) {
+    const label = STATUS_LABELS[status] || status || '—';
+    const cls = {
+        'C': 'pill-current', 'NTV': 'pill-ntv', 'PR': 'pill-pr', 'P': 'pill-p',
+        'UE': 'pill-ue', 'E': 'pill-e', 'F': 'pill-f', 'X': 'pill-x',
+    }[status] || 'pill-f';
+    return '<span class="pill ' + cls + '" title="' + escapeAttr(label) + '">' + escapeHtml(status || '—') + '</span>';
+}
+
+function sortResidents(list) {
+    const { col, dir } = STATE.sort;
+    const mult = dir === 'desc' ? -1 : 1;
+    const getter = {
+        status:           r => r.status || '',
+        previousBalance:  r => r.previousBalance,
+        total:            r => r.total,
+        netChange:        r => r.netChange,
+        residents:        r => (r.residents || '').toLowerCase(),
+        loc:              r => (r.property + ' ' + r.unit).toLowerCase(),
+        timesLate:        r => r.timesLate,
+        leaseEndDate:     r => parseSheetDate(r.leaseEndDate) || 0,
+        moveOutDate:      r => parseSheetDate(r.moveOutDate) || 0,
+    }[col] || (r => r.total);
+    return list.slice().sort((a, b) => {
+        const va = getter(a), vb = getter(b);
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        if (va < vb) return -1 * mult;
+        if (va > vb) return  1 * mult;
+        return 0;
+    });
+}
+function parseSheetDate(s) {
+    if (!s) return null;
+    const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (!m) return null;
+    let [, mo, d, y] = m;
+    if (y.length === 2) y = (+y > 50 ? '19' : '20') + y;
+    return new Date(+y, +mo - 1, +d).getTime();
+}
+
+function renderThead() {
+    const tr = document.getElementById('roster-thead');
+    tr.innerHTML = '';
+    ROSTER_COLS.forEach(col => {
+        const th = document.createElement('th');
+        th.className = (col.className || 'px-3 py-2 text-left') + ' text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700';
+        let label = col.label;
+        if (col.className && col.className.includes('sortable') && STATE.sort.col === col.key) {
+            label += STATE.sort.dir === 'desc' ? ' ▼' : ' ▲';
+        }
+        th.innerHTML = label;
+        if (col.className && col.className.includes('sortable')) {
+            th.addEventListener('click', () => {
+                if (STATE.sort.col === col.key) STATE.sort.dir = STATE.sort.dir === 'desc' ? 'asc' : 'desc';
+                else { STATE.sort.col = col.key; STATE.sort.dir = (col.className.includes('num') ? 'desc' : 'asc'); }
+                renderRoster();
+            });
+        }
+        tr.appendChild(th);
+    });
+}
+
+function rosterRowHtml(r, {child = false} = {}) {
+    const hot = r.total > 1000;
+    const bal = fmtMoney(r.total);
+    const prev = fmtMoney(r.previousBalance);
+    const d = r.netChange;
+    const dArrow = d > 0 ? '▲' : (d < 0 ? '▼' : '·');
+    const dCls = d > 0 ? 'text-red-600 dark:text-red-400' : (d < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400');
+    const dAmt = fmtMoney(Math.abs(d));
+    const phoneH = phoneHref(r.phone);
+    const notesOneline = (r.notes || '').replace(/\s+/g, ' ').trim();
+    const notesTrunc = notesOneline.length > 90 ? notesOneline.slice(0, 90) + '…' : notesOneline;
+
+    const idx = STATE._residentIndex.get(r);
+
+    const cells = [
+        '<td class="px-3 py-2.5">' + statusPillHtml(r.status) + '</td>',
+        '<td class="px-3 py-2.5 num text-slate-500 dark:text-slate-400">' + prev + '</td>',
+        '<td class="px-3 py-2.5 num font-semibold ' + (hot ? 'bal-hot' : '') + '">' + bal + '</td>',
+        '<td class="px-3 py-2.5 num"><span class="' + dCls + '">' + dArrow + ' ' + dAmt + '</span></td>',
+        '<td class="px-3 py-2.5">' + escapeHtml(r.residents || '—') + '</td>',
+        '<td class="px-3 py-2.5">' + (phoneH ? ('<a href="' + phoneH + '" class="text-cyan-700 dark:text-cyan-400 hover:underline">' + escapeHtml(r.phone) + '</a>') : '—') + '</td>',
+        '<td class="px-3 py-2.5">' + escapeHtml(r.property) + (r.unit ? ' · <span class="text-slate-500 dark:text-slate-400 font-medium">' + escapeHtml(r.unit) + '</span>' : '') + '</td>',
+        '<td class="px-3 py-2.5 num">' + (r.timesLate || 0) + '</td>',
+        '<td class="px-3 py-2.5">' + escapeHtml(r.leaseEndDate || '—') + '</td>',
+        '<td class="px-3 py-2.5">' + escapeHtml(r.moveOutDate || '—') + '</td>',
+        '<td class="px-3 py-2.5 text-slate-600 dark:text-slate-300 notes-cell" title="' + escapeAttr(notesOneline) + '">' + escapeHtml(notesTrunc) + '</td>',
+    ];
+    const rowCls = child ? ' class="child-row"' : '';
+    return '<tr' + rowCls + ' data-idx="' + idx + '">' + cells.join('') + '</tr>';
+}
+
+function renderRoster() {
+    const rows = sortResidents(getFilteredResidents());
+    STATE._visibleRows = rows;
+    STATE._residentIndex = new Map();
+    rows.forEach((r, i) => STATE._residentIndex.set(r, i));
+
+    renderThead();
+    const tbody = document.getElementById('roster-tbody');
+    const tfoot = document.querySelector('#roster-table tfoot');
+
+    document.getElementById('roster-count').textContent = '(' + rows.length + ')';
+    const sumBal = rows.reduce((a, r) => a + r.total, 0);
+    document.getElementById('roster-sum').textContent = 'Σ ' + fmtMoney(sumBal);
+
+    if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="' + ROSTER_COLS.length + '" class="px-3 py-10 text-center text-slate-500 dark:text-slate-400">No residents match filters</td></tr>';
+        tfoot.innerHTML = '';
+        return;
+    }
+
+    let html = '';
+    if (STATE.groupByProperty) {
+        const groups = new Map();
+        for (const r of rows) {
+            if (!groups.has(r.property)) groups.set(r.property, []);
+            groups.get(r.property).push(r);
+        }
+        const groupList = [...groups.entries()].map(([prop, grs]) => ({
+            prop, grs,
+            sum:   grs.reduce((a, r) => a + r.total, 0),
+            count: grs.length,
+        })).sort((a, b) => b.sum - a.sum);
+
+        for (const g of groupList) {
+            const open = STATE.expandedGroups.has(g.prop);
+            const groupPrev  = g.grs.reduce((a, r) => a + r.previousBalance, 0);
+            const groupDelta = g.grs.reduce((a, r) => a + r.netChange, 0);
+            const gdCls = groupDelta > 0 ? 'text-red-600 dark:text-red-400' : (groupDelta < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400');
+            html += '<tr class="group-row ' + (open ? 'open' : '') + '" data-group="' + escapeAttr(g.prop) + '" style="cursor:pointer">'
+                + '<td class="px-3 py-2.5">'
+                + '<span class="inline-flex items-center gap-2">'
+                + '<svg class="group-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>'
+                + '<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">' + g.count + '</span>'
+                + '</span></td>'
+                + '<td class="px-3 py-2.5 num text-slate-500 dark:text-slate-400">' + fmtMoney(groupPrev) + '</td>'
+                + '<td class="px-3 py-2.5 num font-bold text-slate-800 dark:text-slate-100">' + fmtMoney(g.sum) + '</td>'
+                + '<td class="px-3 py-2.5 num ' + gdCls + '">' + (groupDelta > 0 ? '▲ ' : groupDelta < 0 ? '▼ ' : '· ') + fmtMoney(Math.abs(groupDelta)) + '</td>'
+                + '<td class="px-3 py-2.5 font-semibold text-slate-800 dark:text-slate-100" colspan="' + (ROSTER_COLS.length - 4) + '">' + escapeHtml(g.prop) + '</td>'
+                + '</tr>';
+            if (open) {
+                for (const r of g.grs) html += rosterRowHtml(r, {child: true});
+            }
+        }
+    } else {
+        for (const r of rows) html += rosterRowHtml(r);
+    }
+    tbody.innerHTML = html;
+
+    // Group-row click handler
+    tbody.querySelectorAll('tr.group-row').forEach(tr => {
+        tr.addEventListener('click', () => {
+            const key = tr.dataset.group;
+            if (STATE.expandedGroups.has(key)) STATE.expandedGroups.delete(key);
+            else STATE.expandedGroups.add(key);
+            renderRoster();
+        });
+    });
+
+    // Totals footer
+    const avgBal = rows.length ? sumBal / rows.length : 0;
+    const avgLate = rows.length ? rows.reduce((a, r) => a + r.timesLate, 0) / rows.length : 0;
+    const sumPrev = rows.reduce((a, r) => a + r.previousBalance, 0);
+    const sumNet  = rows.reduce((a, r) => a + r.netChange, 0);
+    const sumTimesLate = rows.reduce((a, r) => a + r.timesLate, 0);
+    const avgPrev = rows.length ? sumPrev / rows.length : 0;
+    const avgNet  = rows.length ? sumNet  / rows.length : 0;
+    const netCls  = sumNet >= 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400';
+    tfoot.innerHTML =
+        '<tr class="tfoot-sum">' +
+        '<td class="px-3 text-xs uppercase text-slate-500 dark:text-slate-400">Totals</td>' +
+        '<td class="px-3 num text-slate-600 dark:text-slate-300">' + fmtMoney(sumPrev) + '</td>' +
+        '<td class="px-3 num">' + fmtMoney(sumBal) + '</td>' +
+        '<td class="px-3 num ' + netCls + '">' + (sumNet >= 0 ? '▲ ' : '▼ ') + fmtMoney(Math.abs(sumNet)) + '</td>' +
+        '<td class="px-3 text-slate-500 dark:text-slate-400">' + rows.length + ' residents</td>' +
+        '<td></td><td></td>' +
+        '<td class="px-3 num">' + sumTimesLate + '</td>' +
+        '<td></td><td></td><td></td>' +
+        '</tr>' +
+        '<tr class="tfoot-avg">' +
+        '<td class="px-3 text-xs uppercase text-slate-500 dark:text-slate-400">Avg</td>' +
+        '<td class="px-3 num text-slate-500 dark:text-slate-400">' + fmtMoney(avgPrev) + '</td>' +
+        '<td class="px-3 num">' + fmtMoney(avgBal) + '</td>' +
+        '<td class="px-3 num text-slate-500 dark:text-slate-400">' + fmtMoney(avgNet) + '</td>' +
+        '<td colspan="3"></td>' +
+        '<td class="px-3 num">' + avgLate.toFixed(1) + '</td>' +
+        '<td colspan="3"></td>' +
+        '</tr>';
+}
+
+// ============================================================================
+// Hover card
+// ============================================================================
+const hoverCard = document.getElementById('hover-card');
+function showHoverCard(r, evt) {
+    const phoneH = phoneHref(r.phone);
+    const dArrow = r.netChange > 0 ? '▲' : (r.netChange < 0 ? '▼' : '•');
+    const dCls = r.netChange > 0 ? 'bal-hot' : (r.netChange < 0 ? 'text-emerald-600 dark:text-emerald-400' : '');
+    const notesClean = (r.notes || '').trim();
+    hoverCard.innerHTML =
+        '<div class="hc-head">' +
+            statusPillHtml(r.status) +
+            '<div class="hc-name">' + escapeHtml(r.residents || '—') + '</div>' +
+        '</div>' +
+        '<div class="hc-row"><span class="hc-label">Property · Unit</span><span class="hc-val">' + escapeHtml(r.property) + (r.unit ? ' · ' + escapeHtml(r.unit) : '') + '</span></div>' +
+        '<div class="hc-row"><span class="hc-label">Phone</span><span class="hc-val">' + escapeHtml(r.phone || '—') + '</span></div>' +
+        '<div class="hc-row"><span class="hc-label">Balance</span><span class="hc-val ' + (r.total > 1000 ? 'bal-hot' : '') + '">' + fmtMoney(r.total) + '</span></div>' +
+        '<div class="hc-row"><span class="hc-label">Previous → Δ</span><span class="hc-val">' + fmtMoney(r.previousBalance) + ' <span class="' + dCls + '">' + dArrow + ' ' + fmtMoney(Math.abs(r.netChange)) + '</span></span></div>' +
+        '<div class="hc-row"><span class="hc-label">Times Late</span><span class="hc-val">' + r.timesLate + '</span></div>' +
+        '<div class="hc-row"><span class="hc-label">Lease</span><span class="hc-val">' + escapeHtml(r.leaseStartDate || '—') + ' → ' + escapeHtml(r.leaseEndDate || '—') + '</span></div>' +
+        (r.moveOutDate ? '<div class="hc-row"><span class="hc-label">Move-Out</span><span class="hc-val">' + escapeHtml(r.moveOutDate) + '</span></div>' : '') +
+        '<div class="hc-notes">' + (notesClean ? escapeHtml(notesClean) : '<span class="hc-empty-notes">— no notes —</span>') + '</div>';
+    positionHoverCard(evt);
+    hoverCard.classList.add('visible');
+}
+function positionHoverCard(evt) {
+    const pad = 16;
+    const w = hoverCard.offsetWidth || 360;
+    const h = hoverCard.offsetHeight || 200;
+    let x = evt.clientX + pad;
+    let y = evt.clientY + pad;
+    if (x + w + pad > window.innerWidth)  x = evt.clientX - w - pad;
+    if (y + h + pad > window.innerHeight) y = window.innerHeight - h - pad;
+    if (y < pad) y = pad;
+    hoverCard.style.left = x + 'px';
+    hoverCard.style.top  = y + 'px';
+}
+function hideHoverCard() { hoverCard.classList.remove('visible'); }
+
+function wireHoverCard() {
+    const tbody = document.getElementById('roster-tbody');
+    tbody.addEventListener('mouseover', e => {
+        const tr = e.target.closest('tr[data-idx]');
+        if (!tr) return;
+        const i = +tr.dataset.idx;
+        const r = STATE._visibleRows && STATE._visibleRows[i];
+        if (r) showHoverCard(r, e);
+    });
+    tbody.addEventListener('mousemove', e => { if (hoverCard.classList.contains('visible')) positionHoverCard(e); });
+    tbody.addEventListener('mouseleave', hideHoverCard);
+    document.getElementById('roster-scroll').addEventListener('scroll', hideHoverCard);
+    window.addEventListener('scroll', hideHoverCard, true);
+}
+
+// ============================================================================
+// KPIs
+// ============================================================================
+function renderKPIs() {
+    const rows = getFilteredResidents();
+    const sumTotal = rows.reduce((a, r) => a + Math.max(0, r.total), 0);
+    const sumUE    = rows.filter(r => r.bucket === 'Under Eviction').reduce((a, r) => a + r.total, 0);
+    const sumF     = rows.filter(r => r.bucket === 'Formers').reduce((a, r) => a + r.total, 0);
+    const sumC     = rows.filter(r => r.bucket === 'Current').reduce((a, r) => a + r.total, 0);
+    const avgBal   = rows.length ? sumTotal / rows.length : 0;
+    const avgLate  = rows.length ? rows.reduce((a, r) => a + r.timesLate, 0) / rows.length : 0;
+
+    const propsInScope = new Set(rows.map(r => r.property));
+    const txnInScope = STATE.txn.filter(t => !STATE.filters.property.size || propsInScope.has(t.property));
+    const totalCharge = txnInScope.filter(t => t.kind === 'charge').reduce((a, t) => a + t.amount, 0);
+    const totalCredit = txnInScope.filter(t => t.kind === 'credit').reduce((a, t) => a + t.amount, 0);
+    const collectionRate = totalCharge > 0 ? totalCredit / totalCharge : NaN;
+
+    document.getElementById('kpi-total').textContent    = fmtMoney(sumTotal);
+    document.getElementById('kpi-ue').textContent       = fmtMoney(sumUE);
+    document.getElementById('kpi-formers').textContent  = fmtMoney(sumF);
+    document.getElementById('kpi-current').textContent  = fmtMoney(sumC);
+    document.getElementById('kpi-cr').textContent       = isFinite(collectionRate) ? fmtPct(collectionRate) : '—';
+    document.getElementById('kpi-avgbal').textContent   = fmtMoney(avgBal);
+    document.getElementById('kpi-avglate').textContent  = avgLate.toFixed(1);
+
+    document.getElementById('kpi-total-sub').textContent   = rows.length + ' residents';
+    document.getElementById('kpi-ue-sub').textContent      = rows.filter(r => r.bucket === 'Under Eviction').length + ' residents';
+    document.getElementById('kpi-formers-sub').textContent = rows.filter(r => r.bucket === 'Formers').length + ' residents';
+    document.getElementById('kpi-current-sub').textContent = rows.filter(r => r.bucket === 'Current').length + ' residents';
+    document.getElementById('kpi-cr-sub').textContent      = isFinite(collectionRate) ? (fmtMoneyShort(totalCredit) + ' / ' + fmtMoneyShort(totalCharge)) : 'no data';
+    document.getElementById('kpi-avgbal-sub').textContent  = 'per resident';
+    document.getElementById('kpi-avglate-sub').textContent = 'YTD';
+}
+
+// ============================================================================
+// Charts
+// ============================================================================
+function isDark() { return document.documentElement.classList.contains('dark'); }
+function chartFontColor() { return isDark() ? '#cbd5e1' : '#475569'; }
+function chartMutedColor() { return isDark() ? '#64748b' : '#94a3b8'; }
+function gridColor() { return isDark() ? 'rgba(148,163,184,0.08)' : 'rgba(100,116,139,0.08)'; }
+
+// Shorten long property names for chart labels without losing uniqueness.
+const PROP_SHORT = {
+    'The Village at Eastpointe Apartments': 'Eastpointe',
+    'The Village at San Jose':              'San Jose',
+    'The Morgan At Ocala Apartments':       'Morgan',
+    'The Mustang at Ocala':                 'Mustang',
+    'The Villas at Ortega':                 'Villas Ortega',
+    'The Vista At Winter Park':             'Vista WP',
+    'Riverside at Orange Park':             'Riverside OP',
+    'Arbor Place Apartments':               'Arbor',
+    '49th St Apartments':                   '49th St',
+};
+function shortProp(p) { return PROP_SHORT[p] || p.replace(/^(The\s+|Apartments?\s*$)/gi, '').trim(); }
+
+function destroyChart(id) {
+    if (STATE.charts[id]) { STATE.charts[id].destroy(); delete STATE.charts[id]; }
+}
+
+function renderCharts() {
+    renderChartProperty();
+    renderChartBucket();
+    renderChartCash();
+    renderChartBalHist();
+    renderChartLateHist();
+    renderChartTop10();
+}
+
+// -- 1. Horizontal stacked bar: Delinquency by Property -----------------------
+function renderChartProperty() {
+    destroyChart('chart-property');
+    const rows = getFilteredResidents();
+    const byProp = new Map();
+    for (const r of rows) {
+        if (!byProp.has(r.property)) byProp.set(r.property, { Current: 0, 'Under Eviction': 0, Formers: 0 });
+        byProp.get(r.property)[r.bucket] += Math.max(0, r.total);
+    }
+    const propsSorted = [...byProp.entries()]
+        .map(([p, v]) => ({ p, v, total: v.Current + v['Under Eviction'] + v.Formers }))
+        .sort((a, b) => b.total - a.total);
+    const props = propsSorted.map(x => x.p);
+    const fullNames = props;
+
+    const datasets = BUCKETS.map(b => ({
+        label: b,
+        data: props.map(p => byProp.get(p)[b]),
+        backgroundColor: BUCKET_COLORS[b],
+        borderWidth: 0,
+        borderRadius: 4,
+        barPercentage: 0.78,
+        categoryPercentage: 0.82,
+    }));
+
+    STATE.charts['chart-property'] = new Chart(document.getElementById('chart-property'), {
+        type: 'bar',
+        data: { labels: props.map(shortProp), datasets },
+        options: {
+            indexAxis: 'y',
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', align: 'end', labels: { color: chartFontColor(), font: { size: 11 }, boxWidth: 12, usePointStyle: true, pointStyle: 'rectRounded' } },
+                tooltip: {
+                    callbacks: {
+                        title: items => fullNames[items[0].dataIndex],
+                        label: ctx => ctx.dataset.label + ': ' + fmtMoney(ctx.raw),
+                        footer: items => 'Total: ' + fmtMoney(items.reduce((s, i) => s + i.raw, 0)),
+                    },
+                },
+            },
+            scales: {
+                x: { stacked: true, beginAtZero: true, ticks: { color: chartFontColor(), callback: fmtMoneyShort }, grid: { color: gridColor() } },
+                y: { stacked: true, ticks: { color: chartFontColor(), font: { size: 11, weight: '500' } }, grid: { display: false } },
+            },
+            onClick: (e, els) => {
+                if (!els.length) return;
+                togglePropertyFilter(fullNames[els[0].index]);
+            },
+        },
+    });
+}
+
+// -- 2. Doughnut with center total: Bucket mix --------------------------------
+const doughnutCenterPlugin = {
+    id: 'centerText',
+    afterDraw(chart) {
+        const total = (chart.data.datasets[0].data || []).reduce((a, b) => a + b, 0);
+        if (!total) return;
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return;
+        const cx = (chartArea.left + chartArea.right) / 2;
+        const cy = (chartArea.top + chartArea.bottom) / 2;
+        ctx.save();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = isDark() ? '#f1f5f9' : '#0f172a';
+        ctx.font = '700 22px -apple-system, Inter, sans-serif';
+        ctx.fillText(fmtMoneyShort(total), cx, cy - 4);
+        ctx.fillStyle = chartMutedColor();
+        ctx.font = '500 11px -apple-system, Inter, sans-serif';
+        ctx.fillText('total delinquent', cx, cy + 16);
+        ctx.restore();
+    },
+};
+
+function renderChartBucket() {
+    destroyChart('chart-bucket');
+    const rows = getFilteredResidents();
+    const totals = {Current: 0, 'Under Eviction': 0, Formers: 0};
+    const counts = {Current: 0, 'Under Eviction': 0, Formers: 0};
+    for (const r of rows) { totals[r.bucket] += Math.max(0, r.total); counts[r.bucket]++; }
+    const vals = BUCKETS.map(b => totals[b]);
+    const grandTotal = vals.reduce((a, b) => a + b, 0);
+
+    STATE.charts['chart-bucket'] = new Chart(document.getElementById('chart-bucket'), {
+        type: 'doughnut',
+        data: {
+            labels: BUCKETS,
+            datasets: [{
+                data: vals,
+                backgroundColor: BUCKETS.map(b => BUCKET_COLORS[b]),
+                borderColor: isDark() ? '#1e293b' : '#ffffff',
+                borderWidth: 3,
+                hoverOffset: 8,
+            }],
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        color: chartFontColor(), font: { size: 11, weight: '500' },
+                        usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 10, padding: 14,
+                        generateLabels: chart => {
+                            return BUCKETS.map((b, i) => ({
+                                text: b + ' · ' + counts[b],
+                                fillStyle: BUCKET_COLORS[b],
+                                strokeStyle: BUCKET_COLORS[b],
+                                lineWidth: 0,
+                                index: i,
+                            }));
+                        },
+                    },
+                },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => {
+                            const pct = grandTotal > 0 ? ((ctx.raw / grandTotal) * 100).toFixed(1) : '0.0';
+                            return ctx.label + ': ' + fmtMoney(ctx.raw) + ' (' + pct + '%)';
+                        },
+                    },
+                },
+            },
+            onClick: (e, els, ch) => {
+                if (!els.length) return;
+                toggleBucketFilter(ch.data.labels[els[0].index]);
+            },
+        },
+        plugins: [doughnutCenterPlugin],
+    });
+}
+
+// -- 3. Horizontal grouped bars + rate %: Charges vs Collected ----------------
+function renderChartCash() {
+    destroyChart('chart-cash');
+    const byProp = new Map();
+    const propsInScope = new Set(getFilteredResidents().map(r => r.property));
+    for (const t of STATE.txn) {
+        if (STATE.filters.property.size && !propsInScope.has(t.property)) continue;
+        if (!byProp.has(t.property)) byProp.set(t.property, { charge: 0, credit: 0 });
+        byProp.get(t.property)[t.kind] = (byProp.get(t.property)[t.kind] || 0) + t.amount;
+    }
+    const props = [...byProp.entries()].sort((a, b) => b[1].charge - a[1].charge).map(e => e[0]);
+    const fullNames = props;
+    const charges = props.map(p => byProp.get(p).charge || 0);
+    const credits = props.map(p => byProp.get(p).credit || 0);
+    const rates   = props.map(p => {
+        const c = byProp.get(p).charge || 0;
+        return c > 0 ? (byProp.get(p).credit || 0) / c * 100 : 0;
+    });
+
+    STATE.charts['chart-cash'] = new Chart(document.getElementById('chart-cash'), {
+        type: 'bar',
+        data: {
+            labels: props.map(shortProp),
+            datasets: [
+                { label: 'Charges',   data: charges, backgroundColor: '#cbd5e1', borderRadius: 3, borderWidth: 0, barPercentage: 0.8, categoryPercentage: 0.78 },
+                { label: 'Collected', data: credits, backgroundColor: '#10b981', borderRadius: 3, borderWidth: 0, barPercentage: 0.8, categoryPercentage: 0.78 },
+            ],
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { position: 'top', align: 'end', labels: { color: chartFontColor(), font: { size: 11 }, boxWidth: 12, usePointStyle: true, pointStyle: 'rectRounded' } },
+                tooltip: {
+                    callbacks: {
+                        title: items => fullNames[items[0].dataIndex],
+                        label: ctx => ctx.dataset.label + ': ' + fmtMoney(ctx.raw),
+                        afterLabel: ctx => ctx.datasetIndex === 1 ? 'Collection rate: ' + rates[ctx.dataIndex].toFixed(1) + '%' : null,
+                    },
+                },
+            },
+            scales: {
+                x: { beginAtZero: true, ticks: { color: chartFontColor(), callback: fmtMoneyShort }, grid: { color: gridColor() } },
+                y: { ticks: { color: chartFontColor(), font: { size: 11, weight: '500' } }, grid: { display: false } },
+            },
+        },
+    });
+}
+
+// -- 4. Balance distribution w/ count + $ labels ------------------------------
+const histLabelPlugin = (sumsByBand) => ({
+    id: 'histLabel-' + Math.random().toString(36).slice(2),
+    afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const meta = chart.getDatasetMeta(0);
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = '600 10px -apple-system, Inter, sans-serif';
+        ctx.fillStyle = chartMutedColor();
+        meta.data.forEach((bar, i) => {
+            const label = sumsByBand[i];
+            if (!label) return;
+            const x = bar.x, y = bar.y - 4;
+            ctx.fillText(label, x, y);
+        });
+        ctx.restore();
+    },
+});
+
+function renderChartBalHist() {
+    destroyChart('chart-balhist');
+    const rows = getFilteredResidents();
+    const counts = BAL_BANDS.map(b => rows.filter(r => r.balBand === b.label).length);
+    const sums   = BAL_BANDS.map(b =>
+        rows.filter(r => r.balBand === b.label).reduce((a, r) => a + Math.max(0, r.total), 0));
+    const sumLabels = sums.map(s => s > 0 ? fmtMoneyShort(s) : '');
+
+    STATE.charts['chart-balhist'] = new Chart(document.getElementById('chart-balhist'), {
+        type: 'bar',
+        data: {
+            labels: BAL_BANDS.map(b => b.label),
+            datasets: [{
+                data: counts,
+                backgroundColor: ['#bae6fd','#7dd3fc','#38bdf8','#0ea5e9','#0284c7','#0c4a6e'],
+                borderRadius: 4, borderWidth: 0,
+                barPercentage: 0.78, categoryPercentage: 0.82,
+            }],
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            layout: { padding: { top: 18 } },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => ctx.raw + ' residents · ' + fmtMoney(sums[ctx.dataIndex]),
+                    },
+                },
+            },
+            scales: {
+                x: { ticks: { color: chartFontColor(), font: { size: 11 } }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: chartFontColor(), precision: 0 }, grid: { color: gridColor() } },
+            },
+            onClick: (e, els, ch) => {
+                if (!els.length) return;
+                toggleBalBandFilter(ch.data.labels[els[0].index]);
+            },
+        },
+        plugins: [histLabelPlugin(sumLabels)],
+    });
+}
+
+// -- 5. Times-late distribution w/ $ at risk per band -------------------------
+function renderChartLateHist() {
+    destroyChart('chart-latehist');
+    const rows = getFilteredResidents();
+    const counts = LATE_BANDS.map(b => rows.filter(r => r.lateBand === b.label).length);
+    const sums   = LATE_BANDS.map(b =>
+        rows.filter(r => r.lateBand === b.label).reduce((a, r) => a + Math.max(0, r.total), 0));
+    const sumLabels = sums.map(s => s > 0 ? fmtMoneyShort(s) : '');
+
+    STATE.charts['chart-latehist'] = new Chart(document.getElementById('chart-latehist'), {
+        type: 'bar',
+        data: {
+            labels: LATE_BANDS.map(b => b.label),
+            datasets: [{
+                data: counts,
+                backgroundColor: ['#d1fae5','#fde68a','#fed7aa','#fdba74','#fb923c','#c2410c'],
+                borderRadius: 4, borderWidth: 0,
+                barPercentage: 0.78, categoryPercentage: 0.82,
+            }],
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            layout: { padding: { top: 18 } },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => ctx.raw + ' residents · ' + fmtMoney(sums[ctx.dataIndex]) + ' at risk',
+                    },
+                },
+            },
+            scales: {
+                x: { ticks: { color: chartFontColor(), font: { size: 11 } }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: chartFontColor(), precision: 0 }, grid: { color: gridColor() } },
+            },
+        },
+        plugins: [histLabelPlugin(sumLabels)],
+    });
+}
+
+// -- 6. Top 10 residents (horizontal bar) -------------------------------------
+function renderChartTop10() {
+    destroyChart('chart-top10');
+    const rows = getFilteredResidents().slice().sort((a, b) => b.total - a.total).slice(0, 10);
+    const labels = rows.map(r => {
+        const first = (r.residents || '').split(',')[0].trim();
+        const name = first.length > 20 ? first.slice(0, 20) + '…' : first;
+        return name + (r.unit ? '  ' + r.unit : '');
+    });
+
+    STATE.charts['chart-top10'] = new Chart(document.getElementById('chart-top10'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                data: rows.map(r => r.total),
+                backgroundColor: rows.map(r => BUCKET_COLORS[r.bucket]),
+                borderRadius: 4, borderWidth: 0,
+                barPercentage: 0.82, categoryPercentage: 0.9,
+            }],
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: items => rows[items[0].dataIndex].residents + ' · ' + rows[items[0].dataIndex].unit,
+                        label: ctx => fmtMoney(ctx.raw) + '  —  ' + rows[ctx.dataIndex].statusLabel + ' · ' + rows[ctx.dataIndex].property,
+                    },
+                },
+            },
+            scales: {
+                x: { beginAtZero: true, ticks: { color: chartFontColor(), callback: fmtMoneyShort }, grid: { color: gridColor() } },
+                y: { ticks: { color: chartFontColor(), font: { size: 11, weight: '500' } }, grid: { display: false } },
+            },
+        },
+    });
+}
+
+// Click-to-filter helpers for charts
+function togglePropertyFilter(p) {
+    const s = STATE.filters.property;
+    if (s.has(p)) s.delete(p); else s.add(p);
+    syncMultiFromState('filter-property');
+    renderAll();
+}
+function toggleBucketFilter(b) {
+    const s = STATE.filters.bucket;
+    if (s.has(b)) s.delete(b); else s.add(b);
+    syncMultiFromState('filter-bucket');
+    renderAll();
+}
+function toggleBalBandFilter(b) {
+    const s = STATE.filters.balband;
+    if (s.has(b)) s.delete(b); else s.add(b);
+    syncMultiFromState('filter-balband');
+    renderAll();
+}
+function syncMultiFromState(wrapId) {
+    const key = wrapId.replace('filter-', '');
+    const selected = STATE.filters[key];
+    document.querySelectorAll('#' + wrapId + ' .multi-list input[type="checkbox"]').forEach(cb => {
+        cb.checked = selected.has(cb.value);
+    });
+    updateMultiTriggerLabel(document.querySelector('#' + wrapId + ' .multi-trigger'));
+}
+
+// ============================================================================
+// Chart expand modal
+// ============================================================================
+document.querySelectorAll('.chart-expand').forEach(btn => {
+    btn.addEventListener('click', () => openChartExpand(btn.dataset.chart));
+});
+function openChartExpand(id) {
+    const src = STATE.charts[id];
+    if (!src) return;
+    document.getElementById('chart-expand-title').textContent = btnTitleFor(id);
+    const modal = document.getElementById('chart-expand-modal');
+    modal.classList.remove('hidden');
+    const canvas = document.getElementById('chart-expand-canvas');
+    const ctx = canvas.getContext('2d');
+    if (STATE.expandChart) { STATE.expandChart.destroy(); STATE.expandChart = null; }
+    STATE.expandChart = new Chart(ctx, {
+        type: src.config.type,
+        data: src.config.data,
+        options: src.config.options,
+        plugins: src.config.plugins || [],
+    });
+}
+function btnTitleFor(id) {
+    return {
+        'chart-property': 'Delinquency by Property',
+        'chart-bucket':   'Bucket mix',
+        'chart-cash':     'Charges vs Collected',
+        'chart-balhist':  'Balance distribution',
+        'chart-latehist': 'Times late distribution',
+        'chart-top10':    'Top 10 delinquent residents',
+    }[id] || 'Chart';
+}
+function closeChartExpand() {
+    document.getElementById('chart-expand-modal').classList.add('hidden');
+    if (STATE.expandChart) { STATE.expandChart.destroy(); STATE.expandChart = null; }
+}
+
+// ============================================================================
+// Roster resize handle
+// ============================================================================
+(function initResize() {
+    const handle = document.getElementById('roster-resize');
+    const scroll = document.getElementById('roster-scroll');
+    let startY = 0, startH = 0, dragging = false;
+    const onMove = e => {
+        if (!dragging) return;
+        const y = e.touches ? e.touches[0].clientY : e.clientY;
+        const next = Math.max(240, startH + (y - startY));
+        scroll.style.height = next + 'px';
+    };
+    const onUp = () => { dragging = false; document.body.style.userSelect = ''; };
+    const onDown = e => {
+        dragging = true;
+        startY = e.touches ? e.touches[0].clientY : e.clientY;
+        startH = scroll.getBoundingClientRect().height;
+        document.body.style.userSelect = 'none';
+        e.preventDefault();
+    };
+    handle.addEventListener('mousedown', onDown);
+    handle.addEventListener('touchstart', onDown, { passive: false });
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('mouseup', onUp);
+    document.addEventListener('touchend', onUp);
+})();
+
+// ============================================================================
+// Render all
+// ============================================================================
+function renderAll() {
+    renderKPIs();
+    renderRoster();
+    renderCharts();
+}
+
+// ============================================================================
+// Boot
+// ============================================================================
+wireHoverCard();
+loadData();
+</script>
+
+</body>
+</html>
