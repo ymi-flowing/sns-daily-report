@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNS Audit Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+    <style>
+        html, body { overflow-x: hidden; max-width: 100vw; }
+        html:not(.dark) .bg-white { background-color: #fafbfc !important; }
+
+        /* Themed scrollbars */
+        * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        .dark * { scrollbar-color: #475569 transparent; }
+        *::-webkit-scrollbar { width: 10px; height: 10px; }
+        *::-webkit-scrollbar-track { background: transparent; }
+        *::-webkit-scrollbar-thumb {
+            background: #cbd5e1; border-radius: 10px;
+            border: 2px solid transparent; background-clip: content-box;
+        }
+        .dark *::-webkit-scrollbar-thumb { background: #475569; background-clip: content-box; }
+
+        /* --- Shared App Tabs (same CSS as Expenses/Renewals/Delinquency) --- */
+        .app-tabs { display: flex; justify-content: center; }
+        .app-tabs .app-tabs-inner {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        }
+        .dark .app-tabs .app-tabs-inner {
+            background: #1e293b;
+            border-color: #334155;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+        }
+        .app-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            text-decoration: none;
+            transition: background-color 0.15s, color 0.15s;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .app-tab:hover { color: #0f172a; background: #f1f5f9; }
+        .dark .app-tab { color: #94a3b8; }
+        .dark .app-tab:hover { color: #e2e8f0; background: #334155; }
+        .app-tab.app-tab-active,
+        .app-tab.app-tab-active:hover {
+            background: #06b6d4; color: #ffffff;
+            box-shadow: 0 1px 2px rgba(6, 182, 212, 0.35);
+        }
+        .dark .app-tab.app-tab-active,
+        .dark .app-tab.app-tab-active:hover {
+            background: #0891b2; color: #ffffff;
+        }
+        .app-tab svg { width: 15px; height: 15px; flex-shrink: 0; }
+        @media (max-width: 640px) {
+            .app-tab { padding: 7px 14px; font-size: 12.5px; gap: 5px; }
+            .app-tab svg { width: 14px; height: 14px; }
+        }
+
+        /* --- Audit report buttons --- */
+        .audit-card {
+            display: flex; flex-direction: column; gap: 10px;
+            background: #ffffff;
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 22px 24px;
+            text-decoration: none;
+            transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+            min-height: 150px;
+        }
+        .dark .audit-card { background: #1e293b; border-color: #334155; }
+        .audit-card:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+            transform: translateY(-2px);
+        }
+        .dark .audit-card:hover {
+            border-color: #475569;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        }
+        .audit-card.is-disabled {
+            opacity: 0.55;
+            pointer-events: none;
+            cursor: not-allowed;
+        }
+        .audit-label {
+            font-size: 20px; font-weight: 700; color: #0f172a;
+            line-height: 1.25;
+        }
+        .dark .audit-label { color: #e2e8f0; }
+        .audit-slug {
+            display: inline-block;
+            font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #0e7490; background: #ecfeff;
+            padding: 3px 10px; border-radius: 9999px;
+            align-self: flex-start;
+        }
+        .dark .audit-slug { color: #67e8f9; background: #164e63; }
+        .audit-cta {
+            margin-top: auto;
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 13px; font-weight: 600; color: #0e7490;
+        }
+        .dark .audit-cta { color: #67e8f9; }
+        .audit-card.is-disabled .audit-cta { color: #94a3b8; }
+        .dark .audit-card.is-disabled .audit-cta { color: #64748b; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen">
+
+<div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-5 space-y-4">
+
+    <!-- APP TABS (shared with Daily KPIs + Renewals + Expenses + Delinquency) -->
+    <nav class="app-tabs" aria-label="App navigation">
+        <div class="app-tabs-inner">
+            <a href="dashboard_live.html" class="app-tab" title="Portfolio Daily KPIs">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3v18h18M7 14l4-4 4 4 5-6"/></svg>
+                Daily KPIs
+            </a>
+            <a href="renewals.html" class="app-tab" title="Renewals Dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                Renewals
+            </a>
+            <a href="Expenses.html" class="app-tab" title="Expenses Dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6M9.5 8.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
+                Expenses
+            </a>
+            <a href="delinquency.html" class="app-tab" title="Delinquency Dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                Delinquency
+            </a>
+            <a href="Audit.html" class="app-tab app-tab-active" aria-current="page">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                Audit
+            </a>
+        </div>
+    </nav>
+
+    <!-- HEADER -->
+    <div class="flex flex-wrap items-end justify-between gap-3 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 sm:w-14 sm:h-14 flex items-center justify-center">
+                <img src="/sns-logo-light.png" alt="SNS Logo" class="w-10 h-10 sm:w-14 sm:h-14 object-contain dark:hidden">
+                <img src="/sns-logo-dark.png" alt="SNS Logo" class="w-10 h-10 sm:w-14 sm:h-14 object-contain hidden dark:block">
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">Audit Dashboard</h1>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Daily audit reports from external pipeline</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div class="h-11 py-2.5 px-4 bg-slate-100 dark:bg-slate-700 rounded-xl border-2 border-slate-200 dark:border-slate-600 flex items-center text-sm font-semibold text-slate-700 dark:text-slate-200" title="Timestamp of the most recent push from the external app">
+                <span id="updated-chip">Loading…</span>
+            </div>
+            <button id="theme-toggle" class="h-11 w-11 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-600" title="Toggle dark mode" aria-label="Toggle dark mode">
+                <svg id="theme-icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <svg id="theme-icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- EMPTY STATE (shown when audit_links.json missing or malformed) -->
+    <div id="empty-state" class="hidden bg-white dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl p-10 text-center">
+        <div class="text-slate-500 dark:text-slate-400 text-sm">
+            No audit reports yet — waiting for first push from the external app.
+        </div>
+    </div>
+
+    <!-- AUDIT BUTTONS -->
+    <div id="audit-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 4 cards injected by JS; data-slug used for lookup -->
+        <a class="audit-card" data-slug="full" target="_blank" rel="noopener">
+            <span class="audit-slug">Full</span>
+            <span class="audit-label">Full Audit</span>
+            <span class="audit-cta">
+                Open report
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </span>
+        </a>
+        <a class="audit-card" data-slug="uzi" target="_blank" rel="noopener">
+            <span class="audit-slug">Uzi</span>
+            <span class="audit-label">Uzi's Properties</span>
+            <span class="audit-cta">
+                Open report
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </span>
+        </a>
+        <a class="audit-card" data-slug="lior" target="_blank" rel="noopener">
+            <span class="audit-slug">Lior</span>
+            <span class="audit-label">Lior's Properties</span>
+            <span class="audit-cta">
+                Open report
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </span>
+        </a>
+        <a class="audit-card" data-slug="shay" target="_blank" rel="noopener">
+            <span class="audit-slug">Shay</span>
+            <span class="audit-label">Executive Summary</span>
+            <span class="audit-cta">
+                Open report
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </span>
+        </a>
+    </div>
+</div>
+
+<script>
+const THEME_KEY = 'audit-theme';
+
+function applyTheme(t) {
+    const root = document.documentElement;
+    if (t === 'dark') { root.classList.add('dark'); root.classList.remove('light'); }
+    else { root.classList.add('light'); root.classList.remove('dark'); }
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+}
+
+function initTheme() {
+    let t = 'light';
+    try { t = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
+    applyTheme(t);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
+    const toggle = document.getElementById('theme-toggle');
+    if (toggle) {
+        toggle.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.contains('dark');
+            applyTheme(isDark ? 'light' : 'dark');
+        });
+    }
+    loadAuditLinks();
+});
+
+function isValidHttpUrl(s) {
+    if (typeof s !== 'string') return false;
+    return /^https?:\/\//i.test(s.trim());
+}
+
+function fmtUpdatedAt(iso) {
+    if (!iso) return 'Not yet pushed';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return 'Not yet pushed';
+    try {
+        return 'Updated ' + d.toLocaleString('en-US', {
+            timeZone: 'America/New_York',
+            month: 'short', day: 'numeric',
+            hour: 'numeric', minute: '2-digit',
+            hour12: true,
+        }) + ' ET';
+    } catch (e) {
+        return 'Updated ' + d.toISOString();
+    }
+}
+
+function renderCards(urls) {
+    document.querySelectorAll('.audit-card').forEach(card => {
+        const slug = card.getAttribute('data-slug');
+        const url = urls && urls[slug];
+        if (isValidHttpUrl(url)) {
+            card.setAttribute('href', url);
+            card.classList.remove('is-disabled');
+            const cta = card.querySelector('.audit-cta');
+            if (cta) {
+                cta.firstChild.nodeValue = '\n                Open report\n                ';
+            }
+        } else {
+            card.removeAttribute('href');
+            card.classList.add('is-disabled');
+            const cta = card.querySelector('.audit-cta');
+            if (cta) {
+                cta.firstChild.nodeValue = '\n                Not available yet\n                ';
+            }
+        }
+    });
+}
+
+async function loadAuditLinks() {
+    const chip = document.getElementById('updated-chip');
+    const empty = document.getElementById('empty-state');
+    const grid = document.getElementById('audit-grid');
+    try {
+        const resp = await fetch('/audit_links.json', { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const urls = (data && typeof data === 'object') ? (data.urls || {}) : {};
+        chip.textContent = fmtUpdatedAt(data && data.updated_at);
+        empty.classList.add('hidden');
+        grid.classList.remove('hidden');
+        renderCards(urls);
+    } catch (e) {
+        chip.textContent = 'Not yet pushed';
+        empty.classList.remove('hidden');
+        grid.classList.add('hidden');
+    }
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,79 @@
+name: Update Audit Links (external push -> audit_links.json)
+
+# Writes audit_links.json at repo root from a payload supplied by the external
+# audit app, commits + pushes so Audit.html picks it up on its next load.
+#
+# Dispatched by /api/update_audit_links after validating that the payload has
+# all 4 required slugs (full / uzi / lior / shay) with http(s) URLs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: 'JSON string: { "urls": { "full": "...", "uzi": "...", "lior": "...", "shay": "..." } }'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Write audit_links.json
+        env:
+          PAYLOAD: ${{ inputs.payload }}
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          from datetime import datetime, timezone
+
+          raw = os.environ.get("PAYLOAD", "")
+          try:
+              body = json.loads(raw)
+          except json.JSONDecodeError as e:
+              print(f"invalid payload JSON: {e}", file=sys.stderr)
+              sys.exit(1)
+
+          urls = body.get("urls")
+          required = ("full", "uzi", "lior", "shay")
+          if not isinstance(urls, dict) or not all(
+              isinstance(urls.get(k), str) and urls[k].strip() for k in required
+          ):
+              print(f"payload missing required slugs; got keys: {list(urls) if isinstance(urls, dict) else None}", file=sys.stderr)
+              sys.exit(1)
+
+          clean = {k: urls[k].strip() for k in required}
+          out = {
+              "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "urls": clean,
+          }
+          with open("audit_links.json", "w", encoding="utf-8") as f:
+              json.dump(out, f, indent=2)
+              f.write("\n")
+          print("wrote audit_links.json:", json.dumps(out))
+          PY
+
+      - name: Commit + push audit_links.json
+        run: |
+          git config user.name "GitHub Actions Bot"
+          git config user.email "actions@github.com"
+          git add audit_links.json
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Update audit_links.json [$(date -u '+%Y-%m-%d %H:%M UTC')]"
+          # Retry push with pull --rebase to survive concurrent commits to main
+          # (dashboard regen workflow runs every 4h and may commit at the same time).
+          for i in 1 2 3 4 5; do
+            if git push; then exit 0; fi
+            echo "push rejected; rebasing and retrying (attempt $i)"
+            git pull --rebase origin main
+          done
+          echo "push failed after 5 retries" && exit 1

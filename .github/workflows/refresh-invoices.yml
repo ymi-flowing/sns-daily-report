@@ -1,7 +1,7 @@
 name: Refresh Invoices (ResMan -> invoices_data.json)
 
 # Pulls /Invoices + /Leasing/Leases for every active SNS property, writes a
-# merged invoices_data.json at repo root, commits + pushes so Invoices.html
+# merged invoices_data.json at repo root, commits + pushes so Expenses.html
 # picks it up on its next load.
 #
 # Triggered from the Invoices page via /api/refresh_invoices (password-gated).

@@ -1,6 +1,6 @@
 """
 Pull ResMan /Invoices + move-out units for EVERY SNS property and write
-a single merged `invoices_data.json` for the Invoices.html dashboard.
+a single merged `invoices_data.json` for the Expenses.html dashboard.
 
 Window: first day of (current_month - 6) at 00:00:00 -> today.
     Nov 2026 -> 2026-05-01
