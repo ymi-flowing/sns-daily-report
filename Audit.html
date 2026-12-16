@@ -72,14 +72,13 @@
 
         /* --- Audit report buttons --- */
         .audit-card {
-            display: flex; flex-direction: column; gap: 10px;
+            display: flex; flex-direction: column; gap: 6px;
             background: #ffffff;
             border: 2px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 22px 24px;
+            border-radius: 14px;
+            padding: 14px 18px;
             text-decoration: none;
             transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-            min-height: 150px;
         }
         .dark .audit-card { background: #1e293b; border-color: #334155; }
         .audit-card:hover {
@@ -97,23 +96,13 @@
             cursor: not-allowed;
         }
         .audit-label {
-            font-size: 20px; font-weight: 700; color: #0f172a;
+            font-size: 17px; font-weight: 700; color: #0f172a;
             line-height: 1.25;
         }
         .dark .audit-label { color: #e2e8f0; }
-        .audit-slug {
-            display: inline-block;
-            font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: #0e7490; background: #ecfeff;
-            padding: 3px 10px; border-radius: 9999px;
-            align-self: flex-start;
-        }
-        .dark .audit-slug { color: #67e8f9; background: #164e63; }
         .audit-cta {
-            margin-top: auto;
             display: inline-flex; align-items: center; gap: 6px;
-            font-size: 13px; font-weight: 600; color: #0e7490;
+            font-size: 12px; font-weight: 600; color: #0e7490;
         }
         .dark .audit-cta { color: #67e8f9; }
         .audit-card.is-disabled .audit-cta { color: #94a3b8; }
@@ -184,7 +173,6 @@
     <div id="audit-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- 4 cards injected by JS; data-slug used for lookup -->
         <a class="audit-card" data-slug="full" target="_blank" rel="noopener">
-            <span class="audit-slug">Full</span>
             <span class="audit-label">Full Audit</span>
             <span class="audit-cta">
                 Open report
@@ -192,7 +180,6 @@
             </span>
         </a>
         <a class="audit-card" data-slug="uzi" target="_blank" rel="noopener">
-            <span class="audit-slug">Uzi</span>
             <span class="audit-label">Uzi's Properties</span>
             <span class="audit-cta">
                 Open report
@@ -200,7 +187,6 @@
             </span>
         </a>
         <a class="audit-card" data-slug="lior" target="_blank" rel="noopener">
-            <span class="audit-slug">Lior</span>
             <span class="audit-label">Lior's Properties</span>
             <span class="audit-cta">
                 Open report
@@ -208,7 +194,6 @@
             </span>
         </a>
         <a class="audit-card" data-slug="shay" target="_blank" rel="noopener">
-            <span class="audit-slug">Shay</span>
             <span class="audit-label">Executive Summary</span>
             <span class="audit-cta">
                 Open report
