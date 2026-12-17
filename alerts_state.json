@@ -12,6 +12,10 @@
       "firstSeen": "2026-12-04",
       "lastMsg": "Lease ends in 46d \u2014 no NTV filed"
     },
+    "49thStr|ntvList|5777813a-c22a-4325-a7a0-40b0e5d691da": {
+      "firstSeen": "2026-12-17",
+      "lastMsg": "6 business days to get ready"
+    },
     "49thStr|vacantNotReadyList|555c5e90-aa71-4668-9ec4-37a751294e9e": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Past Available Date"
@@ -23,22 +27,6 @@
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 12d \u2014 renewal not signed"
-    },
-    "AP|ntvList|5527b5d9-e3a1-4c60-b009-3b912c0275ab": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "5 business days to get ready"
-    },
-    "AP|vacantNotReadyList|42dcd949-b239-4c52-8f53-afac6fc27dc8": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "Past Available Date"
-    },
-    "AP|vacantNotReadyList|c149192a-eb5b-4d8e-b572-91f01afd3c5c": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "Past Available Date"
-    },
-    "AP|vacantNotReadyList|fda58e9d-ad3b-42b1-a0b1-a0a59a4b375e": {
-      "firstSeen": "2026-12-15",
-      "lastMsg": "Past Available Date"
     },
     "EAST|insufficientNoticeList|89d4eef9-d75a-439d-90cf-524ebcc119db": {
       "firstSeen": "2026-12-11",
@@ -52,17 +40,13 @@
       "firstSeen": "2026-12-15",
       "lastMsg": "Lease ends in 57d \u2014 renewal not signed"
     },
-    "MOC|insufficientNoticeList|59d879d0-6a75-45d2-888f-e1a587ad9920": {
-      "firstSeen": "2026-12-14",
-      "lastMsg": "Lease ends in 56d \u2014 renewal not signed"
+    "MOC|ntvList|1027f84b-fd7e-48dd-99a5-33d0073ffce9": {
+      "firstSeen": "2026-12-17",
+      "lastMsg": "6 business days to get ready"
     },
     "MOC|ntvList|9e759533-d8c0-4831-b379-4e7f9c40c492": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Past Move-Out Date"
-    },
-    "MOC|vacantLeasedList|cede6e28-78a9-4212-b685-d486b01e9af1": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "Past Move-In Date"
     },
     "MOC|vacantNotReadyList|d962a331-84ae-42b6-86ce-f27c9de446f5": {
       "firstSeen": "2026-12-16",
