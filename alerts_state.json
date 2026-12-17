@@ -24,6 +24,10 @@
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 12d \u2014 renewal not signed"
     },
+    "AP|ntvList|5527b5d9-e3a1-4c60-b009-3b912c0275ab": {
+      "firstSeen": "2026-12-17",
+      "lastMsg": "5 business days to get ready"
+    },
     "AP|vacantNotReadyList|42dcd949-b239-4c52-8f53-afac6fc27dc8": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
@@ -63,10 +67,6 @@
     "MOC|vacantNotReadyList|d962a331-84ae-42b6-86ce-f27c9de446f5": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
-    },
-    "ORT|vacantLeasedList|737a8c5c-23de-48d3-94e7-6fc341759083": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "Past Move-In Date"
     },
     "ORT|vacantNotReadyList|3e6082c0-384b-4754-8551-1d25bec24670": {
       "firstSeen": "2026-12-16",
