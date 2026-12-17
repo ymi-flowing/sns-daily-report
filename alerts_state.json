@@ -24,10 +24,6 @@
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 12d \u2014 renewal not signed"
     },
-    "AP|ntvList|9912797f-94c0-4cd4-9180-38469cecf790": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "Past Move-Out Date"
-    },
     "AP|vacantNotReadyList|42dcd949-b239-4c52-8f53-afac6fc27dc8": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
@@ -47,10 +43,6 @@
     "EAST|ntvList|c4873f83-c105-4a91-826a-b6d890269e5a": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Past Move-Out Date"
-    },
-    "EAST|ntvList|ed415697-9583-4983-9973-52da04583588": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "6 business days to get ready"
     },
     "MOC|insufficientNoticeList|390546cc-b139-4125-bc80-78c8013d5ad4": {
       "firstSeen": "2026-12-15",
@@ -80,18 +72,6 @@
       "firstSeen": "2026-12-17",
       "lastMsg": "Past Available Date"
     },
-    "ORT|ntvList|8c77c7de-6972-4658-b974-e2d06b00c27d": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "Past Move-Out Date"
-    },
-    "ORT|ntvList|8f06fb65-8be5-4ef0-b254-fc5ded587384": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "Past Move-Out Date"
-    },
-    "ORT|ntvList|c609a83e-60f5-4336-b56a-02c249763404": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "Past Move-Out Date"
-    },
     "ORT|vacantLeasedList|737a8c5c-23de-48d3-94e7-6fc341759083": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Past Move-In Date"
@@ -110,7 +90,7 @@
     },
     "SJ|ntvList|1bd06775-8280-4dd6-a59a-930977208515": {
       "firstSeen": "2026-12-17",
-      "lastMsg": "6 business days to get ready \u2022 Classic Unit - please update the unit type"
+      "lastMsg": "Classic Unit - please update the unit type"
     }
   },
   "updated": "2026-12-17"
