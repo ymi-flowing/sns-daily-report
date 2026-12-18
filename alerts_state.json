@@ -32,30 +32,6 @@
       "firstSeen": "2026-12-15",
       "lastMsg": "Lease ends in 56d \u2014 renewal not signed"
     },
-    "MOC|ntvList|1027f84b-fd7e-48dd-99a5-33d0073ffce9": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "Past Move-Out Date"
-    },
-    "MOC|ntvList|9e759533-d8c0-4831-b379-4e7f9c40c492": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "Past Move-Out Date"
-    },
-    "MOC|pendingInRealUnitList|f744c65a-7410-43b7-b59e-50f7571ec4bd": {
-      "firstSeen": "2026-12-18",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "MOC|vacantLeasedList|f744c65a-7410-43b7-b59e-50f7571ec4bd": {
-      "firstSeen": "2026-12-18",
-      "lastMsg": "Past Move-In Date"
-    },
-    "MOC|vacantNotReadyList|d962a331-84ae-42b6-86ce-f27c9de446f5": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "Past Available Date"
-    },
-    "ORT|pendingInRealUnitList|c9e3af00-c712-44a0-9025-0ea255fe6b83": {
-      "firstSeen": "2026-12-18",
-      "lastMsg": "Pending applicant in a real unit"
-    },
     "ORT|vacantNotReadyList|3e6082c0-384b-4754-8551-1d25bec24670": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
