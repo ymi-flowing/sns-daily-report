@@ -28,17 +28,9 @@
       "firstSeen": "2026-12-15",
       "lastMsg": "Lease ends in 55d \u2014 renewal not signed"
     },
-    "MOC|pendingInRealUnitList|51c40d9b-a6ec-4ace-b216-db15e047aef8": {
-      "firstSeen": "2026-12-19",
-      "lastMsg": "Pending applicant in a real unit"
-    },
     "MOC|pendingMoRecoList|9e759533-d8c0-4831-b379-4e7f9c40c492": {
       "firstSeen": "2026-12-19",
       "lastMsg": "No reconciliation 3d after move-out"
-    },
-    "MOC|vacantLeasedList|94b58b5b-72b0-4a20-a30f-48b4e047ea21": {
-      "firstSeen": "2026-12-19",
-      "lastMsg": "Past Move-In Date"
     },
     "MOC|vacantNotReadyList|fc10298f-abc4-4708-b725-a93348591209": {
       "firstSeen": "2026-12-19",
@@ -63,6 +55,10 @@
     "SJ|ntvList|1bd06775-8280-4dd6-a59a-930977208515": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Classic Unit - please update the unit type"
+    },
+    "TV|ntvList|3ec04f1d-c8a6-4008-bcfc-67a15c7d61f8": {
+      "firstSeen": "2026-12-19",
+      "lastMsg": "6 business days to get ready"
     }
   },
   "updated": "2026-12-19"
