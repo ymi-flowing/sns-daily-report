@@ -36,7 +36,7 @@
       "firstSeen": "2026-12-19",
       "lastMsg": "Past Available Date"
     },
-    "ORT|pendingInRealUnitList|c8368f7e-a57b-44c3-90c9-2ff4c114067a": {
+    "ORT|pendingInRealUnitList|51fd625d-e435-4420-864a-50a5413a5278": {
       "firstSeen": "2026-12-19",
       "lastMsg": "Pending applicant in a real unit"
     },
@@ -55,10 +55,6 @@
     "SJ|ntvList|1bd06775-8280-4dd6-a59a-930977208515": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Classic Unit - please update the unit type"
-    },
-    "TV|ntvList|3ec04f1d-c8a6-4008-bcfc-67a15c7d61f8": {
-      "firstSeen": "2026-12-19",
-      "lastMsg": "6 business days to get ready"
     }
   },
   "updated": "2026-12-19"
