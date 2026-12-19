@@ -24,10 +24,6 @@
       "firstSeen": "2026-12-11",
       "lastMsg": "Lease ends in 51d \u2014 renewal not signed"
     },
-    "EAST|ntvList|c4873f83-c105-4a91-826a-b6d890269e5a": {
-      "firstSeen": "2026-12-17",
-      "lastMsg": "6 business days to get ready"
-    },
     "MOC|insufficientNoticeList|390546cc-b139-4125-bc80-78c8013d5ad4": {
       "firstSeen": "2026-12-15",
       "lastMsg": "Lease ends in 55d \u2014 renewal not signed"
@@ -48,6 +44,10 @@
       "firstSeen": "2026-12-19",
       "lastMsg": "Past Available Date"
     },
+    "ORT|pendingInRealUnitList|c8368f7e-a57b-44c3-90c9-2ff4c114067a": {
+      "firstSeen": "2026-12-19",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "ORT|vacantNotReadyList|3e6082c0-384b-4754-8551-1d25bec24670": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
@@ -63,10 +63,6 @@
     "SJ|ntvList|1bd06775-8280-4dd6-a59a-930977208515": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Classic Unit - please update the unit type"
-    },
-    "SJ|ntvList|b7d5085d-bb4c-4d0f-beda-ee060ef2355b": {
-      "firstSeen": "2026-12-19",
-      "lastMsg": "Available 260 business days before move-out"
     }
   },
   "updated": "2026-12-19"
