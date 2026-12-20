@@ -14,7 +14,7 @@
     },
     "49thStr|ntvList|5777813a-c22a-4325-a7a0-40b0e5d691da": {
       "firstSeen": "2026-12-17",
-      "lastMsg": "Past Move-Out Date"
+      "lastMsg": "Available 34 business days before move-out"
     },
     "AP|insufficientNoticeList|d8a7d113-a1f0-4c2e-a029-7395dadded6c": {
       "firstSeen": "2026-12-08",
@@ -75,6 +75,10 @@
     "SJ|ntvList|1bd06775-8280-4dd6-a59a-930977208515": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Classic Unit - please update the unit type"
+    },
+    "TV|pendingInRealUnitList|a0d4000e-d02d-4787-8487-962703dd8134": {
+      "firstSeen": "2026-12-20",
+      "lastMsg": "Pending applicant in a real unit"
     }
   },
   "updated": "2026-12-20"
