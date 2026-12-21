@@ -90,6 +90,8 @@ FINANCIAL_PROPERTY_MAP = {
     'The Villas at Ortega': 'ORT',
     'The Village at Eastpointe Apts': 'EAST',
     'The Village at Eastpointe Apartments': 'EAST',
+    'The River Apartments': 'TRA',
+    'AN3 Investments': 'AN3',
 }
 
 # Property name mapping (Google Sheet names to abbreviations)
@@ -103,19 +105,21 @@ PROPERTY_NAME_MAP = {
     'Arbor Place Apartments': 'AP',
     'Riverside at Orange Park': 'ROP',
     'The Vista at Winter Park': 'TV',
+    'The River Apartments': 'TRA',
+    'AN3 Investments': 'AN3',
 }
 
 # Target properties
 # Ordered by property size (smallest first) to reduce API load and improve success rate
-TARGET_PROPERTIES = ["ROP", "TV", "SJ", "MUSO", "MOC", "EAST", "ORT", "49thStr", "AP"]
+TARGET_PROPERTIES = ["AN3", "TRA", "ROP", "TV", "SJ", "MUSO", "MOC", "EAST", "ORT", "49thStr", "AP"]
 
 # Properties whose traffic comes from the ResMan Prospects API instead of the CRM Google Sheet
-RESMAN_TRAFFIC_PROPERTIES = []
+RESMAN_TRAFFIC_PROPERTIES = ["AN3", "TRA"]
 
 # Property grouping by region
 # Display order (left -> right): Ft. Lauderdale first per user request 2026-11-10
 PROPERTY_GROUPS = {
-    "Ft. Lauderdale": ["EAST"],
+    "Ft. Lauderdale": ["EAST", "TRA", "AN3"],
     "Tampa": ["49thStr"],
     "Orlando": ["TV", "MOC", "MUSO"],
     "Jacksonville": ["AP", "SJ", "ROP", "ORT"],

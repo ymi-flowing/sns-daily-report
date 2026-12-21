@@ -15,7 +15,7 @@ from openpyxl.utils import get_column_letter
 
 
 PROPERTY_GROUPS = [
-    ("Ft. Lauderdale", ["EAST"]),
+    ("Ft. Lauderdale", ["EAST", "TRA", "AN3"]),
     ("Tampa", ["49thStr"]),
     ("Orlando", ["TV", "MOC", "MUSO"]),
     ("Jacksonville", ["AP", "SJ", "ROP", "ORT"]),
