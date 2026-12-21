@@ -64,6 +64,14 @@
       "firstSeen": "2026-12-17",
       "lastMsg": "Classic Unit - please update the unit type"
     },
+    "TRA|insufficientNoticeList|0067baea-79fc-4286-ad88-6463583783f8": {
+      "firstSeen": "2026-12-21",
+      "lastMsg": "Lease ends in 39d \u2014 no NTV filed"
+    },
+    "TRA|insufficientNoticeList|68890d9d-7967-479f-9874-5d1005ef7111": {
+      "firstSeen": "2026-12-21",
+      "lastMsg": "Lease ends in 10d \u2014 renewal not signed"
+    },
     "TV|pendingInRealUnitList|a0d4000e-d02d-4787-8487-962703dd8134": {
       "firstSeen": "2026-12-20",
       "lastMsg": "Pending applicant in a real unit"
