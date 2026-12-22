@@ -16,37 +16,25 @@
       "firstSeen": "2026-12-08",
       "lastMsg": "Lease ends in 7d \u2014 renewal not signed"
     },
-    "EAST|pendingInRealUnitList|dd56d17f-9838-4bfd-b213-df0012b92d63": {
+    "EAST|ntvList|4dd56eef-9119-4d36-9743-c0194cdaf963": {
       "firstSeen": "2026-12-22",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "EAST|vacantLeasedList|ade3a273-8a15-4a62-a38b-b72448eb3882": {
-      "firstSeen": "2026-12-22",
-      "lastMsg": "Past Move-In Date"
-    },
-    "EAST|vacantNotReadyList|9760bea0-a7ca-4e47-a976-24861e1c9f06": {
-      "firstSeen": "2026-12-22",
-      "lastMsg": "Past Available Date"
+      "lastMsg": "6 business days to get ready"
     },
     "MOC|insufficientNoticeList|390546cc-b139-4125-bc80-78c8013d5ad4": {
       "firstSeen": "2026-12-15",
       "lastMsg": "Lease ends in 52d \u2014 renewal not signed"
     },
-    "MOC|pendingInRealUnitList|32b6887a-c8e4-49c2-8b28-4d6fdad32aaa": {
+    "MUSO|ntvList|9377833d-c78c-4206-825f-a1b0ff58799f": {
+      "firstSeen": "2026-12-22",
+      "lastMsg": "6 business days to get ready"
+    },
+    "ORT|ntvList|125d4e94-00e8-4f5b-983e-c0f3f00de588": {
+      "firstSeen": "2026-12-22",
+      "lastMsg": "5 business days to get ready"
+    },
+    "ORT|pendingInRealUnitList|aacc2b0e-9e63-4e77-8401-a748688b0faa": {
       "firstSeen": "2026-12-22",
       "lastMsg": "Pending applicant in a real unit"
-    },
-    "MOC|vacantLeasedList|df32dced-14c2-4ac4-bb71-e40b24748337": {
-      "firstSeen": "2026-12-22",
-      "lastMsg": "Past Move-In Date"
-    },
-    "ORT|pendingInRealUnitList|6ee5f908-e7d8-4964-92ff-6956af9c6948": {
-      "firstSeen": "2026-12-22",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "ORT|vacantLeasedList|0064a9ce-d071-4eca-adc1-7d3c4d34a3e9": {
-      "firstSeen": "2026-12-22",
-      "lastMsg": "Past Move-In Date"
     },
     "ORT|vacantNotReadyList|be1ccb7b-de47-4958-8d35-7df5d6877494": {
       "firstSeen": "2026-12-16",
@@ -59,6 +47,10 @@
     "SJ|ntvList|1bd06775-8280-4dd6-a59a-930977208515": {
       "firstSeen": "2026-12-17",
       "lastMsg": "Classic Unit - please update the unit type"
+    },
+    "SJ|pendingInRealUnitList|e158bd11-cc5a-4c13-9214-7fa836e681f0": {
+      "firstSeen": "2026-12-22",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "TRA|insufficientNoticeList|0067baea-79fc-4286-ad88-6463583783f8": {
       "firstSeen": "2026-12-21",
