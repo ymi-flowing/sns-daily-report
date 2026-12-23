@@ -111,6 +111,31 @@
 </head>
 <body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen">
 
+<!-- PAGE GATE (prompts on every load, not cached; same look as Expenses.html) -->
+<div id="page-gate" class="fixed inset-0 z-[300] flex items-center justify-center bg-slate-900/95 dark:bg-slate-950/95">
+    <div class="w-[360px] max-w-[90vw] bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xl border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">SNS Audit</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Password required to view</p>
+            </div>
+        </div>
+        <form onsubmit="submitGate(event)" autocomplete="off">
+            <input type="text" name="username" value="sns" autocomplete="username" style="display:none" readonly />
+            <input id="gate-password" name="password" type="password" autocomplete="off"
+                   placeholder="Password"
+                   class="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm focus:outline-none focus:border-cyan-500" />
+            <div id="gate-error" class="text-xs text-red-500 mt-2 hidden">Wrong password</div>
+            <button type="submit" class="mt-4 w-full px-4 py-2.5 text-sm font-semibold bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg">
+                Unlock
+            </button>
+        </form>
+    </div>
+</div>
+
 <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-5 space-y-4">
 
     <!-- APP TABS (shared with Daily KPIs + Renewals + Expenses + Delinquency) -->
@@ -152,9 +177,6 @@
             </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div class="h-11 py-2.5 px-4 bg-slate-100 dark:bg-slate-700 rounded-xl border-2 border-slate-200 dark:border-slate-600 flex items-center text-sm font-semibold text-slate-700 dark:text-slate-200" title="Timestamp of the most recent push from the external app">
-                <span id="updated-chip">Loading…</span>
-            </div>
             <button id="theme-toggle" class="h-11 w-11 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-600" title="Toggle dark mode" aria-label="Toggle dark mode">
                 <svg id="theme-icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                 <svg id="theme-icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
@@ -171,7 +193,7 @@
 
     <!-- AUDIT BUTTONS -->
     <div id="audit-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- 4 cards injected by JS; data-slug used for lookup -->
+        <!-- JS sets each href by data-slug -->
         <a class="audit-card" data-slug="full" target="_blank" rel="noopener">
             <span class="audit-label">Full Audit</span>
             <span class="audit-cta">
@@ -195,6 +217,13 @@
         </a>
         <a class="audit-card" data-slug="shay" target="_blank" rel="noopener">
             <span class="audit-label">Executive Summary</span>
+            <span class="audit-cta">
+                Open report
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </span>
+        </a>
+        <a class="audit-card" data-slug="concessions" target="_blank" rel="noopener">
+            <span class="audit-label">Concessions Report</span>
             <span class="audit-cta">
                 Open report
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
@@ -228,28 +257,50 @@ document.addEventListener('DOMContentLoaded', () => {
             applyTheme(isDark ? 'light' : 'dark');
         });
     }
-    loadAuditLinks();
+    document.getElementById('gate-password').focus();
 });
+
+// ============================================================================
+// Page gate (prompted on every load, not cached). Only a salted hash lives here
+// because the repo is public. This hides the page; it does not protect
+// audit_links.json, which is still served openly.
+// ============================================================================
+const GATE_SALT = '3ccb16fddaf81e0959bbe7a7247cef8f';
+const GATE_HASH = '49c34b0189cc2870216c855ad2c05ef2867424af92c7e372d8f6c1adc3de2f89';
+const GATE_ITERATIONS = 600000;
+
+async function hashPassword(pw) {
+    const salt = Uint8Array.from(GATE_SALT.match(/../g), h => parseInt(h, 16));
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: GATE_ITERATIONS }, key, 256);
+    return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function submitGate(e) {
+    e.preventDefault();
+    const input = document.getElementById('gate-password');
+    const error = document.getElementById('gate-error');
+    error.classList.add('hidden');
+    if (await hashPassword(input.value) !== GATE_HASH) {
+        error.classList.remove('hidden');
+        input.focus();
+        return;
+    }
+    const gate = document.getElementById('page-gate');
+    if (!gate) return;  // double submit
+    gate.remove();
+    loadAuditLinks();
+}
+
+// Links kept here rather than in audit_links.json: the external push rewrites
+// that file with only its own four links, which would drop anything extra.
+const FIXED_LINKS = {
+    concessions: 'https://sns-specials.pages.dev/VVitps5Rt7Hj9feH5hyR/',
+};
 
 function isValidHttpUrl(s) {
     if (typeof s !== 'string') return false;
     return /^https?:\/\//i.test(s.trim());
-}
-
-function fmtUpdatedAt(iso) {
-    if (!iso) return 'Not yet pushed';
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return 'Not yet pushed';
-    try {
-        return 'Updated ' + d.toLocaleString('en-US', {
-            timeZone: 'America/New_York',
-            month: 'short', day: 'numeric',
-            hour: 'numeric', minute: '2-digit',
-            hour12: true,
-        }) + ' ET';
-    } catch (e) {
-        return 'Updated ' + d.toISOString();
-    }
 }
 
 function renderCards(urls) {
@@ -275,7 +326,6 @@ function renderCards(urls) {
 }
 
 async function loadAuditLinks() {
-    const chip = document.getElementById('updated-chip');
     const empty = document.getElementById('empty-state');
     const grid = document.getElementById('audit-grid');
     try {
@@ -283,12 +333,10 @@ async function loadAuditLinks() {
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
         const urls = (data && typeof data === 'object') ? (data.urls || {}) : {};
-        chip.textContent = fmtUpdatedAt(data && data.updated_at);
         empty.classList.add('hidden');
         grid.classList.remove('hidden');
-        renderCards(urls);
+        renderCards({ ...urls, ...FIXED_LINKS });
     } catch (e) {
-        chip.textContent = 'Not yet pushed';
         empty.classList.remove('hidden');
         grid.classList.add('hidden');
     }
