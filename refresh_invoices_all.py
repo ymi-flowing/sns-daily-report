@@ -37,6 +37,7 @@ from pathlib import Path
 
 # api/get_invoices.py sits at <repo>/api/
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import api.get_invoices as resman  # noqa: E402
 from api.get_invoices import (  # noqa: E402
     default_window_since,
     fetch_moved_out_units,
@@ -44,6 +45,10 @@ from api.get_invoices import (  # noqa: E402
     partners_get,
 )
 
+
+# Large properties (e.g. ORT) can take ResMan well over the default 30s. Only this
+# batch job waits longer; the web API keeps its own shorter timeout.
+resman.TIMEOUT = 120
 
 # Properties excluded from the dashboard by product decision (MP, TRA, AN3).
 EXCLUDED_ABBREVS = {"MP", "TRA", "AN3"}
@@ -65,8 +70,8 @@ def fetch_invoices_for_property(property_id: str, since: str) -> list[dict]:
         params={"propertyId": property_id, "modifiedSince": since},
     )
     if status != 200:
-        print(f"  WARN: /Invoices returned HTTP {status}", file=sys.stderr)
-        return []
+        # Never treat a failed pull as "0 invoices": that silently publishes a gap.
+        raise SystemExit(f"/Invoices returned HTTP {status}")
     if isinstance(body, dict):
         return body.get("invoices") or []
     if isinstance(body, list):
@@ -116,7 +121,10 @@ def main() -> int:
     for i, prop in enumerate(properties, 1):
         label = f"[{i}/{len(properties)}] {prop['abbreviation']}"
         print(f"{label}: fetching invoices...")
-        invs = fetch_invoices_for_property(prop["id"], since)
+        try:
+            invs = fetch_invoices_for_property(prop["id"], since)
+        except SystemExit as e:
+            raise SystemExit(f"ERROR: {prop['abbreviation']}: {e}. Nothing written; previous data kept.")
         for inv in invs:
             inv["propertyAbbreviation"] = prop["abbreviation"]
             inv["propertyName"] = prop["name"]
@@ -127,8 +135,7 @@ def main() -> int:
         try:
             mo_units = fetch_moved_out_units(prop["id"], since_date)
         except SystemExit as e:
-            print(f"  WARN: {e}", file=sys.stderr)
-            mo_units = []
+            raise SystemExit(f"ERROR: {prop['abbreviation']}: {e}. Nothing written; previous data kept.")
         for u in mo_units:
             u["propertyAbbreviation"] = prop["abbreviation"]
         all_moved_out.extend(mo_units)
