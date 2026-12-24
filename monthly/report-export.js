@@ -64,7 +64,7 @@ function buildWorkbook(XLSX){
       const w=(label,x)=>x?[formatted({7:SHARE},"",label,x.inc,x.exp,x.ni,x.pr,x.cf,x.coc)]:[];
       rows.push([],["","Cash-on-cash","Actual","× 12","Return","Budget","× 12","Return","Investor","× 12","Return"],
         ...R.rows.map((r,i)=>formatted({4:SHARE,7:SHARE,10:SHARE},"",RETURN_NAMES[i],...[r.a,r.o,r.i].flatMap(b=>b?[b.m,b.ann,b.roe]:[null,null,null]))),
-        [],["","","Income","Expense and CapEx","Net income","Principal","Cash flow","Return a year"],...w("Year to date, budget",R.ytdB),...w("Year to date, actual",R.ytdA),...w(`${R.qLabel}, actual`,R.qA));
+        [],["","","Income","Expense and CapEx","Net income","Principal","Cash flow","Return a year"],...w("Year to date, budget",R.ytdB),...w("Year to date, actual",R.ytdA),...w(`${R.qLabel}, actual`,R.qA),...(R.gap?[["",R.gap]]:[]));
     }
     add("Budget vs Actual",rows,[11,42,...Array(9).fill(14)]);
   }

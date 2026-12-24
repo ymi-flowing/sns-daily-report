@@ -120,6 +120,29 @@ class ReportPageTest(BrowserTest):
                 self.assertIn("Vacancy Loss" if together else "Potential Rent", page.inner_text('.strip div:has(dt:text("Largest variance"))'))
                 self.assertEqual(page.locator("#view .code:text-is('4100-0001')").count(), 1)  # the table keeps both accounts
 
+    def test_months_of_the_quarter_without_capex_are_named(self):
+        """The returns count such a month as 0. The reader is told, right under the quarter's rows."""
+        july, august = {"2026-07": {"1750-0010": 900}}, {"2026-08": {"1750-0200": 3100}}
+        for history, months in (({}, "July and August"), (july, "August"), (august, "July"), ({**july, **august}, None)):
+            with self.subTest(known=list(history)):
+                page = self.draft(capexHistory=history)
+                self.assertNotIn("too high", page.inner_text("#view"))  # the Summary has no quarter rows
+                self.go(page, "bva")
+                lines = page.locator("#view tr.remark").all_inner_texts()
+                self.assertEqual(lines, [f"CapEx for {months} is not known yet, so this return is too high."] * 2 if months else [])
+                above = page.locator("#view tr:has(+ tr.remark) > th").all_inner_texts()
+                self.assertEqual(above, ["Q3.2026, average month", "Q3.2026, actual"] if months else [])
+
+    def test_a_quarter_that_began_last_year(self):
+        """The engine counts CapEx of the report's own year only."""
+        page = self.draft()
+        said = page.evaluate("""()=>{ const T={months:["2026-11","2026-12","2027-01"]}, C={year:2027,has:true,total:{months:[500]}};
+            return [capexGap(T,C,{}),capexGap(T,C,{cfHistory:{"2026-12":{}}}),capexGap({months:["2027-01","2027-02","2027-03"]},{year:2027,has:false,total:{months:[0,0,0]}},{}),
+              capexGap({months:["2027-01","2027-02","2027-03"]},{year:2027,has:true,total:{months:[0,0,0]}},{})]; }""")
+        self.assertEqual(said, ["CapEx for November and December is not known yet, so this return is too high.",
+                                "CapEx for November and December is not counted yet, so this return is too high.",
+                                "CapEx for January, February and March is not known yet, so this return is too high.", ""])
+
     # ---- notes
     def test_note_is_saved(self):
         self.answer(NOTES, Answer(body={"rev": "rev-1", "changed": False}), Answer(body={"rev": "rev-2", "changed": False}))
@@ -180,15 +203,20 @@ class ReportPageTest(BrowserTest):
                 self.assertEqual(page.evaluate("REPORT.rev"), "r2")
 
     def test_changing_a_note_while_it_is_being_saved(self):
-        page = self.draft()
-        page.evaluate(self.SLOW_SERVER)
-        self.write_note(page, "First")
-        self.write_note_again(page, "Second")
-        self.write_note_again(page, "First")
-        page.wait_for_function("sent.length===3")
-        self.status(page, "Saved")
-        self.assertEqual(page.evaluate("sent"), [[HVAC, "First", ""], [HVAC, "Second", "First"], [HVAC, "First", "Second"]])
-        self.assertEqual(page.input_value("#note-text"), "First")
+        """The last text wins, whenever the answers come. A text in between may be skipped, and each request names the one before it."""
+        for texts in (["First", "Second"], ["First", "Second", "First"]):
+            with self.subTest(texts=texts):
+                page = self.draft()
+                page.evaluate(self.SLOW_SERVER)
+                self.write_note(page, texts[0])
+                for text in texts[1:]:
+                    self.write_note_again(page, text)
+                page.evaluate("saves")
+                self.status(page, "Saved")
+                sent = [text for _, text, _ in page.evaluate("sent")]
+                self.assertEqual([was for _, _, was in page.evaluate("sent")], ["", *sent[:-1]])
+                self.assertEqual({sent[-1], page.input_value("#note-text"), page.evaluate(f"REPORT.notes['{HVAC}']")}, {texts[-1]})
+                self.assertFalse(page.evaluate(LEAVING))
 
     def write_note_again(self, page, text):
         page.fill("#note-text", text)

@@ -130,7 +130,7 @@ class BrowserTest(unittest.TestCase):
     # ---- opening pages
     def new_page(self, html="", width=1440, height=900, storage=None, init=None, blocked=()):
         """A page in its own browser profile. storage is what localStorage holds before the report opens."""
-        context = browser().new_context(viewport={"width": width, "height": height}, accept_downloads=True)
+        context = browser().new_context(viewport={"width": width, "height": height}, accept_downloads=True, reduced_motion="reduce")
         context.set_default_timeout(8000)
         self.contexts.append(context)
         context.route("**/*", lambda route: route.abort() if route.request.url.startswith(tuple(blocked)) else self._serve(route, html))

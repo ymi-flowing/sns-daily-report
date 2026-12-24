@@ -87,6 +87,13 @@ function rentAsOne(lines){
   const rent=lines.find(l=>l.key==="4100-0001"), add=(a,b)=>({actual:a.actual+b.actual,budget:a.budget+b.budget,variance:a.variance+b.variance});
   return rent?lines.filter(l=>l!==rent).map(l=>l.key==="4100-0010"?{...l,month:add(l.month,rent.month)}:l):lines;
 }
+/* The engine counts CapEx as 0 in a month of the quarter it has no figure for: one without a Cash Flow Statement here,
+   or one of last year, even if that is known. Says so, or nothing when every month is counted. */
+function capexGap(T,C,S){
+  const months=T.months.slice(-3).filter(m=>!C.has||+m.slice(0,4)!==C.year||C.total.months[+m.slice(5)-1]==null), names=months.map(onlyMonth); if(!names.length)return "";
+  const list=names.length>1?`${names.slice(0,-1).join(", ")} and ${names.at(-1)}`:names[0], elsewhere=months.some(m=>(S.cfHistory||{})[m]);
+  return `CapEx for ${list} is not ${elsewhere?"counted":"known"} yet, so this return is too high.`;
+}
 /* Everything the tabs show, from the engine. */
 function compute(){
   const name=REPORT?REPORT.property.name:propertyName(); if(!name)return null;
@@ -96,7 +103,7 @@ function compute(){
   const period=REPORT?REPORT.month:["t12","bv","cfs"].filter(of).map(k=>reportMonth(k,of(k)))[0]||null;
   const C=!period?null:of("cfs")?cfsCapex(of("cfs"),S,period):capexCalc(of("capex"),S,period);
   const rent=T?T.row("4100-9999").at(-1):B&&B.L["4100-9999"]?B.L["4100-9999"].month.actual:null;
-  return {name,S,T,B,C,period,D:of("dq")?dqCalc(of("dq"),rent):null,R:T&&B&&C?returnsCalc(T,B,C,S):null,
+  return {name,S,T,B,C,period,D:of("dq")?dqCalc(of("dq"),rent):null,R:T&&B&&C?{...returnsCalc(T,B,C,S),gap:capexGap(T,C,S)}:null,
     capexNames:{...(REPORT?{}:capexFileNames()),...S.capexNames}};
 }
 /* Things in the files that do not fit together. */
@@ -281,20 +288,21 @@ function returnsCard(R,S,rows){
   return section("Cash-on-cash return",S.equity?`yearly pace, on equity of ${usd(S.equity)}`:"no equity entered",h`${scroller("Cash-on-cash return",h`<table><thead>
     <tr class="band"><td></td><th scope="colgroup" colspan="3" class="r-Orlando">ACTUAL</th><th scope="colgroup" colspan="3" class="r-Jacksonville">BUDGET</th><th scope="colgroup" colspan="3" class="r-Tampa">INVESTOR</th></tr>
     <tr><td></td>${[0,1,2].map(i=>h`${col("Month",i?"split":"")}${col("× 12")}${col("Return")}`)}</tr></thead>
-    <tbody>${rows.map((r,i)=>h`<tr><th scope="row">${RETURN_NAMES[i]||r.label}</th>${[r.a,r.o,r.i].map(block)}</tr>`)}</tbody></table>`)}
+    <tbody>${rows.map((r,i)=>h`<tr><th scope="row">${RETURN_NAMES[i]||r.label}</th>${[r.a,r.o,r.i].map(block)}</tr>${remark(r.remark,10)}`)}</tbody></table>`)}
     <p class="foot">${longMonth(R.period)}: CapEx ${usd(R.cx)}, pref ${R.pref?usd(R.pref,true):"none"}. ${R.rows[1].o||R.rows[1].i?"Budget net income is from the Budget Variance, the other budget and investor figures are from the yearly projections.":"The other budget and investor figures need the yearly projections, which are not entered."}</p>`);
 }
+const remark=(text,columns)=>text?h`<tr class="remark"><th scope="row" colspan="${columns}"><span>${text}</span></th></tr>`:"";
 /* The quarter and the year so far as an average month, to compare with the rows above. */
 function averageRows(R,S){
   const months=+R.period.slice(5), avg=(total,n)=>total==null?null:{m:total/n,ann:total/n*12,roe:S.equity?total/n*12/S.equity:null};
-  return [{label:`${R.qLabel}, average month`,a:avg(R.qA.cf,3),o:avg(R.qOps,3),i:avg(R.qInv,3)},
+  return [{label:`${R.qLabel}, average month`,a:avg(R.qA.cf,3),o:avg(R.qOps,3),i:avg(R.qInv,3),remark:R.gap},
     {label:"Year to date, average month",a:avg(R.ytdA.cf,months),o:R.ytdB?avg(R.ytdB.cf,months):null,i:null}];
 }
 function windowsCard(R,S){
   const row=(name,w)=>h`<tr><th scope="row">${name}</th>${w?h`${cells([w.inc,w.exp,w.ni,w.pr,w.cf])}${cell(pct(w.coc,2),"tot")}`:h`<td colspan="6" class="mut">—</td>`}</tr>`;
   const planned=(name,cash)=>h`<tr><th scope="row">${name}</th>${[0,1,2,3].map(()=>cell(""))}${cell(money(cash))}${cell(cash!=null&&S.equity?pct(cash*4/S.equity,2):"—","tot")}</tr>`;
   return section(`Year to date and ${R.qLabel}`,"",h`${scroller("Year to date and latest quarter",h`<table><thead><tr><td></td>${["Income","Expense and CapEx","Net income","Principal","Cash flow"].map(t=>col(t))}${col("Return a year","tot")}</tr></thead><tbody>
-    ${row("Year to date, actual",R.ytdA)}${row("Year to date, budget",R.ytdB)}${row(`${R.qLabel}, actual`,R.qA)}${planned(`${R.qLabel}, budget`,R.qOps)}${planned(`${R.qLabel}, investor`,R.qInv)}</tbody></table>`)}
+    ${row("Year to date, actual",R.ytdA)}${row("Year to date, budget",R.ytdB)}${row(`${R.qLabel}, actual`,R.qA)}${remark(R.gap,7)}${planned(`${R.qLabel}, budget`,R.qOps)}${planned(`${R.qLabel}, investor`,R.qInv)}</tbody></table>`)}
     <p class="foot">Expense includes non-operating expense and CapEx.</p>`);
 }
 

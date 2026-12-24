@@ -8,6 +8,7 @@ import openpyxl
 from .base import PROP, BrowserTest, built, make_state, samples, temp_folder, with_state
 
 SNAPSHOT = "as of Oct 25, 2026"  # the day in the Delinquency export's "Printed" line
+GAP = "CapEx for July and August is not known yet, so this return is too high."  # no Cash Flow Statement of those months
 SHEETS = ["Summary", "T12", "Budget vs Actual", "Cash Flow", "Delinquency", "Chart data"]
 # Keeps the color in the corner of every picture that goes into the PDF, and how many of its dots have the color of a filled bar.
 WATCH_PICTURES = """window.corners=[]; window.filled=[]; const real=HTMLCanvasElement.prototype.toDataURL; HTMLCanvasElement.prototype.toDataURL=function(...a){
@@ -58,6 +59,8 @@ class ExportTest(BrowserTest):
             self.assertEqual(len(residents), len(samples.RESIDENTS))
             self.assertIn(SNAPSHOT, wb["Delinquency"]["A5"].value)
             self.assertTrue(any(SNAPSHOT in str(r[0]) for r in wb["Summary"].iter_rows(values_only=True)))
+            budget = [r[1] for r in wb["Budget vs Actual"].iter_rows(values_only=True)]
+            self.assertEqual(budget[budget.index("Q3.2026, actual") + 1], GAP)
             capex = [r[0] for r in wb["Cash Flow"].iter_rows(values_only=True) if str(r[0]).startswith("1750")]
             self.assertEqual(capex, sorted({c for c, *_ in samples.INVESTING} | {c for c, *_ in samples.CAPEX_BUDGET}))
 
@@ -84,7 +87,7 @@ class ExportTest(BrowserTest):
         """Looks at what is photographed for the PDF, with a stand-in for the library that takes the pictures."""
         page = self.open_served(self.html, width=390, init="""window.shots=[]; window.html2canvas=async(el,o)=>{ const box=el.getBoundingClientRect();
             shots.push({cut:[...el.querySelectorAll("table")].filter(t=>t.getBoundingClientRect().right>box.right+1).length, hidden:[...el.querySelectorAll("tr[hidden]:not(.none)")].length,
-              accounts:el.querySelectorAll("tr.acc").length, notes:[...el.querySelectorAll(".note span:first-child")].filter(n=>n.scrollWidth>n.clientWidth).length});
+              accounts:el.querySelectorAll("tr.acc").length, remarks:[...el.querySelectorAll("tr.remark")].map(r=>r.innerText.trim()), notes:[...el.querySelectorAll(".note span:first-child")].filter(n=>n.scrollWidth>n.clientWidth).length});
             const c=document.createElement("canvas"); c.width=box.width*o.scale; c.height=box.height*o.scale; return c; };""")
         self.export(page, "Report (PDF)")
         shots = page.evaluate("shots")
@@ -94,6 +97,7 @@ class ExportTest(BrowserTest):
         accounts = sum(len(group[2]) for group in samples.INCOME + samples.EXPENSE + samples.NONOP)
         self.assertEqual(shots[1]["accounts"], accounts - 1)  # Rent is part of Gross Potential Rent
         self.assertEqual(shots[2]["accounts"], accounts)
+        self.assertEqual(shots[2]["remarks"], [GAP, GAP])
 
     def test_libraries_are_only_loaded_when_needed(self):
         page = self.open_served(self.html)
