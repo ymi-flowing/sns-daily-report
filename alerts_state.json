@@ -32,22 +32,6 @@
       "firstSeen": "2026-12-24",
       "lastMsg": "Past Available Date"
     },
-    "AP|pendingInRealUnitList|7d766d46-3a8f-420c-879e-e3015235a28b": {
-      "firstSeen": "2026-12-23",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "AP|pendingInRealUnitList|d2651101-b797-40ef-a18a-0f5ba827d73e": {
-      "firstSeen": "2026-12-24",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "AP|vacantLeasedList|7d766d46-3a8f-420c-879e-e3015235a28b": {
-      "firstSeen": "2026-12-24",
-      "lastMsg": "Past Move-In Date"
-    },
-    "AP|vacantLeasedList|d2651101-b797-40ef-a18a-0f5ba827d73e": {
-      "firstSeen": "2026-12-24",
-      "lastMsg": "Past Move-In Date"
-    },
     "AP|vacantNotReadyList|42dcd949-b239-4c52-8f53-afac6fc27dc8": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Past Available Date"
@@ -55,14 +39,6 @@
     "AP|vacantNotReadyList|9bbaf305-5988-44ef-ac2d-b7db3afc1a3a": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Past Available Date"
-    },
-    "EAST|pendingInRealUnitList|674b0ec2-dec8-4d00-a7d8-e7e16bef5e79": {
-      "firstSeen": "2026-12-24",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "EAST|pendingInRealUnitList|70c7bf22-a9d9-477d-8b1a-05280e3b26c9": {
-      "firstSeen": "2026-12-24",
-      "lastMsg": "Pending applicant in a real unit"
     },
     "MOC|insufficientNoticeList|21ca2717-066a-4e26-823f-775eed82ce23": {
       "firstSeen": "2026-12-23",
@@ -72,17 +48,13 @@
       "firstSeen": "2026-12-15",
       "lastMsg": "Lease ends in 50d \u2014 renewal not signed"
     },
-    "MOC|pendingInRealUnitList|ea6120bc-f12b-433a-bda4-4cdf3b8593d1": {
-      "firstSeen": "2026-12-23",
-      "lastMsg": "Pending applicant in a real unit"
-    },
     "MUSO|vacantNotReadyList|da9a4b5d-4ad5-4353-aa64-879e55e40325": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Past Available Date"
     },
-    "ORT|vacantLeasedList|ceef0e57-a9ef-4ff8-9682-b22ef194c51a": {
+    "ORT|pendingInRealUnitList|aacc2b0e-9e63-4e77-8401-a748688b0faa": {
       "firstSeen": "2026-12-24",
-      "lastMsg": "Past Move-In Date"
+      "lastMsg": "Pending applicant in a real unit"
     },
     "ORT|vacantNotReadyList|be1ccb7b-de47-4958-8d35-7df5d6877494": {
       "firstSeen": "2026-12-16",
