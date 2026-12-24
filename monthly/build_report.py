@@ -187,6 +187,18 @@ def _row_by_label(rows, label, upto_col):
     return None
 
 
+def _occupancy(rows, col):
+    """1 + Vacancy Loss / Total Rental Income in one month column; None without rental income."""
+    value = {}
+    for r in rows:
+        for v in (r or [])[:col]:
+            for label in ("4200-0010 ", "4100-9999 Total "):
+                if _s(v).startswith(label):
+                    value[label] = _num(r[col]) if len(r) > col else None
+    income = value.get("4100-9999 Total ")
+    return 1 + (value.get("4200-0010 ") or 0) / income if income else None
+
+
 def key_figures(kind: str, rows) -> dict:
     """A few figures read straight from each report (no calculation), for verification."""
     out = {"property": _s(rows[0][0]) if rows and rows[0] else ""}
@@ -197,6 +209,7 @@ def key_figures(kind: str, rows) -> dict:
             mcols = [c for c, v in enumerate(hdr) if isinstance(v, str) and "Actual" in v]
             last = mcols[-1]
             out["last_month"] = hdr[last]
+            out["occupancy"] = _occupancy(rows[h + 1:], last)
             for lab in ("TOTAL INCOME", "TOTAL EXPENSE", "NET OPERATING INCOME", "NET INCOME"):
                 r = _row_by_label(rows[h:], lab, mcols[0])
                 if r:

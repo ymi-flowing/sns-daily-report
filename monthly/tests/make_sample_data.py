@@ -5,6 +5,10 @@
 The property ("Sample Gardens"), people and numbers are fictional. The files exist so the
 builder can be tested without real data; they also document each file's structure by example.
 Returns the expected key figures (used by monthly/tests/test_build.py).
+
+ResMan writes these exports in two styles. "single" (the default) is a report exported on its
+own; "bundle" is a set exported together: month ranges in the period labels, no "Var %" columns
+in the Budget Variance, a "Variance" column in the T12, and Delinquency dated the same month.
 """
 from __future__ import annotations
 
@@ -16,8 +20,8 @@ import openpyxl
 
 PROP = "Sample Gardens"
 CO = "SNS Multi Family Management LLC"
-MONTHS = [dt.date(2025, 10, 1)] + [dt.date(2025 + (10 + i) // 12, (10 + i) % 12 + 1, 1) for i in range(11)]
-MLAB = [d.strftime("%b %Y") for d in MONTHS]  # Oct 2025 .. Sep 2026
+MONTH = "2026-09"
+ACCRUAL = "Accrual - Accounting Book: Default"
 
 # (code, name, monthly base, section total code)
 INCOME = [
@@ -41,18 +45,26 @@ def val(base, i):
     return round(base * (0.95 + 0.01 * ((i * 7) % 10)), 2)
 
 
-def header(ws, title, period):
-    for r, v in enumerate([PROP, CO, title, period, "Printed 10/25/2026 7:00:00 AM"], start=1):
+def add_months(month, n):
+    """The first day of the month n months after "YYYY-MM"."""
+    y, m = divmod(int(month[:4]) * 12 + int(month[5:]) - 1 + n, 12)
+    return dt.date(y, m + 1, 1)
+
+
+def header(ws, title, period, prop):
+    for r, v in enumerate([prop, CO, title, period, "Printed 10/25/2026 7:00:00 AM"], start=1):
         ws.cell(r, 1, v)
 
 
-def t12(path):
+def t12(path, prop, month, style):
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Report"
-    header(ws, "Trailing Profit And Loss Detail", "September 2026 - Accrual - Accounting Book: Default")
+    header(ws, "Trailing Profit And Loss Detail", f"{add_months(month, 0):%B %Y} - {ACCRUAL}", prop)
     ws.cell(6, 1, "Account")
-    for i, m in enumerate(MLAB):
-        ws.cell(6, 6 + i, f"{m} Actual")
+    for i in range(12):
+        ws.cell(6, 6 + i, f"{add_months(month, i - 11):%b %Y} Actual")
     ws.cell(6, 18, "Adjusted Total")
+    if style == "bundle":
+        ws.cell(6, 19, "Variance")
     r = 7; tot = {}
 
     def line(label, vals, col):
@@ -60,7 +72,10 @@ def t12(path):
         ws.cell(r, col, label)
         for i, v in enumerate(vals):
             ws.cell(r, 6 + i, v)
-        ws.cell(r, 18, round(sum(vals), 2)); r += 1
+        ws.cell(r, 18, round(sum(vals), 2))
+        if style == "bundle":
+            ws.cell(r, 19, 0)
+        r += 1
 
     def block(items):
         nonlocal r
@@ -96,36 +111,40 @@ def t12(path):
             "net_income_12mo": round(sum(round(x, 2) for x in ni), 2)}
 
 
-def budget(path, actual_ni):
+def budget(path, actual_ni, prop, month, style):
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Report"
-    header(ws, "Budget Variance", "September 2026 - Accrual - Accounting Book: Default")
-    ws.cell(6, 9, "September 2026"); ws.cell(6, 14, "Year To Date")
-    for c, h in zip(range(9, 13), ["Actual", "Budget", "Variance", "Var %"]):
-        ws.cell(7, c, h); ws.cell(7, c + 5, h)
+    long = f"{add_months(month, 0):%B %Y}"
+    header(ws, "Budget Variance", f"{long} - {ACCRUAL}", prop)
+    width, ytd = (3, 13) if style == "bundle" else (4, 14)
+    ws.cell(6, 9, long); ws.cell(6, ytd, "Year To Date")
+    for i, h in enumerate(["Actual", "Budget", "Variance", "Var %"][:width]):
+        ws.cell(7, 9 + i, h); ws.cell(7, ytd + i, h)
     ws.cell(7, 1, "Account")
     r = 8
     for code, name, base, _ in INCOME + EXPENSE + NONOP:
         a, b = val(base, 11), base
         ws.cell(r, 5, f"{code} {name}")
-        for c, v in zip(range(9, 13), [a, b, a - b, (a - b) / abs(b) if b else 0]):
-            ws.cell(r, c, v)
-        for c, v in zip(range(14, 18), [a * 9, b * 9, (a - b) * 9, (a - b) / abs(b) if b else 0]):
-            ws.cell(r, c, v)
+        for i, v in enumerate([a, b, a - b, (a - b) / abs(b) if b else 0][:width]):
+            ws.cell(r, 9 + i, v)
+        for i, v in enumerate([a * 9, b * 9, (a - b) * 9, (a - b) / abs(b) if b else 0][:width]):
+            ws.cell(r, ytd + i, v)
         r += 1
     bni = sum(x[2] for x in INCOME) - sum(x[2] for x in EXPENSE + NONOP)
     for lab, a, b in [("TOTAL INCOME", 0, 0), ("TOTAL EXPENSE", 0, 0), ("NET INCOME", actual_ni, bni)]:
         ws.cell(r, 1, lab)
-        for c, v in zip(range(9, 13), [a, b, a - b, (a - b) / abs(b) if b else 0]):
-            ws.cell(r, c, v)
+        for i, v in enumerate([a, b, a - b, (a - b) / abs(b) if b else 0][:width]):
+            ws.cell(r, 9 + i, v)
         r += 1
     wb.save(path)
     return {"net_income_actual": actual_ni, "net_income_budget": bni}
 
 
-def cashflow(path):
+def cashflow(path, prop, month, style):
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Accounting Tree Report"
-    header(ws, "Cash Flow Statement", "September 2026 - Accrual - Accounting Book: Default - Tree: Default")
-    ws.cell(6, 1, "Account"); ws.cell(6, 2, "September 2026"); ws.cell(6, 3, "Year To Date")
+    d = add_months(month, 0)
+    label = f"{d:%b %Y} - {d:%b %Y}" if style == "bundle" else f"{d:%B %Y}"
+    header(ws, "Cash Flow Statement", f"{label} - {ACCRUAL} - Tree: Default", prop)
+    ws.cell(6, 1, "Account"); ws.cell(6, 2, label); ws.cell(6, 3, "Year To Date")
     rows = [("OPERATING ACTIVITIES",), ("Net Income", 50000, 420000), ("Operating Adjustments",),
             ("2150-0010 Accounts Payable - Regular Account", 12000, 30000), ("Total Operating Adjustments", 12000, 30000),
             ("TOTAL OPERATING ACTIVITIES", 62000, 450000), ("INVESTING ACTIVITIES",),
@@ -141,9 +160,9 @@ def cashflow(path):
     return {"total_operating_activities_month": 62000, "total_investing_activities_ytd": -44000, "ending_cash_balance_month": 116500}
 
 
-def delinquency(path):
+def delinquency(path, prop, month, style):
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Report"
-    header(ws, "Delinquency", "October 2026")
+    header(ws, "Delinquency", f"{add_months(month, 0 if style == 'bundle' else 1):%B %Y}", prop)
     heads = ["Unit", "Residents", "Phone", "Status", "Lease Start Date", "Lease End Date", "Move Out Date",
              "Net Change", "Previous Balance", "Total", "Times Late", "Notes"]
     for c, h in enumerate(heads, start=1):
@@ -162,18 +181,20 @@ def delinquency(path):
     return {"accounts": len(people), "total": tot}
 
 
-def general_ledger(path):
+def general_ledger(path, prop, month, style):
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Sheet"
-    header(ws, "General Ledger By Property", "September 2026 - Accrual - Accounting Book: Default")
+    d = add_months(month, 0)
+    label = f"{d:%B %Y} - {d:%B %Y}" if style == "bundle" else f"{d:%B %Y}"
+    header(ws, "General Ledger By Property", f"{label} - {ACCRUAL}", prop)
     for c, h in zip([1, 2, 3, 4, 5, 7, 9, 11], ["Date", "Reference", "Property", "Name", "Description", "Debit", "Credit", "Balance"]):
         ws.cell(6, c, h)
     r = 7
     for code, name, txns in [("6500-0180", "Interior Paint", [("Paint Co", "Unit #101 - Resurface", 300), ("Paint Co", "Unit #102 - Resurface", 300)]),
                              ("6100-0030", "Data Processing & Software", [("Software Inc", "Monthly service", 1500)])]:
         ws.cell(r, 1, f"{code} {name}"); r += 1
-        ws.cell(r, 1, PROP); r += 1
+        ws.cell(r, 1, prop); r += 1
         for vendor, desc, amt in txns:
-            for c, v in zip([1, 2, 3, 4, 5, 7, 10], [dt.datetime(2026, 9, 15), "REF1", "SG", vendor, desc, amt, 0]):
+            for c, v in zip([1, 2, 3, 4, 5, 7, 10], [dt.datetime(d.year, d.month, 15), "REF1", "SG", vendor, desc, amt, 0]):
                 ws.cell(r, c, v)
             r += 1
         ws.cell(r, 1, "Net Change ="); r += 1
@@ -181,12 +202,12 @@ def general_ledger(path):
     wb.save(path)
 
 
-def equity_file(path):
+def equity_file(path, prop):
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Sheet1"
     heads = ["Name", "Equity", "Units", "Pref rate", "Pref amount", "Principal paid monthly", "Principal paid (30 days)", "Principal paid (31 days)"]
     for c, h in enumerate(heads, start=2):
         ws.cell(3, c, h)
-    for c, v in enumerate([PROP, 12000000, 240, 0.05, 100000, 100000 * 0.05 / 12], start=2):
+    for c, v in enumerate([prop, 12000000, 240, 0.05, 100000, 100000 * 0.05 / 12], start=2):
         ws.cell(4, c, v)
     wb.save(path)
 
@@ -206,14 +227,15 @@ def capex_budget(path):
     wb.save(path)
 
 
-def make(out: Path) -> dict:
+def make(out: Path, property_name: str = PROP, month: str = MONTH, style: str = "single") -> dict:
     out.mkdir(parents=True, exist_ok=True)
-    exp = {"t12": t12(out / "Trailing P&L.xlsx")}
-    exp["bv"] = budget(out / "Budget Variance.xlsx", exp["t12"]["net_income"])
-    exp["cfs"] = cashflow(out / "Cash Flow Statement.xlsx")
-    exp["dq"] = delinquency(out / "Delinquency.xlsx")
-    general_ledger(out / "General Ledger By Property.xlsx")
-    equity_file(out / "EQ Unit.xlsx")
+    args = (property_name, month, style)
+    exp = {"t12": t12(out / "Trailing P&L.xlsx", *args)}
+    exp["bv"] = budget(out / "Budget Variance.xlsx", exp["t12"]["net_income"], *args)
+    exp["cfs"] = cashflow(out / "Cash Flow Statement.xlsx", *args)
+    exp["dq"] = delinquency(out / "Delinquency.xlsx", *args)
+    general_ledger(out / "General Ledger By Property.xlsx", *args)
+    equity_file(out / "EQ Unit.xlsx", property_name)
     capex_budget(out / "Capex Budget - Data.xlsx")
     return exp
 

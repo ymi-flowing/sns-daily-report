@@ -1,0 +1,140 @@
+"""Are the downloaded exports the right reports, property and month?"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from .build_report import ACCOUNT_RE, LABELS, REQUIRED, detect, key_figures, read_xlsx
+from .properties import Property, matches_name
+
+_MONTHS = ("january", "february", "march", "april", "may", "june",
+           "july", "august", "september", "october", "november", "december")
+_NUMBER_OF = {word: i for i, name in enumerate(_MONTHS, 1) for word in (name, name[:3])}
+_MONTH_YEAR = re.compile(r"\b([A-Za-z]+)\s+(\d{4})\b")
+
+
+class CheckError(Exception):
+    """A required file is not what was asked for. All three fields can be shown to a person."""
+
+    def __init__(self, kind: str, asked: str, got: str):
+        super().__init__(f"{kind}: asked for {asked}, got {got}")
+        self.kind, self.asked, self.got = kind, asked, got
+
+
+def _text(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+def _header_row(rows, first: str) -> int | None:
+    return next((i for i, r in enumerate(rows) if r and _text(r[0]) == first), None)
+
+
+def _months_in(text: str) -> list[str]:
+    """The different months named in a period label, as YYYY-MM."""
+    found = {f"{year}-{_NUMBER_OF[word.lower()]:02d}"
+             for word, year in _MONTH_YEAR.findall(text) if word.lower() in _NUMBER_OF}
+    return sorted(found)
+
+
+def _period_text(kind: str, rows) -> str:
+    if kind in ("t12", "bv"):
+        h = _header_row(rows, "Account")
+        if h is None:
+            return ""
+        if kind == "t12":
+            actual = [_text(v) for v in rows[h] if "Actual" in _text(v)]
+            return actual[-1] if actual else ""
+        above = rows[h - 1] if h else []
+        return next((_text(v) for v in above if _text(v)), "")
+    return _text(rows[3][0]) if len(rows) > 3 and rows[3] else ""
+
+
+def report_month(kind: str, rows) -> str | None:
+    """The month a report is for, or None if it does not name exactly one month."""
+    months = _months_in(_period_text(kind, rows))
+    return months[0] if len(months) == 1 else None
+
+
+def capex_by_account(rows) -> dict[str, float]:
+    """The month's spending per 1750 account in a Cash Flow Statement, spending positive."""
+    h = _header_row(rows, "Account")
+    if h is None:
+        return {}
+    month_col = next((c for c, v in enumerate(rows[h])
+                      if c > 0 and _text(v) and "year to date" not in _text(v).lower()), None)
+    if month_col is None:
+        return {}
+    spent: dict[str, float] = {}
+    for row in rows[h + 1:]:
+        match = next((m for v in row[:month_col] if (m := ACCOUNT_RE.match(_text(v)))), None)
+        if not match:
+            continue
+        code, name = match.groups()
+        if not code.startswith("1750-") or code.endswith("-9999") or name.lower().startswith("total"):
+            continue
+        value = row[month_col] if len(row) > month_col else None
+        amount = value if isinstance(value, (int, float)) else 0
+        spent[code] = round(spent.get(code, 0.0) - amount, 2)
+    return spent
+
+
+def _checked_rows(kind: str, path: Path | None, prop: Property, month: str):
+    """The rows of the report in path; CheckError if it is not this report, property and month."""
+    if path is None or not Path(path).is_file():
+        raise CheckError(kind, LABELS[kind], "nothing")
+    try:
+        sheets = [s["rows"] for s in read_xlsx(Path(path))["sheets"] if not s["hidden"]]
+        kinds = [detect(rows) for rows in sheets]
+    except Exception as e:  # noqa: BLE001  (openpyxl raises many types on a bad file)
+        raise CheckError(kind, LABELS[kind], "a file that could not be opened") from e
+    if kind not in kinds:
+        other = next((LABELS[k] for k in kinds if k), "an unknown file")
+        raise CheckError(kind, LABELS[kind], other)
+    rows = sheets[kinds.index(kind)]
+    name = _text(rows[0][0]) if rows and rows[0] else ""
+    if not matches_name(prop, name):
+        raise CheckError(kind, prop.name, name or "no property name")
+    got = report_month(kind, rows)
+    if got != month:
+        named = _months_in(_period_text(kind, rows))
+        raise CheckError(kind, month, got or " and ".join(named) or "no month")
+    return rows
+
+
+def _ledger_warning(path: Path | None, prop: Property, month: str) -> str | None:
+    """Why the General Ledger cannot be used, or None if it can."""
+    try:
+        _checked_rows("gl", path, prop, month)
+    except CheckError as e:
+        if e.got == "nothing":
+            return "The General Ledger was not downloaded, so the report has no ledger notes."
+        if e.asked == prop.name:
+            problem = "is for a different property"
+        elif e.asked == month:
+            problem = "is for a different month"
+        else:
+            problem = "could not be read as a General Ledger"
+        return f"The General Ledger {problem}, so it was left out."
+    return None
+
+
+def check_files(files: dict[str, Path], prop: Property, month: str, dq_month: str) -> list[str]:
+    """Check the downloaded files (report kind -> path) and return warnings for the reader.
+
+    Raises CheckError for a required report that is missing or wrong. A General Ledger that is
+    wrong is only warned about, and is removed from `files` so it is not built into the report.
+    """
+    rows = {kind: _checked_rows(kind, files.get(kind), prop, dq_month if kind == "dq" else month)
+            for kind in REQUIRED}
+    warnings = []
+    ledger = _ledger_warning(files.get("gl"), prop, month)
+    if ledger:
+        files.pop("gl", None)
+        warnings.append(ledger)
+    t12 = key_figures("t12", rows["t12"]).get("net_income")
+    bv = key_figures("bv", rows["bv"]).get("net_income_actual")
+    if t12 is None or bv is None:
+        warnings.append("Net income could not be compared between the T12 and the Budget Variance.")
+    elif round(abs(t12 - bv), 6) > 0.01:
+        warnings.append("Net income is not the same in the T12 and the Budget Variance.")
+    return warnings
