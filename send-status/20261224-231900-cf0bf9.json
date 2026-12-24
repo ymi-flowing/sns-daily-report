@@ -6,6 +6,17 @@
   "total": 2,
   "sent": [],
   "staged": [],
-  "failed": [],
+  "failed": [
+    {
+      "property": "TRA",
+      "month": "2027-03",
+      "unit": "514-4",
+      "resident": "Saintira Augustin",
+      "status": "FAIL",
+      "detail": "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"a[href^=\\\"mailto:\\\"]\").first\n",
+      "attachment": "The River - Mar 2027 - 514-4.pdf",
+      "at": "2026-12-24T23:20:38"
+    }
+  ],
   "completedAt": null
 }
