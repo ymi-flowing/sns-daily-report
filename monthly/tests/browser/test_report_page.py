@@ -84,13 +84,12 @@ class ReportPageTest(BrowserTest):
         prop = {**self.state["property"], "eqName": "Nowhere", "capexColumn": "Nowhere"}
         page = self.draft(warnings=saved, property=prop)
         shown = page.locator("#warnings li").all_inner_texts()
-        self.assertEqual(shown, saved + ["This property is not in the EQ file", "This property has no column in the 2026 CapEx budget file"])
+        self.assertEqual(shown, saved + ["This property is not in the EQ file.", "This property has no column in the 2026 CapEx budget file."])
         for tab in TABS:
             self.go(page, tab)
             self.assertTrue(page.is_visible("#warnings"))
         page.click("#mark-final")
-        for warning in shown:
-            self.assertIn(warning, page.inner_text("#final"))
+        self.assertEqual(page.locator("#final .warn li").all_inner_texts(), shown)
 
     def test_no_warnings_no_box(self):
         self.assertFalse(self.draft().is_visible("#warnings"))
@@ -121,17 +120,19 @@ class ReportPageTest(BrowserTest):
 
     # ---- notes
     def test_note_is_saved(self):
-        self.answer(NOTES, Answer(body={"rev": "rev-1"}), Answer(body={"rev": "rev-2"}))
+        self.answer(NOTES, Answer(body={"rev": "rev-1", "changed": False}), Answer(body={"rev": "rev-2", "changed": False}))
         page = self.draft()
         self.write_note(page, "  Compressor and two capacitors  ")
         self.status(page, "Saved")
-        self.assertEqual(self.sent(NOTES), [{"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": "Compressor and two capacitors", "was": ""}])
+        self.assertEqual(self.sent(NOTES), [{"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": "Compressor and two capacitors", "was": "", "rev": "rev-0"}])
         self.assertEqual(self.calls[0]["headers"]["x-monthly"], "1")
         self.assertIn("Compressor and two capacitors", page.inner_text(f'[data-note-cell="{HVAC}"]'))
         page.fill("#note-text", "Second")
         page.click("#note-save")
         page.wait_for_function("REPORT.rev==='rev-2'")
         self.assertEqual(self.sent(NOTES)[1]["was"], "Compressor and two capacitors")
+        self.assertEqual(self.sent(NOTES)[1]["rev"], "rev-1")
+        self.assertFalse(page.is_visible("#outdated"))
 
     def test_ledger_note_comes_back(self):
         self.answer(NOTES, Answer(body={"rev": "rev-1"}))
@@ -141,7 +142,7 @@ class ReportPageTest(BrowserTest):
         self.assertIn("Compressor", page.inner_text("#side tbody"))
         page.click("#note-ledger")
         self.status(page, "Saved")
-        self.assertEqual(self.sent(NOTES)[0], {"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": "", "was": "My own words"})
+        self.assertEqual(self.sent(NOTES)[0], {"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": "", "was": "My own words", "rev": "rev-0"})
         self.assertIn("Compressor ($1,480)", page.input_value("#note-text"))
         self.assertIn("Compressor ($1,480)", page.inner_text(f'[data-note-cell="{HVAC}"]'))
 
@@ -192,7 +193,7 @@ class ReportPageTest(BrowserTest):
         for keep, wanted in (("mine", "My words"), ("theirs", "The colleague's words")):
             with self.subTest(keep=keep):
                 self.calls.clear()
-                self.answer(NOTES, clash, Answer(body={"rev": "rev-9"}))
+                self.answer(NOTES, clash, Answer(body={"rev": "rev-9", "changed": True}))
                 page = self.draft()
                 self.write_note(page, "My words")
                 page.wait_for_selector("#note-clash")
@@ -200,9 +201,56 @@ class ReportPageTest(BrowserTest):
                 self.assertEqual(page.input_value("#note-text"), "My words")
                 page.click(f"[data-keep={keep}]")
                 self.status(page, "Saved")
-                self.assertEqual(self.sent(NOTES)[1], {"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": wanted, "was": "The colleague's words"})
+                self.assertEqual(self.sent(NOTES)[1], {"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": wanted, "was": "The colleague's words", "rev": "rev-0"})
                 self.assertIn(wanted, page.inner_text(f'[data-note-cell="{HVAC}"]'))
-                self.assertEqual(page.evaluate("REPORT.rev"), "rev-9")
+                self.assertEqual(page.evaluate("REPORT.rev"), "rev-0")
+                self.assertTrue(page.is_visible("#outdated"))
+
+    def test_someone_else_changed_the_report(self):
+        """The note is saved, but the page keeps its old rev and cannot be made final until it is reloaded."""
+        told = "Someone else changed this report. Reload to see it."
+        self.answer(NOTES, *[Answer(body={"rev": f"rev-{n}", "changed": changed}) for n, changed in ((1, False), (5, True), (6, True), (7, False))])
+        self.answer(FINAL, Answer(body={"version": "v1"}))
+        page = self.draft()
+        self.write_note(page, "First")
+        self.status(page, "Saved")
+        for text, code in (("Second", "6500-0040"), ("Third", "6500-0150"), ("Fourth", "6500-0180")):
+            self.write_note(page, text, code)
+            self.status(page, "Saved")
+            self.assertIn(text, page.inner_text(f'[data-note-cell="{code}"]'))
+            self.assertIn(told, self.text(page, "#side"))
+            self.assertEqual(page.evaluate("REPORT.rev"), "rev-1")
+        self.assertEqual([b["rev"] for b in self.sent(NOTES)], ["rev-0", "rev-1", "rev-1", "rev-1"])
+        page.keyboard.press("Escape")
+        for tab in TABS:
+            self.go(page, tab)
+            self.assertIn(told, self.text(page, "#outdated"))
+        page.click("#mark-final")
+        self.assertIn(told, self.text(page, "#final"))
+        self.assertTrue(page.is_disabled("#final-save"))
+        page.fill("#final-name", "Dana")
+        page.keyboard.press("Enter")
+        self.assertEqual(self.sent(FINAL), [])
+        with page.expect_navigation():
+            page.click("#final [data-do=reload]")
+        self.assertFalse(page.is_visible("#outdated"))
+        self.assertEqual(page.locator("#tabs [aria-current]").inner_text().strip(), "Charts")
+
+    def test_reload_warns_before_typed_text_is_lost(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-5", "changed": True}))
+        page = self.draft()
+        self.write_note(page, "Saved words")
+        self.status(page, "Saved")
+        page.fill("#note-text", "Typed but not saved")
+        asked = []
+        page.once("dialog", lambda d: (asked.append(d.type), d.dismiss()))
+        page.click("#side [data-do=reload]")
+        self.assertEqual(asked, ["beforeunload"])
+        self.assertEqual(page.input_value("#note-text"), "Typed but not saved")
+        page.once("dialog", lambda d: (asked.append(d.type), d.accept()))
+        with page.expect_navigation():
+            page.click("#side [data-do=reload]")
+        self.assertEqual(asked, ["beforeunload"] * 2)
 
     def test_expired_sign_in_keeps_note(self):
         self.answer(NOTES, Answer(401, {"error": "Sign in first"}), Answer(body={"rev": "rev-1"}))

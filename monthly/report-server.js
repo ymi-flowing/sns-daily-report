@@ -69,20 +69,20 @@ function drawFinal(){
   const list=warnings(), kinds=SOURCES.filter(k=>data[k]).length;
   put($("#final"),h`<form id="final-form"><h2 id="final-title">Save as the final report?</h2><p>It goes to History with your notes and the ${kinds} ResMan files.</p>
     ${list.length?h`<div class="notice warn">${icon("alert")}<ul>${list.map(w=>h`<li>${w}</li>`)}</ul></div>`:""}
-    <div id="final-notes"></div><label class="lab" for="final-name">Your name</label><input class="inp" id="final-name" value="${finalName}" autocomplete="name" maxlength="80" required>
+    <div id="final-blocked"></div><label class="lab" for="final-name">Your name</label><input class="inp" id="final-name" value="${finalName}" autocomplete="name" maxlength="80" required>
     <p class="error" id="final-error" role="alert"></p><button class="btn pri" id="final-save">Save as final</button></form>`);
   drawFinalState();
 }
-/* A note that is not saved would be missing from the final report, so it comes first. */
+/* What has to happen first: a note that is not saved would be missing from the final report, and a colleague's change has not been seen yet. */
 function drawFinalState(){
-  const box=$("#final-notes"); if(!box)return;
+  const box=$("#final-blocked"); if(!box)return;
   const saving=[...unsaved.values()].every(n=>n.state==="saving"), keys=[...unsaved.keys()];
-  put(box,!keys.length?"":h`<div class="notice bad">${icon("alert")}<div>${saving?"A note is still being saved.":h`${keys.length===1?"A note is":"Some notes are"} not saved yet: ${keys.map((k,i)=>h`${i?", ":""}<button type="button" class="link" data-do="note" data-key="${k}">${accountTitle(k)}</button>`)}`}</div></div>`);
-  $("#final-save").disabled=page.finalizing||keys.length>0; $("#final-name").readOnly=page.finalizing;
+  put(box,h`${page.outdated?h`<div class="notice info">${outdatedNotice()}</div>`:""}${!keys.length?"":h`<div class="notice bad">${icon("alert")}<div>${saving?"A note is still being saved.":h`${keys.length===1?"A note is":"Some notes are"} not saved yet: ${keys.map((k,i)=>h`${i?", ":""}<button type="button" class="link" data-do="note" data-key="${k}">${accountTitle(k)}</button>`)}`}</div></div>`}`);
+  $("#final-save").disabled=page.finalizing||page.outdated||keys.length>0; $("#final-name").readOnly=page.finalizing;
   $("#final-save").textContent=page.finalizing?"Saving":"Save as final";
 }
 async function markFinal(){
-  const by=$("#final-name").value.trim(), error=$("#final-error"); if(!by||page.finalizing||unsaved.size)return;
+  const by=$("#final-name").value.trim(), error=$("#final-error"); if(!by||page.finalizing||page.outdated||unsaved.size)return;
   closeSide(false); finalName=by; error.textContent=""; page.finalizing=true; drawFinalState();
   try{
     const answer=await (await request("/api/monthly_final",{run:REPORT.run,by,rev:REPORT.rev},90)).json();

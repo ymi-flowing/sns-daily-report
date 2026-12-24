@@ -55,7 +55,7 @@ function openNote(key,opener){
     ${editable?h`<div class="acts"><button type="button" class="btn sm pri" id="note-save" data-do="save-note">Save note</button><span class="status" id="note-status" role="status"></span>
         <button type="button" class="link" id="note-retry" data-do="save-note">Retry</button><button type="button" class="link" id="note-undo" data-do="undo-note">Undo my change</button>
         <button type="button" class="link" id="note-ledger" data-do="ledger-note">Use the General Ledger note</button></div>
-      <p class="error" id="note-error"></p><div class="notice warn" id="note-clash" role="alert" hidden></div>`:h`<p class="mut" style="margin-top:8px">${why()}</p>`}
+      <p class="error" id="note-error"></p><div class="notice warn" id="note-clash" role="alert" hidden></div><div class="notice info" id="note-outdated" hidden>${outdatedNotice()}</div>`:h`<p class="mut" style="margin-top:8px">${why()}</p>`}
     ${note.lines.length?h`<h3>General Ledger lines</h3><table><thead><tr>${col("Date")}${col("Vendor","l")}${col("Description","l")}${col("Amount")}</tr></thead>
       <tbody>${note.lines.map(t=>h`<tr><td>${t.date}</td><td class="l">${t.vendor}</td><td class="l">${t.desc}</td><td>${money(t.net,true)}</td></tr>`)}</tbody></table>`:""}`);
   document.body.append(panel);
@@ -75,6 +75,7 @@ function drawNoteState(saved){
   $("#note-save").hidden=state==="clash"; $("#note-save").disabled=page.finalizing;
   $("#note-retry").hidden=state!=="failed"; $("#note-undo").hidden=!["typed","failed"].includes(state);
   $("#note-ledger").hidden=note.own==null||!note.fromLedger||!!waiting;
+  $("#note-outdated").hidden=!page.outdated;
   $("#note-error").textContent=(state==="failed"&&waiting.error)||"";
   const clash=$("#note-clash"); if(clash.hidden===(state==="clash")){ clash.hidden=state!=="clash";
     if(state==="clash")put(clash,h`<div><strong>${waiting.error}</strong><p>Their note, saved now:</p><blockquote>${waiting.theirs||"(no note)"}</blockquote><p>Yours is still in the field above.</p>
@@ -98,6 +99,12 @@ addEventListener("beforeunload",e=>{ if(unsaved.size)e.preventDefault(); });
 
 /* ---------- saving: one note at a time, so that REPORT.rev is always the newest ---------- */
 let saves=Promise.resolve();
+const outdatedNotice=()=>h`<div class="grow">Someone else changed this report. Reload to see it.</div><button type="button" class="btn sm" data-do="reload">Reload</button>`;
+/* REPORT.rev stands for what this page shows. Once someone else's change is stored too, no newer rev is taken: the page has not seen it. */
+function takeRev({rev,changed}){
+  if(changed&&!page.outdated){ page.outdated=true; put($("#outdated"),outdatedNotice()).hidden=false; }
+  if(!page.outdated)REPORT.rev=rev;
+}
 function saveNote(key,text,was){
   text=text.trim(); if(!canEdit())return;
   if(was==null&&text===(ownNotes()[key]??"")){ unsaved.delete(key); noteChanged(key,true); return; }   // nothing new to save
@@ -107,7 +114,7 @@ function saveNote(key,text,was){
 async function sendNote(key,text){
   const waiting=unsaved.get(key); waiting.state="saving";
   try{
-    if(REPORT){ const answer=await request("/api/monthly_notes",{code:REPORT.property.code,month:REPORT.month,key,text,was:waiting.was??ownNotes()[key]??""}); REPORT.rev=(await answer.json()).rev; }
+    if(REPORT)takeRev(await (await request("/api/monthly_notes",{code:REPORT.property.code,month:REPORT.month,key,text,was:waiting.was??ownNotes()[key]??"",rev:REPORT.rev})).json());
     if(text)ownNotes()[key]=text; else delete ownNotes()[key];
     if(!REPORT)saveSettings();
     if(waiting.text.trim()===text){ unsaved.delete(key); noteChanged(key,true); return; }

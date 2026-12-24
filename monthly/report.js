@@ -64,7 +64,8 @@ const KINDS={
 /* REPORT is the state the app put into the report; null means the stand-alone page. SERVED: opened through the app. */
 let REPORT=null, SERVED=false, appSettings=null;
 const data={t12:null,bv:null,cfs:null,dq:null,gl:null,capex:null};   // per report: {data, file, sheet}
-const page={tab:"summary",open:new Set(),finalizing:false};
+/* outdated: someone else changed the report since this page was opened, so what is stored is not what is shown. */
+const page={tab:"summary",open:new Set(),finalizing:false,outdated:false};
 let ctx=null;
 
 const canEdit=()=>!page.finalizing&&(REPORT?SERVED&&REPORT.mode==="draft":!!ctx);
@@ -108,7 +109,8 @@ function dataWarnings(){
   if(ctx&&ctx.D&&!ctx.D.ok)out.push("The delinquency accounts do not add up to ResMan's total.");
   return out;
 }
-const warnings=()=>REPORT?[...reportWarnings(REPORT),...dataWarnings()]:dataWarnings();
+const sentence=text=>/[.!?…]\s*$/.test(text)?text:text+".";
+const warnings=()=>[...(REPORT?reportWarnings(REPORT):[]),...dataWarnings()].map(sentence);
 
 /* ---------- frame ---------- */
 const versionName=v=>"v"+String(v).replace(/^v/i,"");

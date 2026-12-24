@@ -73,6 +73,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .notice svg.i{margin-top:1px}
 .notice ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;min-width:0}
 .notice.warn{background:var(--warnbg);color:var(--warn);border-color:transparent}
+.notice.info{background:var(--infobg);color:var(--info);border-color:transparent;align-items:center}
 .notice.bad{background:var(--badbg);color:var(--bad);border-color:transparent}
 
 /* ---------- buttons, inputs, chips ---------- */
@@ -167,6 +168,7 @@ tr.acc.in th{padding-left:36px}
 .pop.form p{font-size:13px;color:var(--ink3);margin-bottom:14px}
 .pop.form .notice{margin-bottom:14px;border-radius:12px}
 .pop.form .btn{width:100%;justify-content:center;margin-top:12px}
+.pop.form .notice .btn{width:auto;margin-top:0}
 .error{color:var(--bad)!important;font-size:13px;overflow-wrap:anywhere}
 .error:empty{display:none}
 .side{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100vw;z-index:50;background:var(--card);border-left:1px solid var(--line);box-shadow:var(--pop);padding:20px;overflow:auto;animation:slide .22s cubic-bezier(.16,1,.3,1)}
@@ -232,7 +234,8 @@ tr:hover .note.add,.note.add:focus-visible{opacity:1}
 .led{background:none;border:0;padding:0;height:32px;font-weight:inherit;color:inherit;text-decoration:underline dotted var(--line2);text-underline-offset:4px}
 .led:hover{color:var(--accent-ink);text-decoration-color:currentColor}
 .long{white-space:normal;min-width:260px;max-width:520px;padding-block:7px;overflow-wrap:anywhere}
-#note-clash{margin-top:12px;border-radius:12px;display:block}
+.side .notice{margin-top:12px;border-radius:12px}
+#note-clash{display:block}
 #note-clash blockquote{margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--card);color:var(--ink);white-space:pre-wrap}
 
 /* ---------- the report: files and settings of the stand-alone page ---------- */
