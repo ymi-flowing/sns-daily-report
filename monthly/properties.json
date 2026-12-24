@@ -1,0 +1,11 @@
+[
+  {"code": "49thStr", "name": "49th St Apartments", "region": "Tampa", "resman_names": ["49th St Apartments"], "picker_label": "49th St Apartments", "eq_name": "49th", "capex_column": "49th"},
+  {"code": "TV", "name": "The Vista At Winter Park", "region": "Orlando", "resman_names": ["The Vista At Winter Park"], "picker_label": "The Vista At Winter Park", "eq_name": "The Vista", "capex_column": "TV"},
+  {"code": "MOC", "name": "The Morgan At Ocala Apartments", "region": "Orlando", "resman_names": ["The Morgan At Ocala Apartments"], "picker_label": "The Morgan At Ocala Apartments", "eq_name": "The Morgan", "capex_column": "MOC"},
+  {"code": "MUSO", "name": "The Mustang at Ocala", "region": "Orlando", "resman_names": ["The Mustang at Ocala"], "picker_label": "The Mustang at Ocala", "eq_name": "Mustang at Ocala", "capex_column": "MUSO"},
+  {"code": "AP", "name": "Arbor Place Apartments", "region": "Jacksonville", "resman_names": ["Arbor Place Apartments"], "picker_label": "Arbor Place Apartments", "eq_name": "Arbor Place", "capex_column": "AP"},
+  {"code": "SJ", "name": "The Village at San Jose", "region": "Jacksonville", "resman_names": ["The Village at San Jose"], "picker_label": "The Village at San Jose", "eq_name": "San Jose", "capex_column": "SJ"},
+  {"code": "ROP", "name": "Riverside at Orange Park", "region": "Jacksonville", "resman_names": ["Riverside at Orange Park"], "picker_label": "Riverside at Orange Park", "eq_name": "Riverside at Orange Park", "capex_column": "ROP"},
+  {"code": "ORT", "name": "The Villas at Ortega", "region": "Jacksonville", "resman_names": ["The Villas at Ortega"], "picker_label": "The Villas at Ortega", "eq_name": "The Villas at Ortega", "capex_column": "ORT"},
+  {"code": "EAST", "name": "The Village at Eastpointe Apartments", "region": "Ft. Lauderdale", "resman_names": ["The Village at Eastpointe Apartments"], "picker_label": "The Village at Eastpointe Apartments", "eq_name": "The Village", "capex_column": "East"}
+]
