@@ -3,7 +3,7 @@
 Run the commands below from the repo root.
 
 Turns ResMan Excel exports into one self-contained HTML property report: T12, Budget vs. Actual,
-Cash Flow, Delinquency, Charts and Settings tabs, with Excel and PDF export built in.
+Cash Flow, Delinquency, Charts and Files tabs, with Excel and PDF export built in.
 
 ## Run
 
@@ -12,8 +12,8 @@ pip install -r requirements.txt && python monthly/build_report.py input/ -o repo
 ```
 
 Put the exports in `input/` (any file names; each file's type is recognised from its contents) and
-open `report.html` in a browser. The page needs an internet connection the first time it loads, for
-fonts and its spreadsheet/PDF libraries (from cdnjs).
+open `report.html` in a browser. It needs an internet connection only for dropping files on it and for
+the Excel and PDF exports (their libraries come from cdnjs).
 
 ### What goes in `input/`
 

@@ -14,17 +14,16 @@ Inputs (files or folders, any order; each file's type is detected from its conte
     * Monthly leasing workbook (General / Vac+Inc+COC / Renew.NTV tabs)
     * A "T12 workbook" like 'T12 - 09.2026 - The Villas.xlsx' that holds several of the above as tabs
 
-How it works: every sheet is read with openpyxl (values only, formulas' cached results),
-embedded as JSON in templates/report_template.html, and the page's own JavaScript does
-the detection, parsing, calculations (engine.js, put into the page) and rendering. That
-JavaScript is the exact code of the interactive Property Report Viewer, so the generated file
-looks and behaves the same
-(tabs, charts, notes, filters, Excel/PDF export, property/month switcher).
+How it works: every sheet is read with openpyxl (values only, formulas' cached results) and
+embedded as JSON in templates/report_template.html. The page's own JavaScript does the detection,
+parsing and calculations (engine.js) and shows the result (report.js and the other report-*.js
+files, with the look of report.css). All of them are put into the one HTML file.
 Source files are opened read-only and never modified.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import datetime as dt
 import json
@@ -48,7 +47,10 @@ else:  # run as a script
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "templates" / "report_template.html"
 ENGINE = HERE / "engine.js"
-ENGINE_PLACEHOLDER = "/*ENGINE-JS*/"
+STYLES = HERE / "report.css"
+# The page's code, in the order it goes into the report.
+PAGE_PARTS = ("report.js", "report-charts.js", "report-notes.js", "report-server.js", "report-export.js", "report-files.js")
+LOGOS = {"LOGO-LIGHT": HERE / "templates" / "logo-light.png", "LOGO-DARK": HERE / "templates" / "logo-dark.png"}
 PLACEHOLDER = '<script id="embedded-data" type="application/json">null</script>'
 EXTS = {".xlsx", ".xlsm", ".csv"}
 
@@ -254,6 +256,20 @@ def key_figures(kind: str, rows) -> dict:
 
 
 # ----------------------------------------------------------------------------- main
+def _page() -> str:
+    """The template with styles, engine, page code and logos in place, so that the report is one file."""
+    html = TEMPLATE.read_text(encoding="utf-8")
+    parts = {"/*REPORT-CSS*/": STYLES.read_text(encoding="utf-8"), "/*ENGINE-JS*/": ENGINE.read_text(encoding="utf-8"),
+             "/*REPORT-JS*/": "\n".join((HERE / name).read_text(encoding="utf-8") for name in PAGE_PARTS),
+             **{mark: "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode() for mark, path in LOGOS.items()}}
+    for mark in (*parts, PLACEHOLDER):
+        if html.count(mark) != 1:
+            sys.exit(f"The template must have {mark} exactly once.")
+    for mark, text in parts.items():
+        html = html.replace(mark, text)
+    return html
+
+
 def build(inputs: list[str], output: str, quiet=False, state: dict | None = None) -> dict:
     """Write the report. With a state the report carries it; without one it stands alone.
 
@@ -285,10 +301,7 @@ def build(inputs: list[str], output: str, quiet=False, state: dict | None = None
                              "so it cannot go into a report as it is.")
         found.append((f.name, kinds))
 
-    html = TEMPLATE.read_text(encoding="utf-8")
-    if PLACEHOLDER not in html or ENGINE_PLACEHOLDER not in html:
-        sys.exit("Template is missing the embedded-data or engine placeholder.")
-    html = html.replace(ENGINE_PLACEHOLDER, ENGINE.read_text(encoding="utf-8"))
+    html = _page()
     payload = {"workbooks": workbooks, "reset": True,
                "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
     page = html.replace(PLACEHOLDER, f'<script id="embedded-data" type="application/json">{script_json(payload)}</script>')

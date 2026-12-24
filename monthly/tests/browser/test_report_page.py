@@ -1,0 +1,593 @@
+"""The report page in its three modes: a draft or a final opened through the app, a file, and the stand-alone page."""
+import base64
+import json
+import re
+import unittest
+
+from .base import PROP, SITE, TABS, Answer, BrowserTest, built, make_state, samples, temp_folder, with_state
+
+NOTES = "/api/monthly_notes"
+FINAL = "/api/monthly_final"
+SESSION = "/api/monthly_session"
+EVIL = samples.EVIL
+HVAC = "6500-0020"
+OLD_STORAGE = {  # what the stand-alone page may have left in the same browser
+    "roicap-report-settings-v1": json.dumps({PROP.name: {"equity": 1234567, "units": 11, "prefRate": 0, "prefAmount": 0, "combineRent": True, "principal": {},
+                                                         "capexBudget": {}, "projections": {"ops": {}, "inv": {}}, "notes": {samples.MONTH: {HVAC: "A note from this browser"}}}}),
+    "roicap-tab": "charts", "roicap-compact": "1", "roicap-last-set": f"{PROP.name}|{samples.MONTH}"}
+# Writes down every use of the browser's storage by the page itself.
+WATCH_STORAGE = """window.storageUse=[]; for(const f of ["getItem","setItem","removeItem"]){ const real=Storage.prototype[f];
+  Storage.prototype[f]=function(k,...v){ if(this===localStorage||this===sessionStorage)storageUse.push(f+" "+k); return real.call(this,k,...v); }; }
+  const open=indexedDB.open; IDBFactory.prototype.open=function(name,...v){ storageUse.push("indexedDB "+name); return open.call(this,name,...v); };"""
+
+
+class ReportPageTest(BrowserTest):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = temp_folder(cls)
+        cls.files = samples.make_reports(cls.tmp / "in", PROP.name, heading=True)
+        cls.state = make_state(cls.tmp)
+        cls.html = built(cls.tmp, cls.files.values(), cls.state)
+
+    def draft(self, page_options=None, **state):
+        return self.open_served(with_state(self.html, {**self.state, **state}), **(page_options or {}))
+
+    def final(self, page_options=None, **state):
+        state = {"mode": "view", "version": "v2", "finalBy": "Dana", "finalAt": "2026-10-18T15:00:00Z", **state}
+        return self.open_served(with_state(self.html, {**self.state, **state}), f"final={PROP.code}/{samples.MONTH}/v2", **(page_options or {}))
+
+    def open_note(self, page, code=HVAC, tab="t12"):
+        """Opens the note of an account from its table."""
+        self.go(page, tab)
+        row = page.locator(f'tr:has([data-note-cell="{code}"])')
+        if not row.is_visible():
+            page.click("[data-do=expand]")
+        row.hover()
+        row.locator("[data-note-cell] button").click()
+        page.wait_for_selector("#side")
+
+    def write_note(self, page, text, code=HVAC):
+        self.open_note(page, code)
+        page.fill("#note-text", text)
+        page.click("#note-save")
+
+    def status(self, page, text):
+        page.wait_for_function("t=>document.querySelector('#note-status')?.textContent.includes(t)", arg=text)
+
+    # ---- draft
+    def test_draft_shows_actions(self):
+        page = self.draft()
+        self.assertEqual(self.text(page, "h1"), PROP.name)
+        self.assertIn("September 2026", self.text(page, "#meta"))
+        self.assertIn("Draft", self.text(page, "#meta"))
+        self.assertEqual(page.get_attribute("#back", "href"), "/monthly.html#create")
+        self.assertTrue(page.is_visible("#mark-final"))
+        page.click("#download")
+        items = [t.strip() for t in page.locator("#download-menu button").all_inner_texts()]
+        self.assertEqual(items, ["Everything (.zip)", "Report (HTML)", "Report (PDF)", "Report (Excel)",
+                                 "T12", "Budget Variance", "Cash Flow", "Delinquency", "General Ledger"])
+        page.keyboard.press("Escape")
+        self.assertFalse(page.is_visible("#download-menu"))
+        self.open_note(page)
+        self.assertTrue(page.is_editable("#note-text"))
+        self.assertTrue(page.is_visible("#note-save"))
+
+    def test_a_missing_ledger_is_not_offered(self):
+        html = built(self.tmp, [p for k, p in self.files.items() if k != "gl"], self.state)
+        page = self.open_served(html)
+        page.click("#download")
+        self.assertNotIn("General Ledger", page.inner_text("#download-menu"))
+
+    def test_warnings_are_visible(self):
+        saved = ["Net income is not the same in the T12 and the Budget Variance.",
+                 "The General Ledger was not downloaded, so the report has no ledger notes."]
+        prop = {**self.state["property"], "eqName": "Nowhere", "capexColumn": "Nowhere"}
+        page = self.draft(warnings=saved, property=prop)
+        shown = page.locator("#warnings li").all_inner_texts()
+        self.assertEqual(shown, saved + ["This property is not in the EQ file", "This property has no column in the 2026 CapEx budget file"])
+        for tab in TABS:
+            self.go(page, tab)
+            self.assertTrue(page.is_visible("#warnings"))
+        page.click("#mark-final")
+        for warning in shown:
+            self.assertIn(warning, page.inner_text("#final"))
+
+    def test_no_warnings_no_box(self):
+        self.assertFalse(self.draft().is_visible("#warnings"))
+
+    def test_the_lease_heading_is_not_a_resident(self):
+        page = self.draft()
+        self.go(page, "del")
+        self.assertIn(f"{len(samples.RESIDENTS)} accounts", page.inner_text("#view"))
+        self.assertIn("match ResMan's total", page.inner_text("#view"))
+
+    def test_rent_and_gross_potential_rent_count_as_one_difference(self):
+        """ResMan can hold the budget on one of the two accounts and the actual amount on the other."""
+        split = samples.budget(self.tmp / "split.xlsx", PROP.name, rent_budget_on_gpr=True)
+        files = [*[p for k, p in self.files.items() if k != "bv"], split]
+        for together, shown in ((True, False), (False, True)):
+            with self.subTest(together=together):
+                page = self.open_served(built(self.tmp, files, {**self.state, "settings": {**self.state["settings"], "combineRent": together}}))
+                rows = page.locator('section:has(h2:text("Biggest differences")) tbody tr').all_inner_texts()
+                biggest = {name: amount for name, _, amount in (row.split("\t") for row in rows)}
+                self.assertEqual(len(biggest), 5)
+                self.assertEqual("Rent" in biggest, shown)
+                rent = [(amounts[-1], plan) for label, amounts, plan in samples.lines() if label.startswith(("4100-0001", "4100-0010"))]
+                if together:
+                    self.assertEqual(biggest["Gross Potential Rent"], f"Hurt by ${-sum(a - b for a, b in rent):,.0f}")
+                self.go(page, "bva")
+                self.assertIn("Potential Rent", page.inner_text('.strip div:has(dt:text("Largest variance"))'))
+                self.assertEqual(page.locator("#view .code:text-is('4100-0001')").count(), 1)  # the table keeps both accounts
+
+    # ---- notes
+    def test_note_is_saved(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-1"}), Answer(body={"rev": "rev-2"}))
+        page = self.draft()
+        self.write_note(page, "  Compressor and two capacitors  ")
+        self.status(page, "Saved")
+        self.assertEqual(self.sent(NOTES), [{"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": "Compressor and two capacitors", "was": ""}])
+        self.assertEqual(self.calls[0]["headers"]["x-monthly"], "1")
+        self.assertIn("Compressor and two capacitors", page.inner_text(f'[data-note-cell="{HVAC}"]'))
+        page.fill("#note-text", "Second")
+        page.click("#note-save")
+        page.wait_for_function("REPORT.rev==='rev-2'")
+        self.assertEqual(self.sent(NOTES)[1]["was"], "Compressor and two capacitors")
+
+    def test_ledger_note_comes_back(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-1"}))
+        page = self.draft(notes={HVAC: "My own words"})
+        self.open_note(page)
+        self.assertEqual(page.input_value("#note-text"), "My own words")
+        self.assertIn("Compressor", page.inner_text("#side tbody"))
+        page.click("#note-ledger")
+        self.status(page, "Saved")
+        self.assertEqual(self.sent(NOTES)[0], {"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": "", "was": "My own words"})
+        self.assertIn("Compressor ($1,480)", page.input_value("#note-text"))
+        self.assertIn("Compressor ($1,480)", page.inner_text(f'[data-note-cell="{HVAC}"]'))
+
+    def test_notes_are_saved_one_at_a_time(self):
+        page = self.draft()
+        page.evaluate("""()=>{ window.open_=0; window.most=0; let n=0; window.sent=[]; window.fetch=async(u,o)=>{ sent.push(JSON.parse(o.body).key); most=Math.max(most,++open_);
+            await new Promise(r=>setTimeout(r,120)); open_--; return new Response(JSON.stringify({rev:"r"+(++n)}),{status:200}); }; }""")
+        self.write_note(page, "One")
+        self.status(page, "Saving")
+        self.write_note(page, "Two", "6500-0150")
+        page.wait_for_function("REPORT.rev==='r2'")
+        self.assertEqual(page.evaluate("[most,sent]"), [1, [HVAC, "6500-0150"]])
+
+    def test_note_failure_keeps_text(self):
+        self.answer(NOTES, Answer(500, {"error": "Could not save the note"}), Answer(body={"rev": "rev-1"}))
+        page = self.draft()
+        self.write_note(page, "Keep me")
+        self.status(page, "Not saved")
+        self.assertIn("Could not save the note", page.inner_text("#side"))
+        self.assertEqual(page.input_value("#note-text"), "Keep me")
+        page.click("#side [data-do=close-side]")
+        self.assertIn("Not saved", page.inner_text(f'[data-note-cell="{HVAC}"]'))
+        page.click("#mark-final")
+        self.assertTrue(page.is_disabled("#final-save"))
+        self.assertIn("not saved", page.inner_text("#final"))
+        page.click("#final [data-do=note]")
+        self.assertEqual(page.input_value("#note-text"), "Keep me")
+        page.click("#note-retry")
+        self.status(page, "Saved")
+        self.assertEqual(self.sent(NOTES)[1]["text"], "Keep me")
+        self.assertEqual(page.evaluate("REPORT.rev"), "rev-1")
+
+    def test_leaving_with_an_unsaved_note_warns(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-1"}))
+        leaving = "()=>{ const e=new Event('beforeunload',{cancelable:true}); window.dispatchEvent(e); return e.defaultPrevented; }"
+        page = self.draft()
+        self.assertFalse(page.evaluate(leaving))
+        self.open_note(page)
+        page.fill("#note-text", "Half a th")
+        self.assertTrue(page.evaluate(leaving))
+        page.click("#note-undo")
+        self.assertFalse(page.evaluate(leaving))
+        self.assertIn("Compressor", page.input_value("#note-text"))
+        self.assertEqual(self.sent(NOTES), [])
+
+    def test_note_conflict_lets_the_person_choose(self):
+        clash = Answer(409, {"error": "Someone changed this note", "text": "The colleague's words"})
+        for keep, wanted in (("mine", "My words"), ("theirs", "The colleague's words")):
+            with self.subTest(keep=keep):
+                self.calls.clear()
+                self.answer(NOTES, clash, Answer(body={"rev": "rev-9"}))
+                page = self.draft()
+                self.write_note(page, "My words")
+                page.wait_for_selector("#note-clash")
+                self.assertIn("The colleague's words", page.inner_text("#note-clash"))
+                self.assertEqual(page.input_value("#note-text"), "My words")
+                page.click(f"[data-keep={keep}]")
+                self.status(page, "Saved")
+                self.assertEqual(self.sent(NOTES)[1], {"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": wanted, "was": "The colleague's words"})
+                self.assertIn(wanted, page.inner_text(f'[data-note-cell="{HVAC}"]'))
+                self.assertEqual(page.evaluate("REPORT.rev"), "rev-9")
+
+    def test_expired_sign_in_keeps_note(self):
+        self.answer(NOTES, Answer(401, {"error": "Sign in first"}), Answer(body={"rev": "rev-1"}))
+        self.answer(SESSION, Answer(401, {"error": "Wrong password"}), Answer(body={"signedIn": True}))
+        page = self.draft()
+        self.write_note(page, "Still here")
+        page.wait_for_selector("#gate")
+        page.fill("#gate-password", "not it")
+        page.keyboard.press("Enter")
+        page.wait_for_function("document.querySelector('#gate-error').textContent==='Wrong password'")
+        page.fill("#gate-password", "made-up")
+        page.keyboard.press("Enter")
+        self.status(page, "Saved")
+        self.assertFalse(page.is_visible("#gate"))
+        self.assertEqual(page.input_value("#note-text"), "Still here")
+        self.assertEqual([b["text"] for b in self.sent(NOTES)], ["Still here", "Still here"])
+        self.assertEqual(self.sent(SESSION), [{"password": "not it"}, {"password": "made-up"}])
+
+    def test_sign_in_is_asked_once(self):
+        self.answer(NOTES, Answer(401, {"error": "Sign in first"}))
+        self.answer(SESSION, Answer(body={"signedIn": True}))
+        page = self.draft()
+        self.write_note(page, "Again")
+        page.fill("#gate-password", "made-up")
+        page.keyboard.press("Enter")
+        self.status(page, "Not saved")
+        self.assertEqual(len(self.sent(NOTES)), 2)
+        self.assertFalse(page.is_visible("#gate"))
+
+    def test_closing_the_sign_in_box_keeps_note(self):
+        self.answer(NOTES, Answer(401, {"error": "Sign in first"}))
+        page = self.draft()
+        self.write_note(page, "Not now")
+        page.wait_for_selector("#gate")
+        page.keyboard.press("Escape")
+        self.status(page, "Not saved")
+        self.assertEqual(page.input_value("#note-text"), "Not now")
+
+    # ---- mark final
+    def test_mark_final_dialog(self):
+        self.answer(FINAL, Answer(409, {"error": "Something changed since you opened this report. Reload it first."}))
+        page = self.draft(warnings=["The General Ledger was not downloaded, so the report has no ledger notes."])
+        page.click("#mark-final")
+        dialog = page.inner_text("#final")
+        self.assertIn("The General Ledger was not downloaded", dialog)
+        self.assertIn("History", dialog)
+        page.click("#final-save")
+        self.assertEqual(self.sent(FINAL), [])  # the name is required
+        page.fill("#final-name", "Dana")
+        page.click("#final-save")
+        page.wait_for_selector("#final [data-do=reload]")
+        self.assertIn("Something changed since you opened this report", page.inner_text("#final"))
+        self.assertEqual(self.sent(FINAL), [{"run": "run-1", "by": "Dana", "rev": "rev-0"}])
+        with page.expect_navigation():
+            page.click("#final [data-do=reload]")
+
+    def test_mark_final_turns_editing_off(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-1"}))
+        self.answer(FINAL, Answer(body={"version": "v2", "code": PROP.code, "month": samples.MONTH}))
+        self.answer("/api/monthly_report", Answer(body=b"zip", headers={"Content-Disposition": 'attachment; filename="all.zip"'}))
+        page = self.draft()
+        self.write_note(page, "New words")
+        self.status(page, "Saved")
+        page.keyboard.press("Escape")
+        page.click("#mark-final")
+        page.fill("#final-name", "Dana")
+        page.keyboard.press("Enter")
+        page.wait_for_function("document.querySelector('#meta').textContent.includes('Final v2, by Dana')")
+        self.assertEqual(self.sent(FINAL)[0]["rev"], "rev-1")
+        self.assertFalse(page.is_visible("#mark-final"))
+        self.assertEqual(page.get_attribute("#back", "href"), "/monthly.html#history")
+        self.assertIn(f"final={PROP.code}/{samples.MONTH}/v2", page.url)
+        self.open_note(page)
+        self.assertFalse(page.is_editable("#note-text"))
+        page.keyboard.press("Escape")
+        page.click("#download")
+        with page.expect_download():
+            page.click("#download-menu >> text=Everything")
+        self.assertEqual(self.calls[-1]["query"], {"final": f"{PROP.code}/{samples.MONTH}/v2", "file": "zip", "download": "1"})
+
+    def test_mark_final_waits_for_a_note_that_is_being_saved(self):
+        page = self.draft()
+        page.evaluate("()=>{ window.fetch=()=>new Promise(done=>{ window.answer=()=>done(new Response('{\"rev\":\"rev-1\"}')); }); }")
+        self.write_note(page, "On its way")
+        self.status(page, "Saving")
+        page.keyboard.press("Escape")
+        page.click("#mark-final")
+        self.assertIn("still being saved", page.inner_text("#final"))
+        self.assertTrue(page.is_disabled("#final-save"))
+        page.evaluate("answer()")
+        page.wait_for_function("!document.querySelector('#final-save').disabled")
+        self.assertNotIn("still being saved", page.inner_text("#final"))
+
+    def test_no_answer_to_mark_final(self):
+        page = self.draft()
+        page.evaluate("()=>{ window.fetch=()=>Promise.reject(new TypeError('no network')); }")
+        page.click("#mark-final")
+        page.fill("#final-name", "Dana")
+        page.click("#final-save")
+        page.wait_for_function("document.querySelector('#final-error').textContent.includes('Look in History')")
+        self.assertIn("Draft", page.inner_text("#meta"))
+        self.assertTrue(page.is_enabled("#final-save"))
+
+    def test_an_expired_draft_cannot_be_final(self):
+        self.answer(FINAL, Answer(410, {"error": "This draft has expired. Run it again."}))
+        page = self.draft()
+        page.click("#mark-final")
+        page.fill("#final-name", "Dana")
+        page.click("#final-save")
+        page.wait_for_function("document.querySelector('#final').textContent.includes('This draft has expired. Run it again.')")
+        self.assertIn("Draft", page.inner_text("#meta"))
+
+    # ---- view mode and files
+    def test_view_mode_hides_editing(self):
+        page = self.final(notes={HVAC: "Saved words"})
+        self.assertRegex(self.text(page, "#meta"), r"Final v2, by Dana, Oct 18, 2026")
+        self.assertEqual(page.get_attribute("#back", "href"), "/monthly.html#history")
+        self.assertFalse(page.is_visible("#mark-final"))
+        self.open_note(page)
+        self.assertEqual(page.input_value("#note-text"), "Saved words")
+        self.assertFalse(page.is_editable("#note-text"))
+        self.assertFalse(page.is_visible("#note-save"))
+        self.assertIn("final", page.inner_text("#side"))
+        self.assertNotIn("Add note", page.inner_text("#view"))
+
+    def test_file_opened_from_disk(self):
+        for state in ({"mode": "view"}, {"mode": "view", "version": "v1", "finalBy": "Dana", "finalAt": "2026-10-18T15:00:00Z"}, {"mode": "draft"}):
+            with self.subTest(state=state):
+                page = self.open_file(with_state(self.html, {**self.state, **state}), self.tmp)
+                self.assertFalse(page.is_visible("#back"))
+                self.assertFalse(page.is_visible("#mark-final"))
+                page.click("#download")
+                self.assertEqual([t.strip() for t in page.locator("#download-menu button").all_inner_texts()], ["Report (PDF)", "Report (Excel)"])
+                page.keyboard.press("Escape")
+                self.open_note(page)
+                self.assertFalse(page.is_editable("#note-text"))
+        self.assertEqual(self.calls, [])
+
+    def test_downloads(self):
+        self.answer("/api/monthly_report", Answer(413, {"error": "Too large to send together. Download the files one by one."}),
+                    Answer(body=b"PK-made-up", headers={"Content-Disposition": 'attachment; filename="T12 September.xlsx"'}))
+        page = self.draft()
+        page.click("#download")
+        page.click("#download-menu >> text=Everything")
+        page.wait_for_function("document.querySelector('#message').textContent.includes('Too large to send together')")
+        page.click("#download")
+        with page.expect_download() as got:
+            page.click("#download-menu button:text-is('T12')")
+        self.assertEqual(got.value.suggested_filename, "T12 September.xlsx")
+        self.assertEqual(got.value.path().read_bytes(), b"PK-made-up")
+        self.assertEqual([c["query"] for c in self.calls], [{"run": "run-1", "file": f, "download": "1"} for f in ("zip", "t12")])
+
+    # ---- the state decides, not the browser
+    def test_own_state_wins_over_browser_storage(self):
+        page = self.draft({"storage": OLD_STORAGE}, notes={"6500-0150": "From the state"})
+        self.assertEqual(page.locator("#tabs [aria-current]").inner_text().strip(), "Summary")
+        self.assertIn("260 units", self.text(page, "#meta"))
+        self.go(page, "bva")
+        self.assertIn("$9,600,000", page.inner_text("#view"))
+        self.go(page, "t12")
+        page.click("[data-do=expand]")
+        self.assertIn("From the state", page.inner_text("#view"))
+        self.assertNotIn("A note from this browser", page.inner_text("#view"))
+
+    def test_app_modes_write_nothing_to_browser_storage(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-1"}))
+        for page in (self.draft({"init": WATCH_STORAGE}), self.final({"init": WATCH_STORAGE})):
+            for tab in TABS:
+                self.go(page, tab)
+            if page.is_visible("#mark-final"):
+                self.write_note(page, "Words")
+                self.status(page, "Saved")
+                page.keyboard.press("Escape")
+            page.click("#theme")
+            self.assertEqual(set(page.evaluate("storageUse")), {"getItem monthly-theme", "setItem monthly-theme"})
+            self.assertEqual(page.evaluate("localStorage.getItem('monthly-theme')"), "dark")
+
+    def test_delinquency_is_a_dated_snapshot(self):
+        """It is always taken on the day of the run, so a September report can carry December's delinquency."""
+        for printed, shown in (("Printed 12/24/2026 9:41:07 AM", "as of Dec 24, 2026"), (None, "as of December 2026")):
+            with self.subTest(printed=printed):
+                later = samples.delinquency(self.tmp / "later.xlsx", PROP.name, heading=True, month="2026-12", printed=printed)
+                html = built(self.tmp, [*[p for k, p in self.files.items() if k != "dq"], later], self.state)
+                page = self.open_served(html)
+                self.assertIn("September 2026", self.text(page, "#meta"))
+                self.assertFalse(page.is_visible("#warnings"))
+                for tab in ("summary", "del"):
+                    self.go(page, tab)
+                    self.assertIn(shown, self.text(page, "#view"))
+                    self.assertIn("of September rent", self.text(page, "#view"))
+
+    def test_text_is_shown_literally(self):
+        files = samples.make_reports(self.tmp / "evil", PROP.name, evil=True)
+        state = {**self.state, "warnings": [EVIL], "notes": {"6500-0150": EVIL}, "mode": "view", "version": "v2", "finalBy": EVIL, "finalAt": "2026-10-18T15:00:00Z",
+                 "property": {**self.state["property"], "name": f"49th {EVIL}"}}
+        watch = "window.hacked=0; window.alert=()=>{hacked++};"
+        page = self.open_served(built(self.tmp, files.values(), state), f"final={PROP.code}/{samples.MONTH}/v2", init=watch)
+        for tab in TABS:
+            self.go(page, tab)
+            for button in page.locator("[data-do=expand]").all():
+                button.click()
+        self.assertIn(EVIL, page.inner_text("h1"))
+        self.assertIn(EVIL, page.inner_text("#warnings"))
+        self.assertIn(EVIL, page.inner_text("#meta"))
+        self.go(page, "del")
+        self.assertGreaterEqual(page.inner_text("#view").count(EVIL), 2)  # a resident's name and note
+        self.go(page, "t12")
+        self.assertIn(EVIL, page.inner_text('[data-note-cell="6500-0150"]'))
+        self.open_note(page)
+        self.assertGreaterEqual(page.inner_text("#side").count(EVIL), 3)  # the account, a vendor, a description
+        page.keyboard.press("Escape")
+        page.locator(f'tr:has([data-note-cell="{HVAC}"]) .led').hover()
+        self.assertIn(EVIL, page.inner_text("#tip"))
+        self.assertEqual(page.evaluate("[hacked,document.querySelectorAll('img[src=x]').length]"), [0, 0])
+
+    # ---- look and keyboard
+    def test_no_sideways_scroll(self):
+        for width in (1440, 390):
+            page = self.draft({"width": width}, warnings=["The General Ledger was not downloaded, so the report has no ledger notes."])
+            for dark in (False, True):
+                for tab in TABS:
+                    self.go(page, tab)
+                    for button in page.locator("[data-do=expand][aria-expanded=false]").all():
+                        button.click()
+                    with self.subTest(width=width, dark=dark, tab=tab):
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                page.click("#theme")
+
+    def test_theme_is_light_unless_chosen(self):
+        page = self.draft({"storage": {"monthly-theme": "dark"}})
+        self.assertTrue(page.evaluate("document.documentElement.classList.contains('dark')"))
+        page = self.draft()
+        page.emulate_media(color_scheme="dark")
+        page.reload()
+        self.assertFalse(page.evaluate("document.documentElement.classList.contains('dark')"))
+
+    def test_groups_and_search(self):
+        page = self.draft()
+        self.go(page, "t12")
+        rows = page.locator("#view tr.acc:visible")
+        self.assertEqual(rows.count(), 0)
+        page.focus('[data-do=toggle][data-key="6500-9999"]')
+        page.keyboard.press("Enter")
+        self.assertEqual(rows.count(), 4)
+        self.assertEqual(page.evaluate("document.activeElement.getAttribute('aria-expanded')"), "true")
+        page.fill("#view .search input", "insurance")
+        self.assertEqual([t.split("\t")[0] for t in rows.all_inner_texts()], ["6800-0010Property Insurance"])
+        page.fill("#view .search input", "zzz")
+        self.assertIn("No account matches", page.inner_text("#view table"))
+        page.fill("#view .search input", "")
+        self.assertEqual(rows.count(), 4)
+
+    def test_keyboard_and_focus(self):
+        page = self.draft()
+        active = "document.activeElement.id||document.activeElement.dataset.key||document.activeElement.className"
+        self.go(page, "t12")
+        page.focus('[data-do=toggle][data-key="6500-9999"]')
+        page.keyboard.press("Enter")
+        note = f'[data-note-cell="{HVAC}"] button'
+        page.focus(note)
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate(active), "note-text")
+        page.keyboard.press("Escape")
+        self.assertFalse(page.is_visible("#side"))
+        self.assertEqual(page.evaluate(active), HVAC)
+        page.focus("#download")
+        page.keyboard.press("Enter")
+        self.assertTrue(page.evaluate("document.querySelector('#download-menu').contains(document.activeElement)"))
+        page.keyboard.press("Escape")
+        self.assertEqual(page.evaluate(active), "download")
+        page.focus("#mark-final")
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate(active), "final-name")
+        page.keyboard.press("Escape")
+        self.assertEqual(page.evaluate(active), "mark-final")
+        self.go(page, "charts")
+        full = page.locator("[data-do=full]").first
+        full.focus()
+        page.keyboard.press("Enter")
+        self.assertTrue(page.is_visible("dialog.full svg"))
+        page.keyboard.press("Escape")
+        self.assertFalse(page.is_visible("dialog.full"))
+        self.assertTrue(full.evaluate("el=>el===document.activeElement"))
+
+    def test_tables_have_headers_and_charts_have_labels(self):
+        page = self.draft()
+        for tab in TABS:
+            self.go(page, tab)
+            with self.subTest(tab=tab):
+                self.assertEqual(page.evaluate("[...document.querySelectorAll('#view thead')].filter(h=>!h.querySelector('th[scope=col]')).length"), 0)
+                self.assertEqual(page.evaluate("[...document.querySelectorAll('#view tbody tr:not(.sep):not(.none)')].filter(r=>!r.querySelector('th[scope=row]')).length"), 0)
+        charts = page.locator("#view .plot svg[role=img]")
+        self.assertEqual(charts.count(), 8)
+        self.assertEqual(page.locator("#view [data-do=full]").count(), 8)
+        for chart in charts.all():
+            self.assertGreater(chart.locator("text.val,text.hi").count(), 2)
+
+    def test_charts_take_negative_and_missing_months(self):
+        page = self.draft()
+        drawn = page.evaluate("""()=>{ const labels=["Jan 26","Feb 26","Mar 26"], v=[-52000,null,91000], none=[null,null,null], n=[null,4,6];
+            const charts=[barChart({name:"a",labels,values:v}),barChart({name:"b",labels,values:[-9000,-8000,-1000]}),barChart({name:"c",labels,values:none}),
+              lineChart({name:"d",labels,values:[-.1,null,.2],budget:[null,null,.3]}),lineChart({name:"e",labels,values:none}),groupChart({name:"f",labels,series:[["x",v,"--c1"],["y",[1000,2000,-3000],"--c2"]]}),
+              stackChart({name:"g",labels,series:[["x",n,"--c1"],["y",[2,null,3],"--c2"]],under:[]}),funnelChart([["Prospects",0],["Signed",null]])];
+            return charts.map(c=>{ const box=put(document.createElement("div"),c); document.body.append(box); box.style.width="680px"; const svg=box.querySelector("svg"); if(!svg)return [box.textContent.trim()];
+              const f=svg.getBoundingClientRect(), out=[...svg.querySelectorAll("text")].filter(t=>{ const r=t.getBoundingClientRect(); return r.top<f.top-2||r.bottom>f.bottom+2; }).length;
+              return [/NaN|Infinity|undefined/.test(box.innerHTML),out,[...svg.querySelectorAll("text.val,text.hi")].map(t=>t.textContent)]; }); }""")
+        self.assertEqual(drawn[0], [False, 0, ["−$52K", "$91K"]])
+        self.assertEqual(drawn[1], [False, 0, ["−$9K", "−$8K", "−$1K"]])
+        self.assertEqual(drawn[2], [False, 0, []])
+        self.assertEqual(drawn[3][:2], [False, 0])
+        self.assertEqual(drawn[4], ["No figures yet."])
+        self.assertEqual([d[:2] for d in drawn[5:]], [[False, 0]] * 3)
+
+    def test_ledger_lines_on_a_value(self):
+        page = self.draft()
+        self.go(page, "bva")
+        page.click("[data-do=expand]")
+        cell = page.locator(f'tr:has(.code:text-is("{HVAC}")) .led')
+        cell.hover()
+        self.assertIn("Compressor", page.inner_text("#tip"))
+        self.assertIn("1,610.00", page.inner_text("#tip"))  # their net change
+        cell.click()
+        self.assertIn("HVAC Supplies/Repairs", page.inner_text("#side"))
+
+    # ---- stand-alone
+    def test_standalone_still_takes_dropped_files(self):
+        page = self.open_file(built(self.tmp, [self.files["t12"]]), self.tmp)
+        self.assertFalse(page.is_visible("#back"))
+        self.assertFalse(page.is_visible("#mark-final"))
+        self.assertEqual(page.locator("#tabs button").count(), 7)
+        self.go(page, "bva")
+        self.assertIn("Budget Variance", page.inner_text("#view"))
+        self.go(page, "files")
+        self.assertIn("3 of 4 reports missing", page.inner_text("#view"))
+        extra = [samples.equity(self.tmp / "eq.xlsx", "49th"), samples.capex(self.tmp / "capex.xlsx", "49th"), samples.leasing(self.tmp / "leasing.xlsx")]
+        files = [{"name": p.name, "data": base64.b64encode(p.read_bytes()).decode()} for p in (*[self.files[k] for k in ("bv", "cfs", "dq", "gl")], *extra)]
+        page.evaluate("""files=>{ const data=new DataTransfer(); for(const f of files)data.items.add(new File([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],f.name));
+            document.querySelector("#drop").dispatchEvent(new DragEvent("drop",{dataTransfer:data,bubbles:true,cancelable:true})); }""", files)
+        page.wait_for_function("document.querySelector('#view').textContent.includes('All 4 reports loaded')", timeout=20000)
+        self.assertEqual(page.input_value("#s-equity"), "9600000")
+        self.go(page, "summary")
+        self.assertIn("$9,600,000", page.inner_text("#view"))
+        self.go(page, "cash")
+        self.assertIn("Roof Repairs", page.inner_text("#view"))
+        self.go(page, "charts")
+        self.assertEqual(page.locator("#view .plot svg[role=img]").count(), 8)
+
+    def test_standalone_keeps_settings_and_notes_in_the_browser(self):
+        page = self.open_file(built(self.tmp, self.files.values()), self.tmp)
+        self.write_note(page, "Mine alone")
+        self.status(page, "Saved")
+        page.keyboard.press("Escape")
+        self.go(page, "files")
+        page.fill("#s-units", "270")
+        page.click("#s-save")
+        page.reload()
+        self.assertIn("270 units", self.text(page, "#meta"))
+        self.go(page, "t12")
+        page.click("[data-do=expand]")
+        self.assertIn("Mine alone", page.inner_text(f'[data-note-cell="{HVAC}"]'))
+        self.assertEqual(self.calls, [])
+
+    def test_standalone_switches_property_and_month(self):
+        other = samples.make_reports(self.tmp / "other", "Sample Gardens")
+        august = samples.cash_flow(self.tmp / "in" / "august.xlsx", PROP.name, "2026-08", 0.8)
+        page = self.open_file(built(self.tmp, [*self.files.values(), *[p for p in other.values()], august]), self.tmp)
+        page.select_option("#pick-property", "Sample Gardens")
+        self.assertEqual(self.text(page, "h1"), "Sample Gardens")
+        page.select_option("#pick-property", PROP.name)
+        page.select_option("#pick-month", "2026-08")
+        self.assertIn("August 2026", self.text(page, "#meta"))
+        self.go(page, "files")
+        self.assertIn("3 of 4 reports missing", page.inner_text("#view"))
+        page.click("#remove-month")
+        page.click("#remove-month")
+        page.wait_for_function("document.querySelector('#meta').textContent.includes('September 2026')")
+
+    def test_standalone_without_reports_shows_the_example(self):
+        html = re.sub(r'(<script id="embedded-data" type="application/json">).*?(</script>)', r"\1null\2", built(self.tmp, [self.files["t12"]]), flags=re.S)
+        page = self.open_file(html, self.tmp)
+        self.assertIn("made-up example", page.inner_text("body"))
+        for tab in [*TABS, "files"]:
+            self.go(page, tab)
+        self.assertIn("Example Resident", (self.go(page, "del"), page.inner_text("#view"))[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
