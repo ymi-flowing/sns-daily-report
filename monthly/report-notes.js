@@ -120,7 +120,9 @@ function saveNote(key,text,was){
 }
 /* notes and own belong to the property and month the note was written for, whatever is on screen by now. */
 async function sendNote(key,text,notes,own){
-  const waiting=notes.get(key); if(!waiting||waiting.state==="clash")return;   // a clash is for the person to decide, not for a save that was waiting in line
+  const waiting=notes.get(key);
+  // Nothing to do for a save in line that a newer text has replaced. And a clash is for the person to decide, not for a save that was waiting.
+  if(!waiting||waiting.sent!==text||waiting.state==="clash")return;
   waiting.state="saving";
   try{
     if(REPORT)takeRev(await (await request("/api/monthly_notes",{code:REPORT.property.code,month:REPORT.month,key,text,was:waiting.was??own[key]??"",rev:REPORT.rev})).json());

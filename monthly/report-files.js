@@ -107,8 +107,9 @@ function applyWaiting(){
   if(data.capex&&!files.example&&!S.capexCol&&Object.keys(data.capex.data.budget).length){ S.capexBudget={...data.capex.data.budget}; S.capexNames=Object.fromEntries(Object.entries(data.capex.data.accounts).map(([k,v])=>[k,v.name])); news.push("CapEx budgets"); }
   saveSettings(); files.news=news.length?`Settings updated from your workbook: ${news.join(", ")}.`:"";
 }
-function useSet(key){ Object.assign(files,{current:key,example:false,news:"",removing:false}); for(const kind in data)data[kind]=files.sets[key][kind]||null; store(LAST_KEY,key); }
-function showSet(key){ closeSide(false); useSet(key); render(); }
+/* Another property or month on screen. A note panel that is still open belongs to the one before; its text stays on that one's shelf. */
+function useSet(key){ closeSide(false); Object.assign(files,{current:key,example:false,news:"",removing:false}); for(const kind in data)data[kind]=files.sets[key][kind]||null; store(LAST_KEY,key); }
+function showSet(key){ useSet(key); render(); }
 function tell(message,bad=false){ Object.assign(files,{message,bad}); render(); }
 
 /* ---------- property and month ---------- */
@@ -204,7 +205,7 @@ Object.assign(ACTIONS,{
   },
 });
 async function removeMonth(gone){
-  const [name,month]=splitKey(gone); delete files.sets[gone]; typed.delete(gone); await reportStore.remove(gone);
+  const [name,month]=splitKey(gone); delete files.sets[gone]; await reportStore.remove(gone); closeSide(false); typed.delete(gone);
   const left=Object.keys(files.sets).sort((a,b)=>splitKey(b)[1].localeCompare(splitKey(a)[1])), next=left.find(k=>splitKey(k)[0]===name)||left[0];
   if(next)showSet(next); else { files.current=null; files.removing=false; for(const kind in data)data[kind]=null; }
   tell(`Removed ${name}, ${longMonth(month)} from this browser.`);

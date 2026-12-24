@@ -222,6 +222,23 @@ class ReportPageTest(BrowserTest):
         page.fill("#note-text", text)
         page.click("#note-save")
 
+    def test_an_outdated_save_in_line_leaves_newer_text_alone(self):
+        """x, another note, y, x again: the first answer settles this account. What is typed after that is new, and y must not touch it."""
+        page = self.draft()
+        page.evaluate(self.SLOW_SERVER)
+        self.open_note(page)
+        state = page.evaluate("""async([a,b])=>{ saveNote(a,"x"); saveNote(b,"other"); saveNote(a,"y"); saveNote(a,"x");
+            while(unsaved().has(a))await new Promise(r=>setTimeout(r,5));
+            const field=document.querySelector("#note-text"); field.value="z"; field.dispatchEvent(new Event("input",{bubbles:true})); await saves;
+            return [unsaved().get(a).state,sent.map(s=>s[1])]; }""", [HVAC, "6500-0150"])
+        self.assertEqual(state, ["typed", ["x", "other"]])
+        page.click("#note-save")
+        self.status(page, "Saved")
+        self.assertEqual(page.evaluate("sent.at(-1)"), [HVAC, "z", "x"])
+        page.keyboard.press("Escape")
+        page.click("#mark-final")
+        self.assertTrue(page.is_enabled("#final-save"))
+
     def test_a_waiting_save_does_not_overwrite_a_colleague(self):
         """The second save waits for the first. When that one finds a colleague's note, the person decides first."""
         page = self.draft()
@@ -810,6 +827,30 @@ class ReportPageTest(BrowserTest):
         page.select_option("#pick-property", PROP.name)
         self.open_note(page)
         self.assertEqual(page.input_value("#note-text"), "Only for 49th St")
+
+    def test_standalone_files_that_arrive_while_a_note_is_typed(self):
+        """Reading files takes a moment. The panel must not stay open with one property's text when another one appears."""
+        page = self.open_file(built(self.tmp, self.files.values()), self.tmp)
+        page.evaluate("()=>{ reportStore.put=()=>new Promise(done=>{ window.finish=done; }); }")
+        self.go(page, "files")
+        other = samples.make_reports(self.tmp / "other", "Sample Gardens")
+        with page.expect_file_chooser() as chooser:
+            page.click("#drop")
+        chooser.value.set_files([str(p) for p in other.values()])
+        page.wait_for_function("!!window.finish", timeout=20000)
+        self.open_note(page)
+        page.fill("#note-text", "Only for 49th St")
+        page.evaluate("finish()")
+        page.wait_for_function("document.querySelector('h1').textContent==='Sample Gardens'")
+        self.assertFalse(page.is_visible("#side"))
+        self.assertNotIn("Not saved", page.inner_text("#view"))
+        page.select_option("#pick-property", PROP.name)
+        self.open_note(page)
+        self.assertEqual(page.input_value("#note-text"), "Only for 49th St")
+        page.click("#note-save")
+        self.status(page, "Saved")
+        kept = json.loads(page.evaluate("localStorage.getItem('roicap-report-settings-v1')"))
+        self.assertEqual({name: s.get("notes", {}).get(samples.MONTH, {}) for name, s in kept.items()}, {PROP.name: {HVAC: "Only for 49th St"}, "Sample Gardens": {}})
 
     def test_standalone_asks_before_removing_a_month_with_a_typed_note(self):
         page = self.open_file(built(self.tmp, self.files.values()), self.tmp)
