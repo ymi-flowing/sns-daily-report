@@ -153,6 +153,20 @@ class StateTest(unittest.TestCase):
         self.assertIn("function buildSettings", html)
         self.assertNotIn("/*ENGINE-JS*/", html)
 
+    def test_build_with_a_state_refuses_the_setup_files(self):
+        out = self.tmp / "refused.html"
+        for name in ("EQ Unit.xlsx", "Capex Budget - Data.xlsx"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError) as caught:
+                    build(self.reports + [str(self.tmp / "in" / name)], str(out), quiet=True, state={"notes": {}})
+                self.assertIn(name, str(caught.exception))
+                self.assertFalse(out.exists())
+
+    def test_build_without_a_state_takes_the_setup_files(self):
+        out = self.tmp / "standalone.html"
+        res = build([str(self.tmp / "in")], str(out), quiet=True)
+        self.assertEqual(len(res["files"]), 7)
+
     def test_set_state_round_trips_an_awkward_note(self):
         for note in (NASTY, '<script id="report-state" type="application/json">', '<script id="report-state">x</script>',
                      "<!--<script>", "one\u2028two\u2029three"):

@@ -245,6 +245,20 @@ test("Budget Variance with Var % columns: they are read from the file", () => {
   assert.equal(rent.ytd.var_pct, 8.8);
 });
 
+const dqRows = body => [["Sample Gardens"], [], ["Delinquency"], ["September 2026"], [], 
+  ["Unit", "Residents", "Phone", "Status", "Net Change", "Previous Balance", "Total"], ...body];
+
+test("Delinquency: a heading row inside the table is not a resident", () => {
+  const d = E.parseDQ(dqRows([["Lease"], ["A1", "Example Resident", null, "Current", 5, 0, 5], ["Lease", null, "", null], [1, null, null, null, 5, 0, 5]]));
+  assert.deepEqual(d.residents.map(r => r.unit), ["A1"]);
+  assert.equal(E.dqCalc(d, 100).ok, true);
+});
+
+test("Delinquency: a resident without a name is kept when there is a status or an amount", () => {
+  const d = E.parseDQ(dqRows([["A1", null, null, "Former"], ["A2", null, null, null, null, null, 7], ["A3", null, null, null, 0]]));
+  assert.deepEqual(d.residents.map(r => r.unit), ["A1", "A2", "A3"]);
+});
+
 test("embedded workbooks get their dates back", () => {
   const wb = E.wbFromEmbedded({ file: "f", sheets: [{ name: "s", rows: [[{ __date: "2026-09-15" }]] }] });
   assert.equal(wb.sheets[0].cell("A1").getDate(), 15);

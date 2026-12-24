@@ -178,6 +178,7 @@ LABELS = {
     "conversion": "Conversion rates (Vac+Inc+COC tab)", "renew": "Renewal targets (Renew.NTV tab)",
 }
 REQUIRED = ["t12", "bv", "cfs", "dq"]
+SETUP = ("propbook", "capexbudget")  # one file each for all properties
 
 
 # ----------------------------------------------------------------- key figures (for checks)
@@ -254,7 +255,11 @@ def key_figures(kind: str, rows) -> dict:
 
 # ----------------------------------------------------------------------------- main
 def build(inputs: list[str], output: str, quiet=False, state: dict | None = None) -> dict:
-    """Write the report. With a state the report carries it; without one it stands alone."""
+    """Write the report. With a state the report carries it; without one it stands alone.
+
+    With a state, the EQ and CapEx budget files are refused (ValueError): they would be embedded
+    whole, with every property's figures. The state carries this property's part of them.
+    """
     files = collect(inputs)
     if not files:
         sys.exit("No .xlsx/.xlsm/.csv files found in the inputs.")
@@ -275,6 +280,9 @@ def build(inputs: list[str], output: str, quiet=False, state: dict | None = None
                 kinds.append((k, sh["name"], sh["hidden"]))
                 if k in ("t12", "bv", "dq", "cfs") and not sh["hidden"]:
                     figures.append({"file": f.name, "sheet": sh["name"], "kind": k, **key_figures(k, sh["rows"])})
+        if state is not None and any(k in SETUP for k, _, _ in kinds):
+            raise ValueError(f"{f.name} is the EQ or CapEx budget file. It lists every property, "
+                             "so it cannot go into a report as it is.")
         found.append((f.name, kinds))
 
     html = TEMPLATE.read_text(encoding="utf-8")

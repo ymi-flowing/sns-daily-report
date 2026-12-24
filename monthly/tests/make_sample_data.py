@@ -169,7 +169,8 @@ def delinquency(path, prop, month, style):
         ws.cell(6, c, h)
     people = [("A101", "Example Resident 1", "Current", 450.0, 0.0), ("A102", "Example Resident 2", "Under Eviction", 2100.0, 900.0),
               ("A103", "Example Resident 3", "Former", 3000.0, 0.0)]
-    r = 7
+    ws.cell(7, 1, "Lease")  # ResMan's heading row inside the table
+    r = 8
     for u, n, st, nc, pb in people:
         for c, v in enumerate([u, n, "(000) 000-0000", st, dt.datetime(2026, 1, 1), dt.datetime(2026, 12, 31), None,
                                nc, pb, nc + pb, 2, "Example note"], start=1):

@@ -57,6 +57,7 @@ function parseDQ(rows){
     if(!r||r.every(v=>v==null))continue; const u=r[idx.unit];
     if(typeof u==="number"){ if(!footer)footer={count:u,net_change:num(r[idx.net_change]),previous_balance:num(r[idx.previous_balance]),total:num(r[idx.total])}; continue; }
     if(u==null&&r[idx.resident]==null)continue;
+    if(typeof u==="string"&&r.every((v,c)=>c===idx.unit||str(v)===""))continue; // a heading inside the table, such as "Lease"
     const rec={}; for(const k in idx)rec[k]=r[idx[k]];
     ["net_change","previous_balance","total"].forEach(k=>rec[k]=num(rec[k])); rec.times_late=Math.round(num(rec.times_late));
     ["lease_start","lease_end","move_out"].forEach(k=>rec[k]=fmtCellDate(rec[k]));
