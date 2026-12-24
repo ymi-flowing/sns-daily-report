@@ -115,7 +115,7 @@ class ReportPageTest(BrowserTest):
                 if together:
                     self.assertEqual(biggest["Gross Potential Rent"], f"Hurt by ${-sum(a - b for a, b in rent):,.0f}")
                 self.go(page, "bva")
-                self.assertIn("Potential Rent", page.inner_text('.strip div:has(dt:text("Largest variance"))'))
+                self.assertIn("Vacancy Loss" if together else "Potential Rent", page.inner_text('.strip div:has(dt:text("Largest variance"))'))
                 self.assertEqual(page.locator("#view .code:text-is('4100-0001')").count(), 1)  # the table keeps both accounts
 
     # ---- notes

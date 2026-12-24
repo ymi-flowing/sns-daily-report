@@ -17,9 +17,9 @@ EVIL = "<img src=x onerror=alert(1)>"
 
 # section code, section name, accounts: code, name, usual month, how much it moves, budget as a share of it
 INCOME = [
-    ("4100-9999", "Rental Income", [("4100-0001", "Rent", 270000, .01, 1.01), ("4100-0010", "Gross Potential Rent", 60000, .02, 1),
+    ("4100-9999", "Rental Income", [("4100-0001", "Rent", 270000, .01, 1.013), ("4100-0010", "Gross Potential Rent", 60000, .02, 1),
                                     ("4100-0020", "Loss/Gain to Lease", -3900, .4, .8)]),
-    ("4200-9999", "Vacancy, Losses & Concessions", [("4200-0010", "Vacancy Loss", -31000, .3, .8), ("4200-0020", "Rent Concessions", -2600, .5, 1),
+    ("4200-9999", "Vacancy, Losses & Concessions", [("4200-0010", "Vacancy Loss", -31000, .3, .4), ("4200-0020", "Rent Concessions", -2600, .5, 1),
                                                     ("4200-0040", "Bad Debt / Credit Loss", -5200, .5, .9)]),
     ("5600-9999", "Other Income", [("5600-0010", "Application Fees", 1100, .5, 1.1), ("5600-0030", "Late Charge Fees", 5900, .25, 1.08),
                                    ("5600-0140", "Cleaning/Damage Charges", 8700, .4, 1.05), ("5600-0170", "Utility Reimb. - Water/Sewer", 18000, .06, 1.02)]),
@@ -65,9 +65,10 @@ LEDGER = [  # account, lines: vendor, description, amount
 
 
 def _amount(base, spread, code, i):
-    """A steady, repeatable wobble around the usual month."""
-    step = (int(code.replace("-", "")) // 10 * 7 + i * 37 + i**3 * 11) % 101 / 50 - 1
-    return round(base * (1 + spread * step), 2)
+    """A repeatable wobble around the usual month, different in every month of an account."""
+    seed = int(code.replace("-", "")) // 10
+    step = (i * (5, 7, 11)[seed % 3] + seed) % 12
+    return round(base * (1 + spread * (step / 5.5 - 1)), 2)
 
 
 def _add(*rows):
