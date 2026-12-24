@@ -76,13 +76,13 @@ function drawFinal(){
 /* What has to happen first: a note that is not saved would be missing from the final report, and a colleague's change has not been seen yet. */
 function drawFinalState(){
   const box=$("#final-blocked"); if(!box)return;
-  const saving=[...unsaved.values()].every(n=>n.state==="saving"), keys=[...unsaved.keys()];
+  const saving=[...unsaved().values()].every(n=>n.state==="saving"), keys=[...unsaved().keys()];
   put(box,h`${page.outdated?h`<div class="notice info">${outdatedNotice()}</div>`:""}${!keys.length?"":h`<div class="notice bad">${icon("alert")}<div>${saving?"A note is still being saved.":h`${keys.length===1?"A note is":"Some notes are"} not saved yet: ${keys.map((k,i)=>h`${i?", ":""}<button type="button" class="link" data-do="note" data-key="${k}">${accountTitle(k)}</button>`)}`}</div></div>`}`);
   $("#final-save").disabled=page.finalizing||page.outdated||keys.length>0; $("#final-name").readOnly=page.finalizing;
   $("#final-save").textContent=page.finalizing?"Saving":"Save as final";
 }
 async function markFinal(){
-  const by=$("#final-name").value.trim(), error=$("#final-error"); if(!by||page.finalizing||page.outdated||unsaved.size)return;
+  const by=$("#final-name").value.trim(), error=$("#final-error"); if(!by||page.finalizing||page.outdated||unsaved().size)return;
   closeSide(false); finalName=by; error.textContent=""; page.finalizing=true; drawFinalState();
   try{
     const answer=await (await request("/api/monthly_final",{run:REPORT.run,by,rev:REPORT.rev},90)).json();
@@ -97,4 +97,6 @@ async function markFinal(){
   }
 }
 document.addEventListener("submit",e=>{ if(e.target.id==="final-form"){ e.preventDefault(); markFinal(); } });
-ACTIONS.reload=()=>location.reload();
+ACTIONS.reload=()=>askFirst("Reload without saving?","Reload",leave(()=>location.reload()));
+ACTIONS.back=(el,e)=>{ if(e.ctrlKey||e.metaKey||e.shiftKey)return;   // opens another tab, nothing is lost
+  e.preventDefault(); askFirst("Leave without saving?","Leave",leave(()=>location.assign(el.href))); };

@@ -65,7 +65,7 @@ const KINDS={
 let REPORT=null, SERVED=false, appSettings=null;
 const data={t12:null,bv:null,cfs:null,dq:null,gl:null,capex:null};   // per report: {data, file, sheet}
 /* outdated: someone else changed the report since this page was opened, so what is stored is not what is shown. */
-const page={tab:"summary",open:new Set(),finalizing:false,outdated:false};
+const page={tab:"summary",open:new Set(),finalizing:false,outdated:false,leaving:false};
 let ctx=null;
 
 const canEdit=()=>!page.finalizing&&(REPORT?SERVED&&REPORT.mode==="draft":!!ctx);
@@ -403,7 +403,7 @@ const ACTIONS={
 };
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-do]"), pop=e.target.closest(".pw");
-  if(!pop&&!page.finalizing)closeMenus();
+  if(!pop&&!page.finalizing&&!e.target.closest("dialog"))closeMenus();
   if(el&&ACTIONS[el.dataset.do])ACTIONS[el.dataset.do](el,e);
 });
 document.addEventListener("input",e=>{ if(e.target.closest(".search"))showRows(e.target.closest(".card")); });
@@ -412,7 +412,7 @@ document.addEventListener("keydown",e=>{
   hideTip();
   if($$(".pop").some(p=>!p.hidden)){ if(!page.finalizing)closeMenus(); } else closeSide();
 });
-document.addEventListener("focusin",e=>{ const pop=$$(".pop").find(p=>!p.hidden); if(pop&&!page.finalizing&&!pop.parentElement.contains(e.target))closeMenus();
+document.addEventListener("focusin",e=>{ const pop=$$(".pop").find(p=>!p.hidden); if(pop&&!page.finalizing&&!pop.parentElement.contains(e.target)&&!e.target.closest("dialog"))closeMenus();
   const el=e.target.closest("[data-ledger]"); if(el&&el.matches(":focus-visible")){ const r=el.getBoundingClientRect(); showTip(el,r.left,r.top); } });
 document.addEventListener("focusout",hideTip);
 document.addEventListener("mousemove",e=>{ const el=e.target.closest&&e.target.closest("[data-tip],[data-ledger]"); if(el)showTip(el,e.clientX,e.clientY); else if($("#tip")&&!$("#tip").hidden)hideTip(); });

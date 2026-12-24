@@ -108,7 +108,7 @@ function applyWaiting(){
   saveSettings(); files.news=news.length?`Settings updated from your workbook: ${news.join(", ")}.`:"";
 }
 function useSet(key){ Object.assign(files,{current:key,example:false,news:"",removing:false}); for(const kind in data)data[kind]=files.sets[key][kind]||null; store(LAST_KEY,key); }
-function showSet(key){ closeSide(false); unsaved.clear(); useSet(key); render(); }
+function showSet(key){ closeSide(false); useSet(key); render(); }
 function tell(message,bad=false){ Object.assign(files,{message,bad}); render(); }
 
 /* ---------- property and month ---------- */
@@ -194,17 +194,21 @@ function filesDrawn(){
   drop.addEventListener("drop",e=>{ if(e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]); });
 }
 Object.assign(ACTIONS,{
-  example(){ closeSide(false); unsaved.clear(); showExample(); render(); },
+  example(){ closeSide(false); showExample(); render(); },
   "save-settings"(){ readForm(); settingsSaved("Saved. Every tab uses these numbers now."); },
   "reset-settings"(){ delete allSettings[ctx.name]; settingsSaved("Back to the defaults."); },
-  async "remove-month"(){
+  "remove-month"(){
     if(!files.removing){ files.removing=true; $("#remove-month").textContent="Click again to remove"; setTimeout(()=>{ files.removing=false; const b=$("#remove-month"); if(b)b.textContent="Remove this month"; },4000); return; }
-    const gone=files.current, [name,month]=splitKey(gone); delete files.sets[gone]; await reportStore.remove(gone);
-    const left=Object.keys(files.sets).sort((a,b)=>splitKey(b)[1].localeCompare(splitKey(a)[1])), next=left.find(k=>splitKey(k)[0]===name)||left[0];
-    if(next)showSet(next); else { files.current=null; files.removing=false; for(const kind in data)data[kind]=null; }
-    tell(`Removed ${name}, ${longMonth(month)} from this browser.`);
+    files.removing=false; $("#remove-month").textContent="Remove this month";
+    askFirst("Remove this month?","Remove",()=>removeMonth(files.current),files.current);
   },
 });
+async function removeMonth(gone){
+  const [name,month]=splitKey(gone); delete files.sets[gone]; typed.delete(gone); await reportStore.remove(gone);
+  const left=Object.keys(files.sets).sort((a,b)=>splitKey(b)[1].localeCompare(splitKey(a)[1])), next=left.find(k=>splitKey(k)[0]===name)||left[0];
+  if(next)showSet(next); else { files.current=null; files.removing=false; for(const kind in data)data[kind]=null; }
+  tell(`Removed ${name}, ${longMonth(month)} from this browser.`);
+}
 
 /* ---------- start ---------- */
 async function startStandAlone(embedded,wanted){

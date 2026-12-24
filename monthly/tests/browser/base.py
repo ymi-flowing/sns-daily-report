@@ -155,7 +155,12 @@ class BrowserTest(unittest.TestCase):
         path.write_text(html, encoding="utf-8")
         page = self.new_page(**options)
         page.goto(path.as_uri())
+        self.wait_until_drawn(page)
         return page
+
+    def wait_until_drawn(self, page):
+        """The stand-alone page reads the browser's database first, so it is not ready when it has loaded."""
+        page.wait_for_function("document.querySelector('#files-message, #view > *')&&document.querySelector('#tabs [aria-current]')")
 
     def go(self, page, tab):
         page.click(f'#tabs [data-tab="{tab}"]')

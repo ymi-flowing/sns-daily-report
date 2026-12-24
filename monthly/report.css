@@ -196,6 +196,9 @@ dialog.gate::backdrop{background:none}
 .gate .error{margin-top:10px}
 .gate .btn{width:100%;justify-content:center;margin-top:14px}
 .gate .link{display:block;margin:14px auto 0}
+dialog.ask{width:380px;max-width:calc(100vw - 24px);padding:20px;box-shadow:var(--pop)}
+dialog.ask::backdrop{background:rgba(15,23,42,.5)}
+.ask p{margin:8px 0 18px;font-size:13px;overflow-wrap:anywhere}
 .lock{width:40px;height:40px;flex:none;border-radius:12px;background:var(--tint);color:var(--accent-ink);display:grid;place-items:center}
 dialog.full{width:calc(100vw - 32px);height:calc(100vh - 32px);max-width:none;max-height:none;padding:0;box-shadow:var(--pop)}
 dialog.full[open]{display:flex;flex-direction:column}

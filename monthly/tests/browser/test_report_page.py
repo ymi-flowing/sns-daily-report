@@ -15,6 +15,8 @@ OLD_STORAGE = {  # what the stand-alone page may have left in the same browser
     "roicap-report-settings-v1": json.dumps({PROP.name: {"equity": 1234567, "units": 11, "prefRate": 0, "prefAmount": 0, "combineRent": True, "principal": {},
                                                          "capexBudget": {}, "projections": {"ops": {}, "inv": {}}, "notes": {samples.MONTH: {HVAC: "A note from this browser"}}}}),
     "roicap-tab": "charts", "roicap-compact": "1", "roicap-last-set": f"{PROP.name}|{samples.MONTH}"}
+# Whether the browser would ask before it closes the page.
+LEAVING = "()=>{ const e=new Event('beforeunload',{cancelable:true}); window.dispatchEvent(e); return e.defaultPrevented; }"
 # Writes down every use of the browser's storage by the page itself.
 WATCH_STORAGE = """window.storageUse=[]; for(const f of ["getItem","setItem","removeItem"]){ const real=Storage.prototype[f];
   Storage.prototype[f]=function(k,...v){ if(this===localStorage||this===sessionStorage)storageUse.push(f+" "+k); return real.call(this,k,...v); }; }
@@ -156,6 +158,54 @@ class ReportPageTest(BrowserTest):
         page.wait_for_function("REPORT.rev==='r2'")
         self.assertEqual(page.evaluate("[most,sent]"), [1, [HVAC, "6500-0150"]])
 
+    SLOW_SERVER = """()=>{ let n=0; window.sent=[]; window.fetch=async(u,o)=>{ const b=JSON.parse(o.body); sent.push([b.key,b.text,b.was]); await new Promise(r=>setTimeout(r,150));
+        return new Response(JSON.stringify({rev:"r"+(++n),changed:false}),{status:200}); }; }"""
+
+    def test_a_double_click_saves_once_and_the_next_note_still_saves(self):
+        for twice in ("click", "keys"):
+            with self.subTest(twice=twice):
+                page = self.draft()
+                page.evaluate(self.SLOW_SERVER)
+                self.open_note(page)
+                page.fill("#note-text", "Once is enough")
+                if twice == "click":
+                    page.dblclick("#note-save")
+                else:
+                    page.keyboard.press("Control+Enter")
+                    page.keyboard.press("Control+Enter")
+                self.status(page, "Saved")
+                self.write_note(page, "Second note", "6500-0150")
+                self.status(page, "Saved")
+                self.assertEqual(page.evaluate("sent"), [[HVAC, "Once is enough", ""], ["6500-0150", "Second note", ""]])
+                self.assertEqual(page.evaluate("REPORT.rev"), "r2")
+
+    def test_changing_a_note_while_it_is_being_saved(self):
+        page = self.draft()
+        page.evaluate(self.SLOW_SERVER)
+        self.write_note(page, "First")
+        self.write_note_again(page, "Second")
+        self.write_note_again(page, "First")
+        page.wait_for_function("sent.length===3")
+        self.status(page, "Saved")
+        self.assertEqual(page.evaluate("sent"), [[HVAC, "First", ""], [HVAC, "Second", "First"], [HVAC, "First", "Second"]])
+        self.assertEqual(page.input_value("#note-text"), "First")
+
+    def write_note_again(self, page, text):
+        page.fill("#note-text", text)
+        page.click("#note-save")
+
+    def test_a_waiting_save_does_not_overwrite_a_colleague(self):
+        """The second save waits for the first. When that one finds a colleague's note, the person decides first."""
+        page = self.draft()
+        page.evaluate("""()=>{ window.sent=[]; window.fetch=async(u,o)=>{ sent.push(JSON.parse(o.body).text); await new Promise(r=>setTimeout(r,150));
+            return new Response(JSON.stringify({error:"Someone changed this note",text:"The colleague's words"}),{status:409}); }; }""")
+        self.write_note(page, "First")
+        self.write_note_again(page, "Second")
+        page.wait_for_selector("#note-clash")
+        page.wait_for_timeout(300)
+        self.assertEqual(page.evaluate("sent"), ["First"])
+        self.assertEqual(page.input_value("#note-text"), "Second")
+
     def test_note_failure_keeps_text(self):
         self.answer(NOTES, Answer(500, {"error": "Could not save the note"}), Answer(body={"rev": "rev-1"}))
         page = self.draft()
@@ -177,14 +227,13 @@ class ReportPageTest(BrowserTest):
 
     def test_leaving_with_an_unsaved_note_warns(self):
         self.answer(NOTES, Answer(body={"rev": "rev-1"}))
-        leaving = "()=>{ const e=new Event('beforeunload',{cancelable:true}); window.dispatchEvent(e); return e.defaultPrevented; }"
         page = self.draft()
-        self.assertFalse(page.evaluate(leaving))
+        self.assertFalse(page.evaluate(LEAVING))
         self.open_note(page)
         page.fill("#note-text", "Half a th")
-        self.assertTrue(page.evaluate(leaving))
+        self.assertTrue(page.evaluate(LEAVING))
         page.click("#note-undo")
-        self.assertFalse(page.evaluate(leaving))
+        self.assertFalse(page.evaluate(LEAVING))
         self.assertIn("Compressor", page.input_value("#note-text"))
         self.assertEqual(self.sent(NOTES), [])
 
@@ -236,21 +285,72 @@ class ReportPageTest(BrowserTest):
         self.assertFalse(page.is_visible("#outdated"))
         self.assertEqual(page.locator("#tabs [aria-current]").inner_text().strip(), "Charts")
 
-    def test_reload_warns_before_typed_text_is_lost(self):
-        self.answer(NOTES, Answer(body={"rev": "rev-5", "changed": True}))
+    def test_back_asks_before_typed_text_is_lost(self):
+        """The question is on the page itself, because Safari on an iPhone does not show the browser's own."""
+        native = []
         page = self.draft()
+        page.on("dialog", lambda d: (native.append(d.type), d.accept()))
+        self.open_note(page)
+        page.fill("#note-text", "Typed but not saved")
+        page.keyboard.press("Escape")
+        page.click("#back")
+        self.assertIn("HVAC Supplies/Repairs", page.inner_text("#question"))
+        self.assertEqual(page.evaluate("document.activeElement.textContent"), "Stay")
+        page.keyboard.press("Escape")
+        self.assertFalse(page.is_visible("#question"))
+        self.assertEqual(page.evaluate("document.activeElement.id"), "back")
+        page.click("#back")
+        page.click("#question button:text-is('Stay')")
+        self.assertIn("/api/monthly_report", page.url)
+        self.open_note(page)
+        self.assertEqual(page.input_value("#note-text"), "Typed but not saved")
+        page.keyboard.press("Escape")
+        page.click("#back")
+        with page.expect_navigation():
+            page.click("#question button:text-is('Leave')")
+        self.assertTrue(page.url.endswith("/monthly.html#create"))
+        self.assertEqual(native, [])
+
+    def test_back_asks_while_a_note_is_being_saved(self):
+        page = self.draft()
+        page.evaluate("()=>{ window.fetch=()=>new Promise(done=>{ window.answer=()=>done(new Response('{\"rev\":\"rev-1\",\"changed\":false}')); }); }")
+        self.write_note(page, "On its way")
+        page.keyboard.press("Escape")
+        page.click("#back")
+        self.assertIn("still being saved", page.inner_text("#question"))
+        page.evaluate("answer()")
+        page.wait_for_function("document.querySelector('#question').textContent.includes('Everything is saved now')")
+        with page.expect_navigation():
+            page.click("#question button:text-is('Leave')")
+
+    def test_back_goes_at_once_when_nothing_is_typed(self):
+        page = self.draft()
+        self.open_note(page)
+        page.keyboard.press("Escape")
+        with page.expect_navigation():
+            page.click("#back")
+        self.assertTrue(page.url.endswith("/monthly.html#create"))
+
+    def test_reload_asks_before_typed_text_is_lost(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-5", "changed": True}))
+        native = []
+        page = self.draft()
+        page.on("dialog", lambda d: (native.append(d.type), d.accept()))
         self.write_note(page, "Saved words")
         self.status(page, "Saved")
         page.fill("#note-text", "Typed but not saved")
-        asked = []
-        page.once("dialog", lambda d: (asked.append(d.type), d.dismiss()))
         page.click("#side [data-do=reload]")
-        self.assertEqual(asked, ["beforeunload"])
+        page.click("#question button:text-is('Stay')")
         self.assertEqual(page.input_value("#note-text"), "Typed but not saved")
-        page.once("dialog", lambda d: (asked.append(d.type), d.accept()))
+        page.keyboard.press("Escape")
+        page.click("#mark-final")
+        page.click("#final [data-do=reload]")
+        page.click("#question button:text-is('Stay')")
+        self.assertTrue(page.is_visible("#final"))
+        page.click("#final [data-do=reload]")
         with page.expect_navigation():
-            page.click("#side [data-do=reload]")
-        self.assertEqual(asked, ["beforeunload"] * 2)
+            page.click("#question button:text-is('Reload')")
+        self.assertEqual(native, [])
 
     def test_expired_sign_in_keeps_note(self):
         self.answer(NOTES, Answer(401, {"error": "Sign in first"}), Answer(body={"rev": "rev-1"}))
@@ -616,6 +716,7 @@ class ReportPageTest(BrowserTest):
         page.fill("#s-units", "270")
         page.click("#s-save")
         page.reload()
+        self.wait_until_drawn(page)
         self.assertIn("270 units", self.text(page, "#meta"))
         self.go(page, "t12")
         page.click("[data-do=expand]")
@@ -636,6 +737,68 @@ class ReportPageTest(BrowserTest):
         page.click("#remove-month")
         page.click("#remove-month")
         page.wait_for_function("document.querySelector('#meta').textContent.includes('September 2026')")
+
+    def test_standalone_keeps_typed_notes_with_their_property_and_month(self):
+        other = samples.make_reports(self.tmp / "other", "Sample Gardens")
+        page = self.open_file(built(self.tmp, [*self.files.values(), *other.values()]), self.tmp)
+        self.assertEqual(self.text(page, "h1"), PROP.name)
+        self.open_note(page)
+        page.fill("#note-text", "Only for 49th St")
+        page.select_option("#pick-property", "Sample Gardens")
+        self.assertNotIn("Not saved", page.inner_text("#view"))
+        self.open_note(page)
+        self.assertIn("Compressor", page.input_value("#note-text"))
+        page.keyboard.press("Escape")
+        page.select_option("#pick-property", PROP.name)
+        self.assertIn("Not saved", page.inner_text(f'[data-note-cell="{HVAC}"]'))
+        self.open_note(page)
+        self.assertEqual(page.input_value("#note-text"), "Only for 49th St")
+        page.keyboard.press("Escape")
+        self.go(page, "files")
+        page.click("[data-do=example]")
+        self.go(page, "t12")
+        self.assertNotIn("Not saved", page.inner_text("#view"))
+        page.select_option("#pick-property", PROP.name)
+        self.open_note(page)
+        page.click("#note-save")
+        self.status(page, "Saved")
+        page.select_option("#pick-property", "Sample Gardens")
+        self.assertNotIn("Only for 49th St", page.inner_text("#view"))
+
+    def test_standalone_files_of_another_property_do_not_take_over_a_typed_note(self):
+        page = self.open_file(built(self.tmp, self.files.values()), self.tmp)
+        self.open_note(page)
+        page.fill("#note-text", "Only for 49th St")
+        page.keyboard.press("Escape")
+        self.go(page, "files")
+        other = samples.make_reports(self.tmp / "other", "Sample Gardens")
+        with page.expect_file_chooser() as chooser:
+            page.click("#drop")
+        chooser.value.set_files([str(p) for p in other.values()])
+        page.wait_for_function("document.querySelector('h1').textContent==='Sample Gardens'", timeout=20000)
+        self.open_note(page)
+        self.assertIn("Compressor", page.input_value("#note-text"))
+        page.keyboard.press("Escape")
+        page.select_option("#pick-property", PROP.name)
+        self.open_note(page)
+        self.assertEqual(page.input_value("#note-text"), "Only for 49th St")
+
+    def test_standalone_asks_before_removing_a_month_with_a_typed_note(self):
+        page = self.open_file(built(self.tmp, self.files.values()), self.tmp)
+        self.open_note(page)
+        page.fill("#note-text", "Still typing")
+        page.keyboard.press("Escape")
+        self.go(page, "files")
+        page.click("#remove-month")
+        page.click("#remove-month")
+        self.assertIn("HVAC Supplies/Repairs", page.inner_text("#question"))
+        page.click("#question button:text-is('Stay')")
+        self.assertEqual(self.text(page, "h1"), PROP.name)
+        page.click("#remove-month")
+        page.click("#remove-month")
+        page.click("#question button:text-is('Remove')")
+        page.wait_for_function("document.querySelector('h1').textContent==='Monthly Report'")
+        self.assertFalse(page.evaluate(LEAVING))
 
     def test_standalone_without_reports_shows_the_example(self):
         html = re.sub(r'(<script id="embedded-data" type="application/json">).*?(</script>)', r"\1null\2", built(self.tmp, [self.files["t12"]]), flags=re.S)
