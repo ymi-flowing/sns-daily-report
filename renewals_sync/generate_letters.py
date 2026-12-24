@@ -36,8 +36,28 @@ TAB_NAMES = {
     "AN3":     "TRA-AN3",
 }
 
-# Property abbrs where col AA (formerly Internet) is labelled Landscaping in the letter.
-LANDSCAPING_PROPS = {"TRA", "AN3"}
+# Non-rent charge lines on the letter: (letter label, sheet header).
+# Col AA is headed "Internet" on most tabs and "Landscaping" on TRA-AN3; rows are
+# keyed by header, so each tab's value is picked up under its own name.
+# These headers must cover every column summed by Total Other (=SUM(W:AF)) --
+# row_context() refuses to render a letter whose lines don't add up.
+CHARGE_LINES = [
+    ("Utility",                  "Utility"),
+    ("Valet Trash",              "Valet"),
+    ("Pest Control",             "Pest"),
+    ("Risk Protection Fee",      "Insurance"),
+    ("Property's Amenities Fee", "Amenity"),
+    ("Internet",                 "Internet"),
+    ("Landscaping",              "Landscaping"),
+    ("Pet Rent",                 "Pet"),
+    ("Reserved Parking",         "Parking"),
+    ("Washer & Dryer",           "WD"),
+    ("Storage",                  "Storage"),
+]
+
+
+class LetterTotalMismatch(ValueError):
+    """Rent + charge lines on the letter don't equal the sheet's Total Offer A."""
 
 # Short "Month YYYY" folder tag (matches Send Letters convention: "Dec 2026").
 def month_folder_label(year: int, month: int) -> str:
@@ -129,8 +149,6 @@ def build_charges_rows(row_dict: dict, abbr: str, rent_override: float | None = 
     Rent is always shown even if 0. If rent_override is given it replaces the
     Rent A value (used for Option 2's bumped rent).
     """
-    z_label = "Landscaping" if abbr in LANDSCAPING_PROPS else "Internet"
-
     lines: list[tuple[str, str]] = []
     if rent_override is not None:
         rent_disp = "${:,.0f}".format(rent_override) if rent_override else "$0"
@@ -138,18 +156,7 @@ def build_charges_rows(row_dict: dict, abbr: str, rent_override: float | None = 
         rent_disp = money(row_dict.get("Rent A")) or "$0"
     lines.append(("Rent", rent_disp))
 
-    for label, header in [
-        ("Utility",                  "Utility"),
-        ("Valet Trash",              "Valet"),
-        ("Pest Control",             "Pest"),
-        ("Risk Protection Fee",      "Insurance"),
-        ("Property's Amenities Fee", "Amenity"),
-        (z_label,                    "Internet"),
-        ("Pet Rent",                 "Pet"),
-        ("Reserved Parking",         "Parking"),
-        ("Washer & Dryer",           "WD"),
-        ("Storage",                  "Storage"),
-    ]:
+    for label, header in CHARGE_LINES:
         disp = money(row_dict.get(header))
         if disp:
             lines.append((label, disp))
@@ -235,6 +242,18 @@ def row_context(row_dict: dict, abbr: str, property_name: str,
     rent_a = num(row_dict.get("Rent A")) or 0.0
     total_a = num(row_dict.get("Total Offer A")) or 0.0
     non_rent = max(0.0, total_a - rent_a)
+
+    # Safety check: the itemised lines must add up to the total we print.
+    # Catches a charge the sheet totals but the letter doesn't list (e.g. a
+    # renamed/new column) -- the Jan 2027 River letters dropped $39 Landscaping.
+    lines_total = (num(row_dict.get("Rent A")) or 0.0) + sum(
+        num(row_dict.get(h)) or 0.0 for _, h in CHARGE_LINES)
+    total_offer = num(row_dict.get("Total Offer A")) or 0.0
+    if abs(lines_total - total_offer) > 0.5:
+        raise LetterTotalMismatch(
+            f"letter lines add up to ${lines_total:,.2f} but Total Offer A is "
+            f"${total_offer:,.2f} -- check the row's charge columns"
+        )
 
     total_display = money(row_dict.get("Total Offer A")) or "$0"
 
@@ -385,12 +404,16 @@ def generate(abbr: str, year: int, month: int,
         page.emulate_media(media="print")
 
         for r in rows:
-            ctx = row_context(
-                r, abbr, property_name, header_date_str, year, month,
-                two_options=two_options,
-                option1_term=option1_term,
-                option2_bump=option2_bump,
-            )
+            try:
+                ctx = row_context(
+                    r, abbr, property_name, header_date_str, year, month,
+                    two_options=two_options,
+                    option1_term=option1_term,
+                    option2_bump=option2_bump,
+                )
+            except LetterTotalMismatch as e:
+                skipped.append(f"unit {r.get('Unit', '?')}: NOT GENERATED -- {e}")
+                continue
             if not ctx:
                 skipped.append(f"unit {r.get('Unit', '?')}: missing data")
                 continue
