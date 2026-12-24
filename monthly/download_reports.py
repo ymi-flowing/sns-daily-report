@@ -9,9 +9,11 @@ import calendar
 import io
 import re
 import tempfile
+import time
 import zipfile
 import zlib
 from datetime import date, datetime
+from email.parser import BytesParser
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlsplit
@@ -32,12 +34,16 @@ RUN_TIMEOUT = 360
 DOWNLOAD_TIMEOUT = 90
 
 _RUN_PATH = "/AsyncReports/RunReportBatch"
+_PERIODS_PATH = "/Reports/GetDisplayablePropertyAccountingPeriods"
 _DOWNLOAD_PATH = "/Documents/DownloadFolder"
 _KINDS = ("t12", "bv", "cfs", "dq", "gl")
 _ROW_NAMES = ("Budget Variance", "Cash Flow Statement", "Trailing Profit and Loss", "Delinquency",
               "General Ledger By Property")
 _USE_FOR_ALL = ("AccountingPeriodUseForAll", "DateRangeUseForAll")
 _UNTICKED = ("ExportOnSeparateExcelTabs", "AddTimeStampToReportFileName", "ExcelExportWithTransactionDetail")
+
+# Two turns of the page's own clock, so that what a choice or an answer sets off has begun.
+_SETTLE = "() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))"
 
 # The report rows of the form: for each, its two period fields and the pieces of text that may name it.
 # A row is the largest element around the field that holds no other report's fields.
@@ -119,13 +125,15 @@ def run_batch(page, prop: Property, month: str, dq_month: str) -> str:
     for attempt in (1, 2):
         _say("Filling in the report form")
         try:
-            batch = _open_form(page)
-            rows = _fill_form(page, prop, f"{first:%B %Y}", dq_label)
+            with _PeriodRequests(page) as periods:
+                batch = _open_form(page)
+                rows = _fill_form(page, periods, prop, f"{first:%B %Y}", dq_label)
+            expected = _expected(page, batch, prop, first, dq_label, rows)
             _check_form(page, batch, prop, first, dq_label, rows)
         except PlaywrightError:
             raise DownloadError("batch", "Could not fill in the ResMan report form") from None
         _say("Waiting for ResMan to make the reports")
-        address = _press_ok(page)
+        address = _press_ok(page, expected)
         if address:
             return address
         if attempt == 1:
@@ -155,6 +163,46 @@ def _choose(page, select_id: str, text: str, missing: str) -> None:
     if item.count() != 1:
         raise DownloadError("batch", missing)
     item.click(timeout=_ms(FIELD_TIMEOUT))
+
+
+class _PeriodRequests:
+    """Watches for ResMan asking for a property's accounting periods, which it does after a property is chosen.
+
+    The answer refills the period list and can reset the month, so the period is set only after it.
+    """
+
+    def __init__(self, page):
+        self.page, self.open = page, set()
+        self._listeners = (("request", self._started), ("requestfinished", self._ended),
+                           ("requestfailed", self._ended))
+
+    def _started(self, request):
+        if _same_host(request.url, APP_URL) and urlsplit(request.url).path == _PERIODS_PATH:
+            self.open.add(request)
+
+    def _ended(self, request):
+        self.open.discard(request)
+
+    def __enter__(self):
+        for event, listener in self._listeners:
+            self.page.on(event, listener)
+        return self
+
+    def __exit__(self, *exc):
+        for event, listener in self._listeners:
+            self.page.remove_listener(event, listener)
+
+    def wait(self) -> None:
+        """Until every such request is answered. Returns at once if the page sent none."""
+        deadline = time.monotonic() + FIELD_TIMEOUT
+        self.page.evaluate(_SETTLE)
+        while self.open:
+            if time.monotonic() > deadline:
+                raise DownloadError("batch", "ResMan did not send the list of accounting periods")
+            self.page.wait_for_timeout(50)  # also lets the events above arrive
+        self.page.evaluate(_SETTLE)  # the page now uses the answer
+        self.page.wait_for_function("document.getElementById('AccountingPeriodID')?.options.length > 0",
+                                    timeout=_ms(FIELD_TIMEOUT))
 
 
 def _open_form(page) -> str:
@@ -188,10 +236,11 @@ def _report_rows(page) -> list[dict]:
     return rows
 
 
-def _fill_form(page, prop: Property, period: str, dq_label: str) -> list[dict]:
+def _fill_form(page, periods: _PeriodRequests, prop: Property, period: str, dq_label: str) -> list[dict]:
     """Set every field, whatever the page remembers. The order matters: see RESMAN_STEPS.md."""
     _choose(page, "PropertyOrGroupID", prop.picker_label,
             "ResMan's property list does not have the property that was asked for")
+    periods.wait()
     missing = "ResMan's list of accounting periods does not have the month that was asked for"
     # ticked first, so that choosing the period copies it into the dates and every report
     for box in _USE_FOR_ALL:
@@ -205,15 +254,20 @@ def _fill_form(page, prop: Property, period: str, dq_label: str) -> list[dict]:
     return rows
 
 
+def _period_fields(page, row: dict) -> list[str]:
+    """The period fields of a report row that must hold its month."""
+    # the second period counts where the form shows it (reports over a range of months)
+    if row["two"] and _field(page, f"{row['two']}Input").is_visible():
+        return [row["one"], row["two"]]
+    return [row["one"]]
+
+
 def _wrong(field: str) -> DownloadError:
     return DownloadError("batch", f"The ResMan form does not show the right {field}, so the reports were not run")
 
 
 def _date_in(page, field_id: str) -> date | None:
-    try:
-        return datetime.strptime(_field(page, field_id).input_value(timeout=_ms(FIELD_TIMEOUT)).strip(), "%m/%d/%Y").date()
-    except ValueError:
-        return None
+    return _us_date(_field(page, field_id).input_value(timeout=_ms(FIELD_TIMEOUT)))
 
 
 def _check_form(page, batch: str, prop: Property, first: date, dq_label: str, rows: list[dict]) -> None:
@@ -232,11 +286,7 @@ def _check_form(page, batch: str, prop: Property, first: date, dq_label: str, ro
         raise _wrong("end date")
     for row in rows:
         wanted = dq_label if row["name"] == "Delinquency" else period
-        fields = [row["one"]]
-        # the second period counts where the form shows it (reports over a range of months)
-        if row["two"] and _field(page, f"{row['two']}Input").is_visible():
-            fields.append(row["two"])
-        if any(_chosen(page, field) != wanted for field in fields):
+        if any(_chosen(page, field) != wanted for field in _period_fields(page, row)):
             raise _wrong(f"{row['name']} period")
     for box in _USE_FOR_ALL:
         if not _field(page, box).is_checked(timeout=_ms(FIELD_TIMEOUT)):
@@ -246,6 +296,81 @@ def _check_form(page, batch: str, prop: Property, first: date, dq_label: str, ro
             raise _wrong("export options")
 
 
+# ------------------------------------------------------------------- the last guard: the request itself
+def _expected(page, batch: str, prop: Property, first: date, dq_label: str, rows: list[dict]) -> dict:
+    """What the request of this run must hold: the form's own field names and the values of the wanted items."""
+    def name_of(field_id):
+        return _field(page, field_id).get_attribute("name", timeout=_ms(FIELD_TIMEOUT))
+
+    def value_of(field_id, text, what):
+        values = _field(page, field_id).evaluate(
+            "(s, text) => [...s.options].filter(o => o.text.trim() === text).map(o => o.value)", text,
+            timeout=_ms(FIELD_TIMEOUT))
+        if len(values) != 1:
+            raise _wrong(what)
+        return what, name_of(field_id), values[0]
+
+    period = f"{first:%B %Y}"
+    values = [value_of("PropertyOrGroupID", prop.picker_label, "property"),
+              value_of("AccountingPeriodID", period, "accounting period")]
+    for row in rows:
+        wanted = dq_label if row["name"] == "Delinquency" else period
+        values += [value_of(field, wanted, f"{row['name']} period") for field in _period_fields(page, row)]
+    last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
+    return {
+        "batch": batch,
+        # the form's fields that carry the batch; if it has none, the address of the request must
+        "batch_names": page.evaluate(
+            """batch => [...document.querySelector('#ReportBatchForm').elements]
+                 .filter(e => e.name && e.value.toLowerCase() === batch.toLowerCase()).map(e => e.name)""", batch),
+        "values": values,
+        "dates": [("start date", name_of("DefaultDateRange_StartDate"), first),
+                  ("end date", name_of("DefaultDateRange_EndDate"), last)],
+        "boxes": [name_of(box) for box in _UNTICKED],
+    }
+
+
+def _form_fields(content_type: str, body: bytes) -> dict[str, list[str]]:
+    """The fields of a posted form, of either kind a browser sends."""
+    if content_type.lower().startswith("multipart/form-data"):
+        message = BytesParser().parsebytes(b"Content-Type: " + content_type.encode() + b"\r\n\r\n" + body)
+        fields: dict[str, list[str]] = {}
+        for part in message.get_payload():
+            name = part.get_param("name", header="content-disposition")
+            fields.setdefault(name, []).append(part.get_payload(decode=True).decode("utf-8"))
+        return fields
+    return parse_qs(body.decode("utf-8"), keep_blank_values=True)
+
+
+def _us_date(text: str) -> date | None:
+    try:
+        return datetime.strptime(text.strip(), "%m/%d/%Y").date()
+    except ValueError:
+        return None
+
+
+def _difference(address: str, fields: dict[str, list[str]], expected: dict) -> str | None:
+    """The first field of the request that is not as asked, or None if all of them are."""
+    batch = expected["batch"].lower()
+    carried = [fields.get(name, []) for name in expected["batch_names"]]
+    if not carried:
+        carried = [parse_qs(urlsplit(address).query).get("id", [])]
+    if any(not got or {value.lower() for value in got} != {batch} for got in carried):
+        return "report batch"
+    for what, name, value in expected["values"]:
+        if set(fields.get(name, [])) != {value}:
+            return what
+    for what, name, day in expected["dates"]:
+        got = fields.get(name, [])
+        if not got or any(_us_date(text) != day for text in got):
+            return what
+    # an unticked box sends nothing or "false"; a ticked one sends "true" as well
+    if any(set(fields.get(name, [])) - {"false"} for name in expected["boxes"]):
+        return "export options"
+    return None
+
+
+# ------------------------------------------------------------------------------------------ the answer
 class _Links(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -260,24 +385,63 @@ def _is_download_address(address: str) -> bool:
     return _same_host(address, APP_URL) and urlsplit(address).path == _DOWNLOAD_PATH
 
 
-def _press_ok(page) -> str | None:
+def _is_run_address(address: str) -> bool:
+    return _same_host(address, APP_URL) and urlsplit(address).path == _RUN_PATH
+
+
+def _press_ok(page, expected: dict) -> str | None:
     """Press OK and wait for the answer to this run. None if it brings no usable download address.
 
-    The address is taken from this answer only: the page may still show the link of an older run.
+    The request is compared with what was asked before it leaves the browser: if anything differs
+    it is stopped there and DownloadError is raised. The address is taken from this run's answer
+    only: the page may still show the link of an older run.
     """
-    def is_run(response):
-        return (response.request.method == "POST" and _same_host(response.url, APP_URL)
-                and urlsplit(response.url).path == _RUN_PATH)
+    refused, answered, failed = [], [], []
+
+    def guard(route):
+        request = route.request
+        if request.method != "POST":
+            return route.continue_()
+        try:
+            fields = _form_fields(request.headers.get("content-type", ""), request.post_data_buffer or b"")
+            field = _difference(request.url, fields, expected)
+        except Exception:  # noqa: BLE001  (what cannot be read is not let through)
+            field = "request"
+        if field:
+            refused.append(field)
+            return route.abort()
+        return route.continue_()
+
+    def on_response(response):
+        if response.request.method == "POST" and _is_run_address(response.url):
+            answered.append(response)
+
+    def on_failure(request):
+        if request.method == "POST" and _is_run_address(request.url):
+            failed.append(request)
+
+    page.route(_is_run_address, guard)
+    page.on("response", on_response)
+    page.on("requestfailed", on_failure)
     try:
-        with page.expect_response(is_run, timeout=_ms(RUN_TIMEOUT)) as answer:
-            _field(page, "Save").click(timeout=_ms(FIELD_TIMEOUT))
-        if not answer.value.ok:
+        deadline = time.monotonic() + RUN_TIMEOUT
+        _field(page, "Save").click(timeout=_ms(FIELD_TIMEOUT))
+        while not (answered or failed or refused) and time.monotonic() < deadline:
+            page.wait_for_timeout(100)  # also lets the guard and the listeners run
+        if refused:
+            raise _wrong(refused[0])
+        if not answered or not answered[0].ok:
             return None
-        message = answer.value.json()["message"]
         links = _Links()
-        links.feed(message)
+        links.feed(answered[0].json()["message"])
     except (PlaywrightError, ValueError, KeyError, TypeError):
+        if refused:
+            raise _wrong(refused[0]) from None
         return None
+    finally:
+        page.remove_listener("response", on_response)
+        page.remove_listener("requestfailed", on_failure)
+        page.unroute(_is_run_address, guard)
     return next((a for a in (urljoin(APP_URL, link) for link in links.found) if _is_download_address(a)), None)
 
 

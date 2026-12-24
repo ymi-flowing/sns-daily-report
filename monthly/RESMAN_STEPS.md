@@ -28,6 +28,9 @@ The lists are not ordinary dropdowns: typing does not filter. Press the arrow bu
 In this order:
 
 1. **Property** (`#PropertyOrGroupID`): the property's exact name. The list also holds groups.
+   Choosing another property makes the page ask for that property's periods
+   (`/Reports/GetDisplayablePropertyAccountingPeriods`). Wait for the answer: it refills the period
+   list and can reset the month.
 2. Tick both **Use for all** boxes (`#AccountingPeriodUseForAll`, `#DateRangeUseForAll`).
 3. **Accounting period** (`#AccountingPeriodID`): the report month. This copies it into the dates and
    into every report.
@@ -42,6 +45,9 @@ In this order:
 
 Read everything back: batch, property, period, start and end date (first and last day of the month),
 every report's period, and the boxes. If anything differs, do **not** press OK.
+
+The program also checks the request that OK sends, field by field, and stops it in the browser if
+anything differs, so ResMan never gets it.
 
 ## 5. Press OK and wait
 

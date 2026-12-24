@@ -106,6 +106,44 @@ class RunBatchTest(SiteTest):
         said = self.said.getvalue()
         self.assertNotRegex(said, r"49th|2027|http|\d")
 
+    def test_waits_for_the_periods_of_the_chosen_property(self):
+        self.site.periods_delay = 1.5  # longer than filling in the rest of the form takes
+        self.run_batch()
+        sent = self.site.runs[0]
+        self.assertEqual((sent["period"], sent["reports"]["Delinquency"][0]), ("February 2027", "March 2027"))
+        self.assertEqual((len(self.site.period_requests), self.site.answered_at_run), (1, [1]))
+
+    def test_a_remembered_property_that_is_already_right_needs_no_periods(self):
+        self.site.config["remembered"]["property"] = PROP.picker_label
+        self.run_batch()
+        self.assertEqual((self.site.runs[0]["period"], self.site.period_requests), ("February 2027", []))
+
+    def after_the_read_back(self, script):
+        """Change the page between the read-back and OK."""
+        check = dl._check_form
+
+        def changed(page, *args):
+            check(page, *args)
+            page.wait_for_function("() => " + script[0])
+            page.evaluate(script[1])
+        return patch.object(dl, "_check_form", changed)
+
+    def assert_stopped_at_the_request(self, field):
+        self.assert_fails("batch", f"The ResMan form does not show the right {field}, so the reports were not run",
+                          self.run_batch)
+        self.assertEqual(self.site.runs, [])
+        self.assertEqual(self.said.getvalue().count("Filling in"), 1)  # not tried again
+
+    def test_periods_answered_after_the_read_back_never_reach_resman(self):
+        self.site.config["holdPeriods"] = True
+        with self.after_the_read_back(("window.applyHeldPeriods", "applyHeldPeriods()")):
+            self.assert_stopped_at_the_request("accounting period")
+
+    def test_a_report_period_changed_after_the_read_back_never_reaches_resman(self):
+        change = ("true", "setCombo(paramId(0, 'AccountingPeriodID'), 'May 2027')")
+        with self.after_the_read_back(change):
+            self.assert_stopped_at_the_request("Budget Variance period")
+
     def test_delinquency_is_found_by_its_label_wherever_it_is(self):
         self.site.config["rows"] = ["Delinquency", *[r for r in REPORT_ROWS if r != "Delinquency"]]
         self.run_batch("2024-02", "2026-12")
@@ -121,7 +159,8 @@ class RunBatchTest(SiteTest):
 
     def test_every_field_is_read_back(self):
         batch = dl._open_form(self.page)
-        rows = dl._fill_form(self.page, PROP, "February 2027", "March 2027")
+        with dl._PeriodRequests(self.page) as periods:
+            rows = dl._fill_form(self.page, periods, PROP, "February 2027", "March 2027")
         check = lambda: dl._check_form(self.page, batch, PROP, date(2027, 2, 1), "March 2027", rows)
         check()  # as filled, the form passes
         row = "ReportBatchParameters_ReportBatchCustomParameters_{}__{}".format
@@ -193,6 +232,43 @@ class RunBatchTest(SiteTest):
         with patch.object(dl, "RUN_TIMEOUT", 0.4):
             self.assert_fails("batch", "ResMan did not finish the reports", self.run_batch)
         self.assertEqual(len(self.site.runs), 2)
+
+
+class PostedFormTest(unittest.TestCase):
+    """The comparison of the request with what was asked, field by field."""
+
+    EXPECTED = {"batch": "Batch-2", "batch_names": ["ReportBatch.ReportBatchID"],
+                "values": [("property", "PropertyOrGroupID", "p1"), ("Delinquency period", "Rows[3].AccountingPeriodID", "m2")],
+                "dates": [("start date", "Start", date(2027, 2, 1))], "boxes": ["Tabs"]}
+    GOOD = {"ReportBatch.ReportBatchID": ["batch-2"], "PropertyOrGroupID": ["p1"], "Rows[3].AccountingPeriodID": ["m2"],
+            "Start": ["2/1/2027"], "Tabs": ["false"]}
+
+    def difference(self, changes=None, url="https://x.test/run", expected=None):
+        fields = {name: value for name, value in {**self.GOOD, **(changes or {})}.items() if value is not None}
+        return dl._difference(url, fields, {**self.EXPECTED, **(expected or {})})
+
+    def test_the_asked_form_passes_and_every_other_is_named(self):
+        self.assertIsNone(self.difference())
+        self.assertIsNone(self.difference({"Tabs": None}))
+        cases = [("ReportBatch.ReportBatchID", ["batch-1"], "report batch"), ("PropertyOrGroupID", ["p2"], "property"),
+                 ("PropertyOrGroupID", None, "property"), ("Rows[3].AccountingPeriodID", ["m2", "m3"], "Delinquency period"),
+                 ("Start", ["02/02/2027"], "start date"), ("Start", [""], "start date"),
+                 ("Tabs", ["true", "false"], "export options"), ("Tabs", ["on"], "export options")]
+        for name, value, field in cases:
+            with self.subTest(name=name, value=value):
+                self.assertEqual(self.difference({name: value}), field)
+
+    def test_a_batch_that_is_only_in_the_address(self):
+        no_field = {"batch_names": []}
+        self.assertIsNone(self.difference(url="https://x.test/run?id=BATCH-2", expected=no_field))
+        self.assertEqual(self.difference(expected=no_field), "report batch")
+        self.assertEqual(self.difference(url="https://x.test/run?id=batch-1", expected=no_field), "report batch")
+
+    def test_reads_both_kinds_of_form_body(self):
+        body = b'--b\r\nContent-Disposition: form-data; name="A.B"\r\n\r\n1\r\n--b\r\nContent-Disposition: form-data; name="A.B"\r\n\r\n\r\n--b--\r\n'
+        self.assertEqual(dl._form_fields("multipart/form-data; boundary=b", body), {"A.B": ["1", ""]})
+        self.assertEqual(dl._form_fields("application/x-www-form-urlencoded; charset=UTF-8", b"A%5B0%5D=x+y&B="),
+                         {"A[0]": ["x y"], "B": [""]})
 
 
 class DownloadBatchTest(SiteTest):

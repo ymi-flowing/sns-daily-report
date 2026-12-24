@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -39,9 +40,10 @@ const pad = n => String(n).padStart(2, '0');
 function balloonText(html) { balloon.innerHTML = html; }
 balloonText('Your reports are finished! <a class="hide-advisor" href="' + C.oldLink + '">Click here</a> to download them.');
 
-function combo(holder, id, items, chosen, onPick) {
+function combo(holder, id, items, chosen, onPick, name) {
   const select = document.createElement('select');
-  select.id = select.name = id;
+  select.id = id;
+  select.name = name || id;
   select.style.display = 'none';
   for (const [value, text] of items) select.add(new Option(text, value, false, text === chosen));
   const input = document.createElement('input');
@@ -61,9 +63,10 @@ function combo(holder, id, items, chosen, onPick) {
     a.onclick = () => {
       list.style.display = 'none';
       if (C.frozen.includes(id)) return;
+      const changed = select.value !== value;
       select.value = value;
       input.value = text;
-      if (onPick) onPick(text);
+      if (onPick) onPick(text, changed);
     };
     li.append(a);
     list.append(li);
@@ -87,6 +90,31 @@ function setCombo(id, text) {
   document.getElementById(id + 'Input').value = text;
 }
 
+function copyPeriod(text) {
+  if (document.getElementById('AccountingPeriodUseForAll').checked)
+    C.rows.forEach((_, i) => ['AccountingPeriodID', 'AccountingPeriodTwoID'].forEach(f => setCombo(paramId(i, f), text)));
+  if (document.getElementById('DateRangeUseForAll').checked) {
+    const first = new Date('1 ' + text), y = first.getFullYear(), m = first.getMonth() + 1;
+    if (!C.frozen.includes('StartDate')) document.getElementById('DefaultDateRange_StartDate').value = pad(m) + '/01/' + y;
+    if (!C.frozen.includes('EndDate')) document.getElementById('DefaultDateRange_EndDate').value = pad(m) + '/' + new Date(y, m, 0).getDate() + '/' + y;
+  }
+}
+
+// Choosing another property fetches its periods; the answer refills the list and resets to the current month.
+function applyPeriods(items) {
+  const select = document.getElementById('AccountingPeriodID');
+  select.length = 0;
+  for (const [value, text] of items) select.add(new Option(text, value));
+  setCombo('AccountingPeriodID', C.currentMonth);
+  copyPeriod(C.currentMonth);
+}
+async function loadPeriods(property) {
+  const answer = await fetch('/Reports/GetDisplayablePropertyAccountingPeriods?pogID=' + property);
+  const items = await answer.json();
+  if (C.holdPeriods) window.applyHeldPeriods = () => applyPeriods(items);
+  else applyPeriods(items);
+}
+
 function reportsPage() {
   main.innerHTML = '<p>Report Batch <span id="batch"></span></p><button type="button" id="RunButton">Run</button>';
   combo(document.getElementById('batch'), 'ReportBatchID', C.batches, C.batches[0][1]);
@@ -98,50 +126,38 @@ function reportsPage() {
 const paramId = (i, field) => 'ReportBatchParameters_ReportBatchCustomParameters_' + i + '__' + field;
 
 function formPage() {
-  const tick = (id, label, on) => '<label><input type="checkbox" id="' + id + '" name="' + id + '"' + (on ? ' checked' : '') + '> ' + label + '</label>';
+  // ASP.NET: a hidden "false" follows every checkbox, so a ticked one sends "true" and "false"
+  const tick = (id, label, on) => '<label><input type="checkbox" id="' + id + '" name="' + id + '" value="true"' + (on ? ' checked' : '') + '> ' + label
+    + '</label><input type="hidden" name="' + id + '" value="false">';
   main.innerHTML = '<form id="ReportBatchForm" onsubmit="return false">'
+    + '<input type="hidden" name="ReportBatch.ReportBatchID" value="' + new URLSearchParams(location.hash.split('?')[1]).get('id') + '">'
     + '<div>Property <span id="property"></span></div><div>Accounting period <span id="period"></span></div>'
     + tick('AccountingPeriodUseForAll', 'Use for all', C.useForAll) + tick('DateRangeUseForAll', 'Use for all', C.useForAll)
-    + '<input id="DefaultDateRange_StartDate" name="StartDate" value="' + C.remembered.start + '">'
-    + '<input id="DefaultDateRange_EndDate" name="EndDate" value="' + C.remembered.end + '">'
+    + '<input id="DefaultDateRange_StartDate" name="DefaultDateRange.StartDate" value="' + C.remembered.start + '">'
+    + '<input id="DefaultDateRange_EndDate" name="DefaultDateRange.EndDate" value="' + C.remembered.end + '">'
     + '<table><tbody id="rows"></tbody></table>'
     + tick('ExportOnSeparateExcelTabs', 'Output to excel spreadsheet(s)', C.boxesTicked)
     + tick('AddTimeStampToReportFileName', 'Add time stamp', C.boxesTicked)
     + tick('ExcelExportWithTransactionDetail', 'With transaction detail', C.boxesTicked)
     + '<button type="button" id="Save">OK</button></form>';
-  combo(document.getElementById('property'), 'PropertyOrGroupID', C.properties.map((p, i) => ['p' + i, p]), C.remembered.property);
+  combo(document.getElementById('property'), 'PropertyOrGroupID', C.properties.map((p, i) => ['p' + i, p]), C.remembered.property,
+    (text, changed) => { if (changed) loadPeriods(document.getElementById('PropertyOrGroupID').value); });
   const items = periods.map((p, i) => ['m' + i, p]);
-  combo(document.getElementById('period'), 'AccountingPeriodID', items, C.remembered.month, text => {
-    if (document.getElementById('AccountingPeriodUseForAll').checked)
-      C.rows.forEach((_, i) => ['AccountingPeriodID', 'AccountingPeriodTwoID'].forEach(f => setCombo(paramId(i, f), text)));
-    if (document.getElementById('DateRangeUseForAll').checked) {
-      const first = new Date('1 ' + text), y = first.getFullYear(), m = first.getMonth() + 1;
-      if (!C.frozen.includes('StartDate')) document.getElementById('DefaultDateRange_StartDate').value = pad(m) + '/01/' + y;
-      if (!C.frozen.includes('EndDate')) document.getElementById('DefaultDateRange_EndDate').value = pad(m) + '/' + new Date(y, m, 0).getDate() + '/' + y;
-    }
-  });
+  combo(document.getElementById('period'), 'AccountingPeriodID', items, C.remembered.month, copyPeriod);
   C.rows.forEach((name, i) => {
     const row = document.createElement('tr');
     row.innerHTML = '<td><input type="hidden" id="' + paramId(i, 'Type') + '" value="t' + i + '">' + esc(name) + '</td><td></td><td></td>';
     document.getElementById('rows').append(row);
-    combo(row.cells[1], paramId(i, 'AccountingPeriodID'), items, C.remembered.month);
-    combo(row.cells[2], paramId(i, 'AccountingPeriodTwoID'), items, C.remembered.month);
+    const name_ = f => 'ReportBatchParameters.ReportBatchCustomParameters[' + i + '].' + f;
+    combo(row.cells[1], paramId(i, 'AccountingPeriodID'), items, C.remembered.month, null, name_('AccountingPeriodID'));
+    combo(row.cells[2], paramId(i, 'AccountingPeriodTwoID'), items, C.remembered.month, null, name_('AccountingPeriodTwoID'));
     // only reports over a range show the second period
     if (!['Cash Flow Statement', 'General Ledger By Property'].includes(name)) row.cells[2].style.display = 'none';
   });
   document.getElementById('Save').onclick = async () => {
-    const chosen = id => { const s = document.getElementById(id); return s.options[s.selectedIndex].text; };
-    const value = id => document.getElementById(id).value;
-    const ticked = id => document.getElementById(id).checked;
-    const sent = {
-      batch: new URLSearchParams(location.hash.split('?')[1]).get('id'),
-      property: chosen('PropertyOrGroupID'), period: chosen('AccountingPeriodID'),
-      start: value('DefaultDateRange_StartDate'), end: value('DefaultDateRange_EndDate'),
-      reports: Object.fromEntries(C.rows.map((name, i) => [name, [chosen(paramId(i, 'AccountingPeriodID')), chosen(paramId(i, 'AccountingPeriodTwoID'))]])),
-      boxes: ['ExportOnSeparateExcelTabs', 'AddTimeStampToReportFileName', 'ExcelExportWithTransactionDetail'].map(ticked),
-    };
     balloonText('Your reports are being generated! I will let you know when they are finished.');
-    const answer = await fetch('/AsyncReports/RunReportBatch', {method: 'POST', body: JSON.stringify(sent)});
+    const fields = new URLSearchParams(new FormData(document.getElementById('ReportBatchForm')));
+    const answer = await fetch('/AsyncReports/RunReportBatch', {method: 'POST', body: fields});
     if (answer.ok) balloonText((await answer.json()).message);
   };
 }
@@ -155,8 +171,28 @@ draw();
 </script>"""
 
 
+def _periods():
+    """The 150 months of the period lists, newest first, as the page builds them."""
+    return [[f"m{i}", f"{date(2030 - i // 12, 12 - i % 12, 1):%B %Y}"] for i in range(150)]
+
+
 def link_message(href: str) -> str:
     return f'Your reports are finished! <a class="hide-advisor" target="_blank" href="{href}">Click here to download them.</a>'
+
+
+def _sent(config, fields) -> dict:
+    """The posted form in words, so that tests can say what was asked."""
+    text = dict(_periods())
+    names = dict((f"p{i}", name) for i, name in enumerate(config["properties"]))
+    one = lambda name: fields[name][0]
+    param = "ReportBatchParameters.ReportBatchCustomParameters[{}].{}".format
+    return {"batch": one("ReportBatch.ReportBatchID"), "property": names[one("PropertyOrGroupID")],
+            "period": text[one("AccountingPeriodID")],
+            "start": one("DefaultDateRange.StartDate"), "end": one("DefaultDateRange.EndDate"),
+            "reports": {name: [text[one(param(i, "AccountingPeriodID"))], text[one(param(i, "AccountingPeriodTwoID"))]]
+                        for i, name in enumerate(config["rows"])},
+            "boxes": ["true" in fields[box] for box in
+                      ("ExportOnSeparateExcelTabs", "AddTimeStampToReportFileName", "ExcelExportWithTransactionDetail")]}
 
 
 class Site:
@@ -180,10 +216,15 @@ class Site:
             "remembered": {"property": "The Village at Eastpointe Apartments", "month": "June 2025",
                            "start": "06/01/2025", "end": "06/30/2025"},
             "useForAll": False, "boxesTicked": True, "frozen": [], "opensOtherBatch": None, "oldLink": OLD_LINK,
+            "currentMonth": "December 2029", "holdPeriods": False,
         }
         self.sign_in = "ok"             # or "code": a code is asked for
         self.sign_in_posts = []
         self.runs = []                  # what each press of OK sent
+        self.period_requests = []
+        self.periods_answered = 0
+        self.answered_at_run = []       # how many period answers had gone out when each run arrived
+        self.periods_delay = 0.1
         self.answers = [("link", NEW_LINK)]   # ("link", href) | ("text", message) | ("error",) | ("hang",); the last repeats
         self.downloads = []             # the address of each download request
         self.files = [b""]              # what a download gets, in order; the last repeats; None is a server error
@@ -217,6 +258,14 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(body=SIGN_IN.format(note="").encode())
         if url.path == "/signed-in":
             return self._redirect("/#/Dashboard", headers=(("Set-Cookie", f"{SESSION}; Path=/"),))
+        if url.path == "/Reports/GetDisplayablePropertyAccountingPeriods" and self._signed_in():
+            site.period_requests.append(url.query)
+            time.sleep(site.periods_delay)
+            site.periods_answered += 1
+            try:
+                return self._send(body=json.dumps(_periods()).encode(), kind="application/json")
+            except OSError:  # the page was left meanwhile
+                return None
         if url.path == "/Documents/DownloadFolder":
             site.downloads.append(self.path)
             body = site.files.pop(0) if len(site.files) > 1 else site.files[0]
@@ -241,7 +290,8 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(body=b'<p>Enter the code we sent you.</p><form><input name="Code"></form>')
             return self._redirect(f"{site.app}/signed-in")
         if url.path == "/AsyncReports/RunReportBatch" and self._signed_in():
-            site.runs.append(json.loads(body))
+            site.answered_at_run.append(site.periods_answered)
+            site.runs.append(_sent(site.config, parse_qs(body, keep_blank_values=True)))
             answer = site.answers.pop(0) if len(site.answers) > 1 else site.answers[0]
             time.sleep(1.0 if answer[0] == "hang" else site.delay)
             if answer[0] == "error":
