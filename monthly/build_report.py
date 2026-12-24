@@ -16,8 +16,9 @@ Inputs (files or folders, any order; each file's type is detected from its conte
 
 How it works: every sheet is read with openpyxl (values only, formulas' cached results),
 embedded as JSON in templates/report_template.html, and the page's own JavaScript does
-the detection, parsing, calculations and rendering. That JavaScript is the exact code of the
-interactive Property Report Viewer, so the generated file looks and behaves the same
+the detection, parsing, calculations (engine.js, put into the page) and rendering. That
+JavaScript is the exact code of the interactive Property Report Viewer, so the generated file
+looks and behaves the same
 (tabs, charts, notes, filters, Excel/PDF export, property/month switcher).
 Source files are opened read-only and never modified.
 """
@@ -39,8 +40,15 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("openpyxl is required: pip install -r requirements.txt")
 
+if __package__:
+    from .state import script_json, set_state
+else:  # run as a script
+    from state import script_json, set_state
+
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "templates" / "report_template.html"
+ENGINE = HERE / "engine.js"
+ENGINE_PLACEHOLDER = "/*ENGINE-JS*/"
 PLACEHOLDER = '<script id="embedded-data" type="application/json">null</script>'
 EXTS = {".xlsx", ".xlsm", ".csv"}
 
@@ -245,7 +253,8 @@ def key_figures(kind: str, rows) -> dict:
 
 
 # ----------------------------------------------------------------------------- main
-def build(inputs: list[str], output: str, quiet=False) -> dict:
+def build(inputs: list[str], output: str, quiet=False, state: dict | None = None) -> dict:
+    """Write the report. With a state the report carries it; without one it stands alone."""
     files = collect(inputs)
     if not files:
         sys.exit("No .xlsx/.xlsm/.csv files found in the inputs.")
@@ -269,15 +278,17 @@ def build(inputs: list[str], output: str, quiet=False) -> dict:
         found.append((f.name, kinds))
 
     html = TEMPLATE.read_text(encoding="utf-8")
-    if PLACEHOLDER not in html:
-        sys.exit("Template is missing the embedded-data placeholder.")
+    if PLACEHOLDER not in html or ENGINE_PLACEHOLDER not in html:
+        sys.exit("Template is missing the embedded-data or engine placeholder.")
+    html = html.replace(ENGINE_PLACEHOLDER, ENGINE.read_text(encoding="utf-8"))
     payload = {"workbooks": workbooks, "reset": True,
                "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
-    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    page = html.replace(PLACEHOLDER, f'<script id="embedded-data" type="application/json">{data}</script>')
+    page = html.replace(PLACEHOLDER, f'<script id="embedded-data" type="application/json">{script_json(payload)}</script>')
     doc = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
            f'</head><body style="margin:0">{page}</body></html>')
+    if state is not None:
+        doc = set_state(doc, state)
     Path(output).write_text(doc, encoding="utf-8")
 
     visible = {k for _, ks in found for k, _, hid in ks if not hid}
