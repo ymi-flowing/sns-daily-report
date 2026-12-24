@@ -355,6 +355,15 @@ class ReportPageTest(BrowserTest):
         self.assertEqual(got.value.path().read_bytes(), b"PK-made-up")
         self.assertEqual([c["query"] for c in self.calls], [{"run": "run-1", "file": f, "download": "1"} for f in ("zip", "t12")])
 
+    def test_a_download_without_a_name_gets_one(self):
+        self.answer("/api/monthly_report", Answer(body=b"made up"))
+        page = self.draft()
+        for item, ending in (("Everything (.zip)", "zip"), ("Report (HTML)", "html"), ("Delinquency", "xlsx")):
+            page.click("#download")
+            with page.expect_download() as got:
+                page.click(f"#download-menu >> text={item}")
+            self.assertRegex(got.value.suggested_filename, rf"^49th St Apartments .*2026-09.*\.{ending}$")
+
     # ---- the state decides, not the browser
     def test_own_state_wins_over_browser_storage(self):
         page = self.draft({"storage": OLD_STORAGE}, notes={"6500-0150": "From the state"})

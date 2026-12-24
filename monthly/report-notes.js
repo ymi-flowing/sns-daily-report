@@ -47,7 +47,7 @@ const sideKey=()=>side&&side.key;
 function openNote(key,opener){
   closeSide(false);
   side={key,opener}; const note=noteOf(key), waiting=unsaved.get(key), editable=canEdit(), code=/^cf:/.test(key)?"":key;
-  const why=page.finalizing?"The report is being saved as final.":REPORT.version?"This report is final, so notes can't be changed.":"Notes can only be changed in Monthly Reports.";
+  const why=()=>page.finalizing?"The report is being saved as final.":REPORT.version?"This report is final, so notes can't be changed.":"Notes can only be changed in Monthly Reports.";
   const panel=document.createElement("aside"); panel.id="side"; panel.className="side"; panel.tabIndex=-1; panel.setAttribute("role","dialog"); panel.setAttribute("aria-labelledby","side-title");
   put(panel,h`<div class="acts" style="flex-wrap:nowrap;align-items:flex-start;margin:0"><div class="grow"><h2 id="side-title">${accountTitle(key)}</h2><p class="mut">${[code,longMonth(ctx.period)].filter(Boolean).join(", ")}</p></div>
       <button type="button" class="btn sm sq" data-do="close-side" aria-label="Close" title="Close">${icon("close")}</button></div>
@@ -55,7 +55,7 @@ function openNote(key,opener){
     ${editable?h`<div class="acts"><button type="button" class="btn sm pri" id="note-save" data-do="save-note">Save note</button><span class="status" id="note-status" role="status"></span>
         <button type="button" class="link" id="note-retry" data-do="save-note">Retry</button><button type="button" class="link" id="note-undo" data-do="undo-note">Undo my change</button>
         <button type="button" class="link" id="note-ledger" data-do="ledger-note">Use the General Ledger note</button></div>
-      <p class="error" id="note-error"></p><div class="notice warn" id="note-clash" role="alert" hidden></div>`:h`<p class="mut" style="margin-top:8px">${why}</p>`}
+      <p class="error" id="note-error"></p><div class="notice warn" id="note-clash" role="alert" hidden></div>`:h`<p class="mut" style="margin-top:8px">${why()}</p>`}
     ${note.lines.length?h`<h3>General Ledger lines</h3><table><thead><tr>${col("Date")}${col("Vendor","l")}${col("Description","l")}${col("Amount")}</tr></thead>
       <tbody>${note.lines.map(t=>h`<tr><td>${t.date}</td><td class="l">${t.vendor}</td><td class="l">${t.desc}</td><td>${money(t.net,true)}</td></tr>`)}</tbody></table>`:""}`);
   document.body.append(panel);

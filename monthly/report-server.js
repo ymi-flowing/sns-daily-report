@@ -53,7 +53,7 @@ async function fetchFile(what){
   await saves;   // a note that is being saved belongs in the file
   const answer=await request(`${reportAddress()}&file=${what}&download=1`,null,120), named=answer.headers.get("Content-Disposition")||"";
   const encoded=named.match(/filename\*=UTF-8''([^;]+)/i), plain=named.match(/filename="?([^";]+)"?/i);
-  await saveFile(encoded?decodeURIComponent(encoded[1]):plain?plain[1]:`${ctx.name} ${REPORT.month} ${what}`,await answer.blob());
+  await saveFile(encoded?decodeURIComponent(encoded[1]):plain?plain[1]:`${ctx.name} - ${KINDS[what]?KINDS[what].name:"Report"} ${REPORT.month}.${{zip:"zip",report:"html"}[what]||"xlsx"}`,await answer.blob());
 }
 ACTIONS.download=async el=>{
   const what=el.dataset.what, button=$("#download"); if(button.disabled)return;
