@@ -59,9 +59,7 @@ def _answer(data: bytes, content_type: str, accept: str, name: str | None = None
             data = gzip.compress(data, 6, mtime=0)
             headers["Content-Encoding"] = "gzip"
     if name:
-        plain = re.sub(r'[^ -~]|["\\]', "_", name)
-        headers["Content-Disposition"] = (f'attachment; filename="{plain}"; '
-                                          f"filename*=UTF-8''{urllib.parse.quote(name, safe='')}")
+        headers["Content-Disposition"] = web.attachment(name)
     if len(data) > web.MAX_BODY:
         raise HttpError(413, TOO_LARGE)
     return 200, data, headers

@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import runs, web
 from .build_report import TooManyCells, TooMuchText, detect, read_upload
 from .github_store import DataStore, StorageError, json_file
-from .reports import MONTH, WORKERS
+from .reports import MONTH, WORKERS, XLSX
 from .state import _same, _text, file_bytes, only_property, read_object, script_json, settings_path
 from .web import HttpError
 
@@ -549,8 +549,29 @@ def read_setup(store: DataStore) -> dict:
             "workbooks": {"eq": eq and eq["workbook"], "capex": {year: k["workbook"] for year, k in capex.items()}}}
 
 
-def answer_setup(store: DataStore, accept: str):
-    """The answer to GET, compressed if the Accept-Encoding header allows it."""
+def _download(store: DataStore, query: dict):
+    """The .xlsx in use, byte for byte as it was uploaded, under its own name."""
+    kind, year = query.get("file"), query.get("year")
+    if kind == "eq" and set(query) == {"file"}:
+        stem, missing = _stem(kind, None), "There is no EQ file yet."
+    elif kind == "capex" and set(query) == {"file", "year"} and YEAR.fullmatch(year):
+        stem, missing = _stem(kind, int(year)), f"There is no {year} budget yet."
+    else:
+        raise _bad(UNREADABLE)
+    read = store.reader()
+    kept = _saved(read, stem)
+    if kept is None:
+        raise HttpError(404, missing)
+    content = read(f"{stem}.xlsx")
+    if content is None:  # the copy is there, so the file should be
+        raise StorageError()
+    return 200, content, {"Content-Type": XLSX, "Content-Disposition": web.attachment(kept["file"])}
+
+
+def answer_get(store: DataStore, query: dict, accept: str):
+    """A GET: one file to download, or with no parameters what the page shows, compressed if accepted."""
+    if query:
+        return _download(store, query)
     body, headers = read_setup(store), {"Vary": "Accept-Encoding"}
     if not web.takes_gzip(accept):
         return 200, body, headers

@@ -13,6 +13,7 @@ import shutil
 import tempfile
 import time
 import unittest
+import urllib.parse
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -600,6 +601,47 @@ class Reading(SetupTest):
         self.assertEqual(self.upload("eq", eq_bytes())[0], 503)
         self.assertEqual(self.upload("eq", eq_bytes(), confirm=True)[0], 503)
         self.assertEqual(self.settings({}, {})[0], 503)
+
+
+class Downloading(SetupTest):
+    def download(self, query, **headers):
+        return self.call(self.port, "GET", f"/api/monthly_setup?{query}", headers={**self.cookie, **headers})
+
+    def test_the_file_in_use_comes_back_as_it_was_uploaded_under_its_name(self):
+        eq, budget = eq_bytes(), capex_bytes()
+        name = 'EQ "Unit" \u05e9\u05dc\u05d5\u05dd.xlsx'
+        self.saved("eq", eq_bytes(9))
+        self.saved("eq", eq, file=name)
+        self.saved("capex", budget, year=2027, file="budget.xlsx")
+        for query, content, stored in (("file=eq", eq, name), ("file=capex&year=2027", budget, "budget.xlsx")):
+            status, headers, body = self.download(query, **{"Accept-Encoding": "gzip"})
+            self.assertEqual((status, body, headers["Content-Encoding"]), (200, content, None))
+            self.assertEqual(headers["Content-Type"],
+                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            plain = re.sub(r'[^ -~]|["\\]', "_", stored)
+            self.assertEqual(headers["Content-Disposition"],
+                             f'attachment; filename="{plain}"; filename*=UTF-8\'\'{urllib.parse.quote(stored, safe="")}')
+
+    def test_a_file_that_was_never_uploaded_is_404(self):
+        self.assertEqual(self.download("file=eq")[::2], (404, {"error": "There is no EQ file yet."}))
+        self.saved("capex", capex_bytes(), year=2026)
+        self.assertEqual(self.download("file=capex&year=2027")[::2], (404, {"error": "There is no 2027 budget yet."}))
+
+    def test_wrong_parameters_are_400(self):
+        for query in ("file=other", "file=", "year=2027", "file=capex", "file=capex&year=2019", "file=capex&year=02027",
+                      "file=capex&year=x", "file=eq&year=2027", "file=eq&more=1"):
+            with self.subTest(query=query):
+                self.assertEqual(self.download(query)[0], 400)
+
+    def test_a_listed_file_that_cannot_be_read_is_503(self):
+        self.saved("eq", eq_bytes())
+        for name in ("eq-unit.xlsx", "eq-unit.json"):
+            self.fake.moved = {f"/repos/{REPO}/contents/setup/{name}": f"/repos/{REPO}/contents/nothing"}
+            self.assertEqual(self.download("file=eq")[0], 503, name)
+
+    def test_it_needs_a_signed_in_person(self):
+        self.saved("eq", eq_bytes())
+        self.assertEqual(self.call(self.port, "GET", "/api/monthly_setup?file=eq")[0], 401)
 
 
 class UntilTheReport(SetupTest):

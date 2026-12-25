@@ -112,6 +112,12 @@ def takes_gzip(accept: str) -> bool:
     return False
 
 
+def attachment(name: str) -> str:
+    """The Content-Disposition value of a download with this file name, in plain and in UTF-8 form."""
+    plain = re.sub(r'[^ -~]|["\\]', "_", name)
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{urllib.parse.quote(name, safe='')}"
+
+
 def _error_page(message: str) -> bytes:
     return f"""<!doctype html>
 <html lang="en">

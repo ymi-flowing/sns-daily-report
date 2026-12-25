@@ -3,6 +3,7 @@ Vercel Serverless Function - the Setup page: the EQ file, the CapEx budgets and 
 
 Endpoint: /api/monthly_setup
   GET                                  -> {files, settings, workbooks}
+  GET ?file=eq, ?file=capex&year=YYYY  -> the .xlsx in use, as it was uploaded
   POST {kind, year, file, data}        -> {workbook, found, lost, replaces, seen}; nothing is saved
   POST the same, {confirm: true, seen} -> the same and saved: true; 409 with a new preview if something
                                           changed since
@@ -23,7 +24,7 @@ from monthly.github_store import DataStore
 
 class handler(web.MonthlyHandler):
     def get(self, query):
-        return setup_data.answer_setup(DataStore(runs.github()), self.headers.get("Accept-Encoding", ""))
+        return setup_data.answer_get(DataStore(runs.github()), query, self.headers.get("Accept-Encoding", ""))
 
     def post(self, body):
         return 200, setup_data.save(DataStore(runs.github()), body), {}
