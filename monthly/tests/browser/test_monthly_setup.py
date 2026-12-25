@@ -1,7 +1,6 @@
 """Setup and the settings of one property, against the real function and the imitation of GitHub. All data is made up.
 
-The answers of the function that this branch does not have yet are faked: `files` after a save, which tells the page of
-a newer upload (test_a_newer_file_is_noticed, test_a_save_that_meets_an_upload).
+One answer is faked, in test_a_newer_file_is_noticed: the `files` after a save, which tell the page of a newer upload.
 """
 import json
 import re
