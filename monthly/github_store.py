@@ -1,0 +1,175 @@
+"""Files on the data branch and calls to GitHub's REST API. Standard library only.
+
+A GitHub object makes the calls. A DataStore reads and writes the files of one branch through it;
+make one per request. Every failure is a StorageError; its status is GitHub's answer, or None.
+"""
+from __future__ import annotations
+
+import base64
+import http.client
+import json
+import os
+import random
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+REPO = "ymi-flowing/sns-daily-report"
+API = "https://api.github.com"
+TIMEOUT, RAW_TIMEOUT = 15, 60  # seconds
+TRIES = 5
+UNREACHABLE = "Could not reach storage"
+NO_BRANCH = "The data branch does not exist yet"
+AUTHOR = {"name": "Monthly Reports", "email": "actions@github.com"}
+BRANCH_FILES = {
+    "README.md": b"# Monthly Reports data\n\nWritten by the Monthly Reports app. Do not edit by hand.\n",
+    "vercel.json": b'{"git": {"deploymentEnabled": false}}\n',
+}
+
+
+class StorageError(Exception):
+    def __init__(self, message: str = UNREACHABLE, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
+class _Redirects(urllib.request.HTTPRedirectHandler):
+    """Follow redirects, and keep the token from any other host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl)[:2] != urllib.parse.urlsplit(req.full_url)[:2]:
+            new.remove_header("Authorization")
+        return new
+
+
+class GitHub:
+    def __init__(self, token: str, api: str | None = None):
+        self.api = (api or os.environ.get("GITHUB_API_URL") or API).rstrip("/")
+        self._token = token
+        self._opener = urllib.request.build_opener(_Redirects)
+
+    def request(self, method: str, path: str, body: dict | None = None, raw: bool = False):
+        """The parsed answer (None if it is empty), or its bytes with raw=True."""
+        headers = {
+            "Authorization": f"Bearer {self._token}",
+            # only file contents have a raw form; other downloads want the usual type
+            "Accept": "application/vnd.github.raw+json" if raw and "/contents/" in path else "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "Monthly-Reports",
+        }
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        try:
+            req = urllib.request.Request(self.api + path, data=data, headers=headers, method=method)
+            with self._opener.open(req, timeout=RAW_TIMEOUT if raw else TIMEOUT) as answer:
+                content = answer.read()
+            if raw:
+                return content
+            return json.loads(content) if content else None
+        # "from None": the causes name the address, and it must not reach a log
+        except urllib.error.HTTPError as e:
+            e.close()
+            raise StorageError(status=e.code) from None
+        except (OSError, http.client.HTTPException, ValueError):
+            raise StorageError() from None
+
+
+class DataStore:
+    """The files of a branch, all read at the same commit until commit() or refresh()."""
+
+    def __init__(self, gh: GitHub, branch: str = "monthly-data"):
+        self.gh = gh
+        self.branch = branch
+        self._at: str | None = None
+
+    def refresh(self) -> None:
+        self._at = None
+
+    def read(self, path: str) -> bytes | None:
+        """The file, or None if it or the branch is missing."""
+        if self._at is None:
+            self._at = self._head()
+        return None if self._at is None else self._read_at(self._at, path)
+
+    def read_json(self, path: str, default):
+        data = self.read(path)
+        return default if data is None else json.loads(data)
+
+    def ensure_branch(self) -> None:
+        """Make the branch, with no history shared with the code. Run by hand at go-live."""
+        if self._head() is not None:
+            return
+        commit = self._make_commit("Start the data branch", self._make_tree(BRANCH_FILES), [])
+        self._git("POST", "refs", {"ref": f"refs/heads/{self.branch}", "sha": commit})
+
+    def commit(self, message: str, change) -> str:
+        """Write what change(read) returns, {path: bytes, or None to delete}, as one commit.
+
+        read(path) reads at the commit being built on. If the branch moves meanwhile, change is
+        called again, so it must work from what it reads. Returns the commit the files are in.
+        """
+        self.refresh()
+        for attempt in range(TRIES):
+            if attempt:
+                time.sleep(random.uniform(0.05, 0.2) * attempt)
+            parent = self._head()
+            if parent is None:
+                raise StorageError(NO_BRANCH)
+
+            def read(path, at=parent):
+                return self._read_at(at, path)
+
+            # GitHub refuses a tree that deletes a file it does not have
+            files = {path: data for path, data in change(read).items() if data is not None or read(path) is not None}
+            if not files:
+                self._at = parent
+                return parent
+            tree = self._make_tree(files, base=self._git("GET", f"commits/{parent}")["tree"]["sha"])
+            new = self._make_commit(message, tree, [parent])
+            try:
+                self._git("PATCH", f"refs/heads/{self.branch}", {"sha": new, "force": False})
+            except StorageError as e:
+                if e.status not in (409, 422):
+                    raise
+                continue  # the branch moved
+            self._at = new
+            return new
+        raise StorageError()
+
+    def _git(self, method: str, what: str, body: dict | None = None):
+        return self.gh.request(method, f"/repos/{REPO}/git/{what}", body)
+
+    def _head(self) -> str | None:
+        try:
+            return self._git("GET", f"ref/heads/{self.branch}")["object"]["sha"]
+        except StorageError as e:
+            if e.status == 404:
+                return None
+            raise
+
+    def _read_at(self, commit: str, path: str) -> bytes | None:
+        try:
+            return self.gh.request("GET", f"/repos/{REPO}/contents/{urllib.parse.quote(path)}?ref={commit}", raw=True)
+        except StorageError as e:
+            if e.status == 404:
+                return None
+            raise
+
+    def _make_tree(self, files: dict, base: str | None = None) -> str:
+        entries = []
+        for path, data in files.items():
+            sha = None
+            if data is not None:
+                blob = {"content": base64.b64encode(data).decode("ascii"), "encoding": "base64"}
+                sha = self._git("POST", "blobs", blob)["sha"]
+            entries.append({"path": path, "mode": "100644", "type": "blob", "sha": sha})
+        body = {"tree": entries} if base is None else {"base_tree": base, "tree": entries}
+        return self._git("POST", "trees", body)["sha"]
+
+    def _make_commit(self, message: str, tree: str, parents: list[str]) -> str:
+        body = {"message": message, "tree": tree, "parents": parents, "author": AUTHOR}
+        return self._git("POST", "commits", body)["sha"]
