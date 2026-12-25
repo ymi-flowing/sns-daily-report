@@ -10,7 +10,8 @@ Workflow runs: a dispatch shows up in the list of runs after run_delay seconds; 
 that is there at once. step(run, name), finish(run), fail(run, name) move it along.
 attach_draft(run, files), attach_failure(run, error) and attach(run, name, files, days) give it
 artifacts; expire(artifact) ends one. A run that has not started is "queued", or "pending" after
-hold(run) (kept back by its concurrency group); neither has a job yet, as on GitHub.
+hold(run) (kept back by its concurrency group); neither has a job yet, as on GitHub. cancel(run), or a
+POST to its cancel address, ends a run; one that had not started never gets a job.
 
 Trouble: fail_next(n, status), delay (seconds before each answer), on_next(method, part, action)
 runs action just before the next such call is handled, moved[path] redirects on the same host,
@@ -178,6 +179,15 @@ class FakeGitHub:
             result = conclusion if i == at else "success" if i < at or step["name"] in anyway else "skipped"
             step["status"], step["conclusion"] = "completed", result
         self._end(run_id, "completed", conclusion)
+
+    def cancel(self, run_id: int) -> None:
+        run = self.runs[run_id]
+        if run["json"]["status"] in ("queued", "pending"):
+            run["no_job"] = True
+            self._end(run_id, "completed", "cancelled")
+        else:
+            at = next((s["name"] for s in run["steps"] if s["status"] == "in_progress"), STEPS[0])
+            self.fail(run_id, at, "cancelled")
 
     def attach(self, run_id: int, name: str, files: dict[str, bytes], days: int = 30) -> int:
         buffer = io.BytesIO()
@@ -408,7 +418,7 @@ class FakeGitHub:
     def get_jobs(self, query, body, run_id):
         run = self._run(run_id)
         status, conclusion = run["json"]["status"], run["json"]["conclusion"]
-        if status in ("queued", "pending"):  # GitHub has not made the job yet
+        if status in ("queued", "pending") or run.get("no_job"):  # GitHub has not made the job
             return 200, {"total_count": 0, "jobs": []}
         started, updated = run["json"]["run_started_at"], run["json"]["updated_at"]
         own = [{"name": n, "status": "completed", "conclusion": "success"}
@@ -422,6 +432,12 @@ class FakeGitHub:
                "conclusion": conclusion, "started_at": started, "completed_at": updated if conclusion else None,
                "steps": steps}
         return 200, {"total_count": 1, "jobs": [job]}
+
+    def post_cancel(self, query, body, run_id):
+        if self._run(run_id)["json"]["status"] == "completed":
+            raise Refused(409, "Cannot cancel a workflow run that is completed")
+        self.cancel(int(run_id))
+        return 202, {}
 
     def get_run_artifacts(self, query, body, run_id):
         self._run(run_id)
@@ -453,6 +469,7 @@ class FakeGitHub:
         ("GET", r"/actions/runs", get_runs),
         ("GET", r"/actions/runs/(\d+)", get_run),
         ("GET", r"/actions/runs/(\d+)/jobs", get_jobs),
+        ("POST", r"/actions/runs/(\d+)/cancel", post_cancel),
         ("GET", r"/actions/runs/(\d+)/artifacts", get_run_artifacts),
         ("GET", r"/actions/artifacts/(\d+)", get_artifact),
         ("GET", r"/actions/artifacts/(\d+)/zip", get_zip),
