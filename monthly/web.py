@@ -103,6 +103,15 @@ def sign_in(given, now: float) -> str:
     return issue_cookie(now)
 
 
+def takes_gzip(accept: str) -> bool:
+    """Whether the Accept-Encoding header allows a gzip answer."""
+    for part in accept.split(","):
+        name, *params = part.split(";")
+        if name.strip().lower() == "gzip":
+            return not any(re.fullmatch(r"\s*q\s*=\s*0(\.0*)?\s*", p) for p in params)
+    return False
+
+
 def _error_page(message: str) -> bytes:
     return f"""<!doctype html>
 <html lang="en">
