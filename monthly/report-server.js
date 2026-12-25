@@ -69,7 +69,7 @@ function drawFinal(){
   const list=warnings(), kinds=SOURCES.filter(k=>data[k]).length;
   put($("#final"),h`<form id="final-form"><h2 id="final-title">Save as the final report?</h2><p>It goes to History with your notes and the ${kinds} ResMan files.</p>
     ${list.length?h`<div class="notice warn">${icon("alert")}<ul>${list.map(w=>h`<li>${w}</li>`)}</ul></div>`:""}
-    <div id="final-blocked"></div><label class="lab" for="final-name">Your name</label><input class="inp" id="final-name" value="${finalName}" autocomplete="name" maxlength="80" required>
+    <div id="final-blocked"></div><label class="lab" for="final-name">Your name</label><input class="inp" id="final-name" value="${finalName}" autocomplete="name" maxlength="60" required>
     <p class="error" id="final-error" role="alert"></p><button class="btn pri" id="final-save">Save as final</button></form>`);
   drawFinalState();
 }

@@ -16,11 +16,13 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 REPO = "ymi-flowing/sns-daily-report"
 API = "https://api.github.com"
 TIMEOUT, RAW_TIMEOUT = 15, 60  # seconds
 TRIES = 5
+UPLOADS = 4  # files sent side by side
 UNREACHABLE = "Could not reach storage"
 NO_BRANCH = "The data branch does not exist yet"
 AUTHOR = {"name": "Monthly Reports", "email": "actions@github.com"}
@@ -147,11 +149,12 @@ class DataStore:
         commit = self._make_commit("Start the data branch", self._make_tree(BRANCH_FILES)[0], [])
         self._git("POST", "refs", {"ref": f"refs/heads/{self.branch}", "sha": commit})
 
-    def commit(self, message: str, change) -> str:
+    def commit(self, message, change) -> str:
         """Write what change(read) returns, {path: bytes, or None to delete}, as one commit.
 
         read(path) reads at the commit being built on. If the branch moves meanwhile, change is
-        called again, so it must work from what it reads. Returns the commit the files are in.
+        called again, so it must work from what it reads. message is text, or a function that gives it
+        once change has run. Returns the commit the files are in.
         """
         self.refresh()
         for attempt in range(TRIES):
@@ -167,7 +170,7 @@ class DataStore:
                 self._at = parent
                 return parent
             tree, blobs = self._make_tree(files, base=self._tree_of(parent))
-            new = self._make_commit(message, tree, [parent])
+            new = self._make_commit(message() if callable(message) else message, tree, [parent])
             try:
                 self._git("PATCH", f"refs/heads/{self.branch}", {"sha": new, "force": False})
             except StorageError as e:
@@ -263,13 +266,15 @@ class DataStore:
 
     def _make_tree(self, files: dict, base: str | None = None) -> tuple[str, dict]:
         """(the tree's id, {path: the id of its blob, or None for a file deleted})."""
-        entries = []
-        for path, data in files.items():
-            sha = None
-            if data is not None:
-                blob = {"content": base64.b64encode(data).decode("ascii"), "encoding": "base64"}
-                sha = self._sha("POST", "blobs", blob, "sha")
-            entries.append({"path": path, "mode": "100644", "type": "blob", "sha": sha})
+        def upload(data):
+            if data is None:
+                return None
+            blob = {"content": base64.b64encode(data).decode("ascii"), "encoding": "base64"}
+            return self._sha("POST", "blobs", blob, "sha")
+
+        with ThreadPoolExecutor(UPLOADS) as pool:
+            shas = list(pool.map(upload, files.values()))
+        entries = [{"path": path, "mode": "100644", "type": "blob", "sha": sha} for path, sha in zip(files, shas)]
         body = {"tree": entries} if base is None else {"base_tree": base, "tree": entries}
         return self._sha("POST", "trees", body, "sha"), {entry["path"]: entry["sha"] for entry in entries}
 

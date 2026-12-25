@@ -131,14 +131,17 @@ def read_parts(read, prop: Property, month: str) -> dict:
             "capex": budget and {"year": int(month[:4]), **budget}}
 
 
-def load_state(store, meta: dict, mode: str) -> dict:
-    """The state of the report a run built, as things are stored now. meta is the run's meta.json."""
+def load_state(store, meta: dict, mode: str, read=None) -> dict:
+    """The state of the report a run built, as things are stored now. meta is the run's meta.json.
+
+    read(path), if given, is used in place of the store's files: those of a commit being built on.
+    """
     prop = load_properties()[meta["code"]]
     state = {"mode": mode,
              "property": {"code": prop.code, "name": prop.name, "region": prop.region, "eqName": prop.eq_name,
                           "capexColumn": prop.capex_column},
              "month": meta["month"], "run": str(meta["run"]), "version": None, "finalBy": None, "finalAt": None,
-             "warnings": list(meta.get("warnings") or []), **read_parts(store.reader(), prop, meta["month"])}
+             "warnings": list(meta.get("warnings") or []), **read_parts(read or store.reader(), prop, meta["month"])}
     state["rev"] = state_rev(state)
     return state
 

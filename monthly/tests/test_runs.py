@@ -37,6 +37,7 @@ class RunsTest(WebTest):
         self.patch(mock.patch.dict(os.environ, {"GITHUB_TOKEN": self.fake.token, "GITHUB_API_URL": self.fake.url}))
         self.patch(mock.patch.object(runs, "WAIT", 2.0))
         self.patch(mock.patch.object(runs, "POLL", 0.02))
+        self.fake.push({"README.md": b"data\n"}, "monthly-data")
         self.gh = GitHub(self.fake.token, self.fake.url)
         self.port = self.serve(load_function("monthly_runs"))
         self.cookie = {"Cookie": cookie_at(time.time())}
@@ -211,7 +212,8 @@ class Rows(RunsTest):
         self.finals(self.final(1, ago(days=40)))
         self.fake.requests.clear()
         self.rows()
-        self.assertEqual(len(self.fake.requests), 3, [r.path for r in self.fake.requests])  # list, branch, file
+        # the runs; then the branch, its commit and list of files (the confirming reader), and the index
+        self.assertEqual(len(self.fake.requests), 5, [r.path for r in self.fake.requests])
 
     def test_reads_up_to_300_runs_of_the_last_30_days(self):
         oldest = self.fake.add_run("EAST", self.month, created_at=ago(days=20))
@@ -229,6 +231,12 @@ class Rows(RunsTest):
     def test_a_stored_index_that_cannot_be_read_is_503(self):
         self.fake.push({"finals/index.json": b'{"finals": [{}]}'}, "monthly-data")
         self.assertEqual(self.get()[0], 503)
+
+    def test_one_stray_404_on_the_index_is_503_not_a_month_without_finals(self):
+        self.finals(self.final(1, ago(hours=1)))
+        self.fake.on_next("GET", "/contents/finals/index.json", lambda: self.fake.fail_next(1, 404))
+        self.assertEqual(self.get()[0], 503)
+        self.assertEqual(self.rows()["TV"]["status"], "final")
 
 
 class Start(RunsTest):

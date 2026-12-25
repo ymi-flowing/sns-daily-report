@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from monthly import runs
+from monthly import reports, runs
 from monthly.state import state_rev
 from monthly.tests.fake_github import FakeGitHub
 from monthly.tests.web_base import HEADER, WebTest, cookie_at, load_function
@@ -181,13 +181,15 @@ class Opening(ReportTest):
 
     def test_the_page_may_load_only_what_it_needs(self):
         code = (Path(__file__).resolve().parents[1] / "report-export.js").read_text(encoding="utf-8")
+        allowed = [reports.CDN + name for name in reports.LIBRARIES]  # today's, and those of older finals
         cdn = re.search(r'const CDN="([^"]+)"', code)[1]
         libraries = [cdn + src for src in re.findall(r'src:"([^"]+)"', code)]
         self.assertEqual(len(libraries), 3)
+        self.assertLessEqual(set(libraries), set(allowed))
         for query in (f"run={self.draft()}", f"final={self.final()}"):
             policy = self.get(query)[1]["Content-Security-Policy"]
             self.assertEqual(dict(part.strip().split(" ", 1) for part in policy.split(";")), {
-                "default-src": "'none'", "script-src": " ".join(["'unsafe-inline'", *libraries]),
+                "default-src": "'none'", "script-src": " ".join(["'unsafe-inline'", *allowed]),
                 "style-src": "'unsafe-inline'", "img-src": "data: blob:", "connect-src": "'self'",
                 "frame-ancestors": "'none'", "base-uri": "'none'", "form-action": "'self'"})
 

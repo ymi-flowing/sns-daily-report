@@ -26,8 +26,8 @@ NOTE = "Compressor and two capacitors"
 
 
 def app():
-    """One server for both functions, as the site has: the page calls them on its own address."""
-    functions = {name: load_function(f"monthly_{name}") for name in ("report", "notes")}
+    """One server for the functions, as the site has: the page calls them on its own address."""
+    functions = {name: load_function(f"monthly_{name}") for name in ("report", "notes", "final")}
 
     def function(request):
         return functions[request.path.split("?")[0].removeprefix("/api/monthly_")]
@@ -78,7 +78,8 @@ class ReportFlowTest(BrowserTest, WebTest):
                                               "eqName": PROP.eq_name, "capexColumn": PROP.capex_column},
                  "month": samples.MONTH, "run": str(run), "warnings": [], "notes": {}, "settings": {},
                  "capexHistory": {}, "eq": None, "capex": None}
-        meta = {"code": PROP.code, "month": samples.MONTH, "run": str(run), "warnings": [], "capex": {"1750-0010": 2100}}
+        meta = {"code": PROP.code, "month": samples.MONTH, "run": str(run), "warnings": [], "capex": {"1750-0010": 2100},
+                "figures": {"noi": 1000, "net_income": 500, "occupancy": 0.9, "delinquency": 40}}
         saved = {"report.html": built(self.tmp, self.files.values(), blank).encode(), "meta.json": json.dumps(meta).encode()}
         saved.update({f"source/{kind}.xlsx": path.read_bytes() for kind, path in self.files.items()})
         self.fake.attach_draft(run, saved)
@@ -139,6 +140,31 @@ class ReportFlowTest(BrowserTest, WebTest):
         # the policy is in force: the page cannot call an address of another site
         self.assertEqual(page.evaluate("fetch('https://example.com/').then(()=>'sent',()=>'refused')"), "refused")
         self.assertIn("Content Security Policy", " ".join(said))
+
+    def test_mark_a_draft_final_and_open_it_again(self):
+        run = self.draft_on_github()
+        page = self.new_page()
+        page.context.add_cookies([{"name": "monthly_session", "value": cookie_at(time.time()).split("=", 1)[1],
+                                   "url": self.site}])
+        page.goto(f"{self.site}/api/monthly_report?run={run}")
+        self.open_note(page)
+        page.fill("#note-text", NOTE)
+        page.click("#note-save")
+        page.wait_for_selector("#note-status:has-text('Saved')")
+        page.click("[data-do=close-side]")
+        page.click("#mark-final")
+        page.fill("#final-name", "Dana")
+        page.click("#final-save")
+        page.wait_for_selector("#meta .chip.good")
+
+        page.goto(f"{self.site}/api/monthly_report?final={PROP.code}/{samples.MONTH}/v1")
+        page.wait_for_selector("#view > *")
+        self.assertRegex(page.inner_text("#meta .chip.good"), r"^Final v1, by Dana, [A-Z][a-z]{2} \d{1,2}, 20\d\d$")
+        self.assertEqual(page.locator("#mark-final").count(), 0)
+        self.open_note(page)
+        self.assertEqual((page.input_value("#note-text"), page.is_editable("#note-text")), (NOTE, False))
+        self.assertEqual(page.locator("#note-save").count(), 0)
+        self.assertIn("This report is final, so notes can't be changed.", page.inner_text("body"))
 
 
 if __name__ == "__main__":

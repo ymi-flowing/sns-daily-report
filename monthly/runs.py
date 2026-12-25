@@ -23,7 +23,7 @@ import zlib
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-from .github_store import REPO, DataStore, GitHub, StorageError
+from .github_store import REPO, DataStore, GitHub, StorageError, json_file
 from .properties import load_properties
 from .stopped import NAMES
 from .web import HttpError
@@ -367,7 +367,8 @@ def _time(text: str) -> dt.datetime:
 
 def _finals(gh: GitHub, month: str) -> dict[str, dict]:
     """The current final of each property for the month, by code."""
-    index = DataStore(gh).read_json("finals/index.json", {"finals": []})
+    # the confirming reader: one stray 404 must not show a month without its finals
+    index = json_file(DataStore(gh).reader(), "finals/index.json", {"finals": []})
     try:
         return {e["code"]: {"version": e["version"], "run": str(e["run"]), "at": e["finalAt"],
                             "when": _time(e["finalAt"])}
