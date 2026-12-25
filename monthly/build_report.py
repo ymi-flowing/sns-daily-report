@@ -26,6 +26,7 @@ import argparse
 import base64
 import csv
 import datetime as dt
+import io
 import json
 import re
 import sys
@@ -87,25 +88,50 @@ def _trim(rows):
     return out
 
 
-class TooManyCells(ValueError):
-    pass
-
-
-def read_xlsx(path: Path, max_cells: int | None = None) -> dict:
-    """Every sheet of the file. With max_cells, TooManyCells before any sheet larger than that is walked."""
+def read_xlsx(path: Path) -> dict:
     # read_only=False so hidden-tab state is available; data_only=True gives formula results.
     wb = openpyxl.load_workbook(path, data_only=True, read_only=False)
     sheets = []
     try:
-        # every place up to the furthest used cell is walked, so one stray cell far out costs the most
-        if max_cells is not None and sum(ws.max_row * ws.max_column for ws in wb.worksheets) > max_cells:
-            raise TooManyCells(path.name)
         for ws in wb.worksheets:
             rows = [[_cell(v) for v in row] for row in ws.iter_rows(min_row=1, min_col=1, values_only=True)]
             sheets.append({"name": ws.title, "hidden": ws.sheet_state != "visible", "rows": _trim(rows)})
     finally:
         wb.close()
     return {"file": path.name, "sheets": sheets}
+
+
+class TooManyCells(ValueError):
+    pass
+
+
+class TooMuchText(ValueError):
+    pass
+
+
+def read_upload(data: bytes, name: str, max_cells: int, max_text: int) -> dict:
+    """What read_xlsx gives, for a file from outside: read a row at a time, and given up as soon as
+    it has more cells or text than allowed. Merged ranges and sizes the file states are not used.
+    """
+    wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+    sheets, cells, text = [], 0, 0
+    try:
+        for ws in wb.worksheets:
+            ws.reset_dimensions()
+            rows = []
+            for row in ws.iter_rows(min_row=1, min_col=1, values_only=True):
+                cells += len(row) + 1  # an empty row costs something too
+                if cells > max_cells:
+                    raise TooManyCells(name)
+                values = [_cell(v) for v in row]
+                text += sum(len(v) for v in values if isinstance(v, str))
+                if text > max_text:
+                    raise TooMuchText(name)
+                rows.append(values)
+            sheets.append({"name": ws.title, "hidden": ws.sheet_state != "visible", "rows": _trim(rows)})
+    finally:
+        wb.close()
+    return {"file": name, "sheets": sheets}
 
 
 def _csv_value(s: str):

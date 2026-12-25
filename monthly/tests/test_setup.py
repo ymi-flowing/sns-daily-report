@@ -2,27 +2,35 @@
 against the imitation of GitHub. All data is made up.
 """
 import base64
+import datetime as dt
+import gzip
+import http.client
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
 import unittest
+import urllib.parse
 import zipfile
 from pathlib import Path
 from unittest import mock
 
 import openpyxl
+import openpyxl.styles
 
 from monthly import runs, setup_data
+from monthly.build_report import read_upload, read_xlsx
 from monthly.github_store import REPO
 from monthly.properties import load_properties
-from monthly.state import data_paths
+from monthly.state import data_paths, only_property
 from monthly.tests.fake_github import FakeGitHub
+from monthly.tests import make_sample_data
 from monthly.tests.make_sample_data import delinquency
 from monthly.tests.test_report_api import STATE_RE, PAGE, sources
-from monthly.tests.test_state import engine
+from monthly.tests.test_state import base_state, engine
 from monthly.tests.web_base import HEADER, WebTest, cookie_at, load_function
 
 DATA = "monthly-data"
@@ -54,6 +62,21 @@ def capex_bytes(amount=1200, columns=("49th", "East")) -> bytes:
                              ["Total Capex", *[amount] * len(columns)]]})
 
 
+def rewritten(content: bytes, member: str, change) -> bytes:
+    """The file with one of its parts changed by change(text)."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
+        for name in old.namelist():
+            data = old.read(name)
+            new.writestr(name, change(data.decode()).encode() if name == member else data)
+    return out.getvalue()
+
+
+def with_rows(rows: str) -> bytes:
+    """An EQ file whose sheet holds this XML after its own rows."""
+    return rewritten(eq_bytes(), "xl/worksheets/sheet1.xml", lambda xml: xml.replace("</sheetData>", rows + "</sheetData>"))
+
+
 def with_member(content: bytes, name: str, data: bytes, method=zipfile.ZIP_DEFLATED) -> bytes:
     out = io.BytesIO(content)
     with zipfile.ZipFile(out, "a") as archive:
@@ -81,14 +104,22 @@ class SetupTest(WebTest):
         status, _, answer = self.call(self.port, "POST", "/api/monthly_setup", body, {**self.cookie, **HEADER})
         return status, answer
 
-    def upload(self, kind, content, confirm=False, year=None, file="made-up.xlsx"):
+    def upload(self, kind, content, confirm=False, year=None, file="made-up.xlsx", seen="not-seen"):
         body = {"kind": kind, "file": file, "data": base64.b64encode(content).decode(), "confirm": confirm}
         if year is not None:
             body["year"] = year
+        if confirm:
+            body["seen"] = seen
         return self.post(body)
 
+    def confirmed(self, kind, content, **more):
+        """A preview, then its confirmation."""
+        status, preview = self.upload(kind, content, **more)
+        self.assertEqual(status, 200, preview)
+        return self.upload(kind, content, confirm=True, seen=preview["seen"], **more)
+
     def saved(self, kind, content, **more):
-        status, answer = self.upload(kind, content, confirm=True, **more)
+        status, answer = self.confirmed(kind, content, **more)
         self.assertEqual(status, 200, answer)
         return answer
 
@@ -116,7 +147,8 @@ class Uploading(SetupTest):
         before = self.head()
         status, answer = self.upload("eq", eq_bytes())
         self.assertEqual(status, 200, answer)
-        self.assertEqual(sorted(answer), ["found", "replaces", "workbook"])
+        self.assertEqual(sorted(answer), ["found", "lost", "replaces", "seen", "workbook"])
+        self.assertEqual(answer["lost"], [])
         self.assertEqual(answer["found"], {code: code in (CODE, "TV") for code in CODES})
         self.assertEqual(answer["replaces"], [])
         self.assertEqual(answer["workbook"]["file"], "made-up.xlsx")
@@ -186,7 +218,8 @@ class Uploading(SetupTest):
     def test_requests_that_are_not_shaped_right_are_refused(self):
         good = {"kind": "eq", "file": "a.xlsx", "data": base64.b64encode(eq_bytes()).decode(), "confirm": False}
         for change in ({"kind": "coc"}, {"kind": []}, {"file": 5}, {"file": "a/\x01"}, {"data": None}, {"data": "?!"},
-                       {"confirm": "yes"}, {"code": CODE}):
+                       {"confirm": "yes"}, {"code": CODE},
+                       {"confirm": True}, {"confirm": True, "seen": 5}):
             with self.subTest(change=list(change)):
                 self.assertEqual(self.post({**good, **change})[0], 400)
         self.assertEqual(self.post({})[0], 400)
@@ -213,13 +246,143 @@ class Uploading(SetupTest):
         wide.save(far)
         long = book({"Sheet1": [["Name", "Equity", "Units"], ["49th", 1, 1, *["y" * 30000] * 60]]})
         for content, word in ((b"0" * (3 * 1024 * 1024 + 1), "3 MB"),
-                              (with_member(eq_bytes(), "xl/more.bin", bytes(50 * 1024 * 1024)), "too large"),
+                              (with_member(eq_bytes(), "xl/more.bin", bytes(10 * 1024 * 1024)), "once unpacked"),
                               (far.getvalue(), "empty rows"),
+                              (with_rows('<row r="1000000000000"><c><v>1</v></c></row>'), "empty rows"),
                               (long, "too much")):
-            status, answer = self.upload("eq", content, confirm=True)
+            status, answer = self.upload("eq", content)
             self.assertEqual(status, 400, answer)
             self.assertIn(word, answer["error"])
         self.assertEqual(self.head(), before)
+
+    def test_small_files_that_would_fill_the_memory(self):
+        merged = rewritten(eq_bytes(), "xl/worksheets/sheet1.xml", lambda xml: xml.replace(
+            "</sheetData>", '</sheetData><mergeCells count="1"><mergeCell ref="A5:XFD1048576"/></mergeCells>'))
+        status, answer = self.upload("eq", merged)  # merged ranges are not built at all
+        self.assertEqual((status, answer["found"][CODE]), (200, True))
+
+        def many_sheets(xml):
+            one = re.search(r"<sheet [^>]*/>", xml)[0]
+            more = "".join(one.replace('name="Sheet1"', f'name="S{i}"').replace('sheetId="1"', f'sheetId="{i}"')
+                           for i in range(2, 2001))
+            return xml.replace(one, one + more)
+
+        small = "<row>" + "<c/>" * 3200 + "</row>"
+        for content, word in ((rewritten(eq_bytes(), "xl/workbook.xml", many_sheets), "too many sheets"),
+                              (with_rows(small * 1000), "once unpacked"),  # 3.2 million cells
+                              (with_rows("<row>" + "<c/>" * 1_000_000 + "</row>"), "empty rows")):
+            started = time.monotonic()
+            status, answer = self.upload("eq", content)
+            self.assertEqual(status, 400, answer)
+            self.assertIn(word, answer["error"])
+            self.assertLess(time.monotonic() - started, 5)
+
+    def test_an_upload_is_read_as_the_tool_reads_a_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            make_sample_data.make(Path(folder))
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws["C3"], ws["A6"], ws["B7"] = "#N/A", dt.datetime(2026, 9, 1), True
+            ws["H20"].font = openpyxl.styles.Font(bold=True)
+            wb.create_sheet("Away").sheet_state = "hidden"
+            wb.save(Path(folder) / "odd.xlsx")
+            for path in sorted(Path(folder).glob("*.xlsx")):
+                with self.subTest(file=path.name):
+                    self.assertEqual(read_upload(path.read_bytes(), path.name, 10 ** 6, 10 ** 7), read_xlsx(path))
+
+    def test_the_same_file_again_changes_nothing(self):
+        content = eq_bytes()
+        first = self.saved("eq", content)
+        self.assertEqual(self.settings({"typed": {"equity": {"value": 5}}}, {})[0], 200)
+        before = self.head()
+        status, preview = self.upload("eq", content)
+        self.assertEqual((preview["replaces"], preview["lost"]), ([], []))
+        for seen in (preview["seen"], "from an answer that was lost"):
+            status, answer = self.upload("eq", content, confirm=True, seen=seen)
+            self.assertEqual((status, answer["saved"], answer["workbook"]), (200, True, first["workbook"]))
+        self.assertEqual(self.head(), before)
+
+    def test_properties_the_new_file_no_longer_has_are_named(self):
+        self.saved("eq", eq_bytes(names=("49th", "The Vista", "San Jose")))
+        self.assertEqual(self.upload("eq", eq_bytes(2))[1]["lost"], ["SJ"])
+
+    def test_of_several_budget_tabs_only_one_called_summary_will_do(self):
+        def budget(amount):
+            return [[None, "49th"], [f"{ACCOUNT} Appliances", amount], ["Total Capex", amount]]
+
+        status, answer = self.upload("capex", book({"One": budget(1), "Two": budget(2)}), year=2026)
+        self.assertEqual((status, answer["error"]),
+                         (400, "This file has several budget tabs. Name the one to use Summary and try again."))
+        for sheets, amount in (({"One": budget(1), "summary": budget(2)}, 2), ({"Only": budget(3)}, 3)):
+            workbook = self.saved("capex", book(sheets), year=2026)["workbook"]
+            state = base_state(load_properties()[CODE], None, only_property(workbook, "capex", load_properties()[CODE]))
+            state["eq"] = None
+            self.assertEqual(engine(state)["S"]["capexBudget"], {ACCOUNT: amount})
+
+
+class Numbers(SetupTest):
+    """Every property in a file must have figures the report can read."""
+
+    HEADS = ["Name", "Equity", "Units", "Pref rate", "Pref amount"]
+
+    def eq(self, *row):
+        return book({"Sheet1": [self.HEADS, ["49th", 9000000, 286, 0.05, 1000], ["The Morgan", *row]]})
+
+    def test_a_property_without_good_figures_is_refused_and_named(self):
+        morgan = "The Morgan At Ocala Apartments"
+        before = self.head()
+        for row, sentence in (
+                ((None, 10), f"{morgan} has no equity in this file."),
+                (("TBD", 10), f"The equity of {morgan} in this file is not right."),
+                (("1.2M", 10), f"The equity of {morgan} in this file is not right."),
+                ((-5, 10), f"The equity of {morgan} in this file is not right."),
+                ((True, 10), f"The equity of {morgan} in this file is not right."),
+                ((1e11, 10), f"The equity of {morgan} in this file is not right."),
+                ((5, None), f"{morgan} has no units in this file."),
+                ((5, 10.5), f"The units of {morgan} in this file are not right."),
+                ((5, 10001), f"The units of {morgan} in this file are not right."),
+                ((5, 10, "TBD"), f"The pref rate of {morgan} in this file is not right."),
+                ((5, 10, -0.05), f"The pref rate of {morgan} in this file is not right."),
+                ((5, 10, "0.5%"), f"The pref rate of {morgan} in this file is not right."),
+                ((5, 10, 150), f"The pref rate of {morgan} in this file is not right."),
+                ((5, 10, "1 2 3 4 5"), f"The pref rate of {morgan} in this file is not right."),
+                ((5, 10, 0.05, "1.2M"), f"The pref amount of {morgan} in this file is not right."),
+                ((5, 10, 0.05, -1), f"The pref amount of {morgan} in this file is not right.")):
+            with self.subTest(row=row):
+                status, answer = self.upload("eq", self.eq(*row))
+                self.assertEqual((status, answer.get("error")), (400, sentence))
+        self.assertEqual(self.head(), before)
+
+    def test_what_is_accepted_is_what_the_engine_reads(self):
+        prop = load_properties()["MOC"]
+        for row, want in (((5000000, 10), (5000000, 10, [], 0)),
+                          (("$5,000,000", "1,200", "6% & 6.5%", "$2,000"), (5000000, 1200, [0.06, 0.065], 2000)),
+                          ((0, 0, "0.06 and 0.065", None), (0, 0, [0.06, 0.065], 0)),
+                          ((7.5, 3.0, 6, 0), (7.5, 3, [0.06], 0)),
+                          ((1, 1, "", ""), (1, 1, [], 0))):
+            with self.subTest(row=row):
+                status, answer = self.upload("eq", self.eq(*row))
+                self.assertEqual(status, 200, answer)
+                state = base_state(prop, only_property(answer["workbook"], "eq", prop), None)
+                state["capex"] = None
+                got = engine(state)["S"]
+                self.assertEqual((got["equity"], got["units"], got["prefRates"], got["prefAmount"]), want)
+
+    def test_a_budget_column_needs_amounts_and_only_numbers(self):
+        def budget(account, project=None):
+            return book({"Summary": [[None, "49th", "East"], [f"{ACCOUNT} Appliances", account, 1],
+                                     ["1750-0200 HVAC", None, 1], ["Total", "n/a", 2], ["Project"],
+                                     ["A", project, None], ["Total Capex", "n/a", 2]]})
+
+        for content, sentence in (
+                (budget(None, 5), "49th St Apartments has no budget amount in this file."),
+                (budget("1,200"), "The budget of 49th St Apartments in this file is not a number in row 2."),
+                (budget(5, "TBD"), "The budget of 49th St Apartments in this file is not a number in row 6."),
+                (budget(True), "The budget of 49th St Apartments in this file is not a number in row 2."),
+                (budget(1e11), "The budget of 49th St Apartments in this file is not a number in row 2.")):
+            status, answer = self.upload("capex", content, year=2026)
+            self.assertEqual((status, answer.get("error")), (400, sentence))
+        self.assertEqual(self.upload("capex", budget(0, 7), year=2026)[0], 200)
 
 
 class Replacing(SetupTest):
@@ -227,23 +390,77 @@ class Replacing(SetupTest):
              "prefAmount": {"value": 8}, "prefBasis": {"value": "actual/360"},
              "capexBudget": {"2026": {"value": {ACCOUNT: 9}}, "2027": {"value": {ACCOUNT: 10}}}}
 
-    def test_it_lists_the_typed_values_the_upload_would_replace(self):
-        self.saved("eq", eq_bytes())
-        for code in (CODE, "SJ"):  # SJ is in neither file
-            self.assertEqual(self.settings({"typed": self.TYPED}, {}, code)[0], 200)
-        before = self.head()
-        status, answer = self.upload("eq", eq_bytes(2))
-        self.assertEqual(answer["replaces"], [{"code": CODE, "field": field, "value": self.TYPED[field]["value"]}
-                                              for field in ("equity", "units", "prefRates", "prefAmount", "prefBasis")])
-        status, answer = self.upload("capex", capex_bytes(), year=2027)
-        self.assertEqual(answer["replaces"], [{"code": CODE, "field": "capexBudget", "value": {ACCOUNT: 10}}])
-        self.assertEqual(self.head(), before)
-        self.assertEqual(self.saved("capex", capex_bytes(), year=2027)["replaces"], answer["replaces"])
+    def typed_in(self, code=CODE):
+        return self.stored(f"settings/{code}.json")["settings"]["typed"]
 
-    def test_a_typed_value_that_a_newer_file_already_replaced_is_not_listed(self):
-        self.assertEqual(self.settings({"typed": {"equity": {"value": 5}}}, {})[0], 200)
+    def type_in(self, *codes):
+        for code in codes:
+            status, answer = self.settings({"typed": self.TYPED, "combineRent": False}, {}, code)
+            self.assertEqual(status, 200, answer)
+
+    def test_confirm_removes_the_typed_values_it_lists_in_the_same_commit(self):
+        history = {"2026-05": {"run": "1", "amounts": {ACCOUNT: 1}}}
+        self.put({f"settings/{CODE}.json": {"settings": {}, "capexHistory": history}})
         self.saved("eq", eq_bytes())
-        self.assertEqual(self.upload("eq", eq_bytes(2))[1]["replaces"], [])
+        self.type_in(CODE, "SJ")  # SJ is in neither file
+        before, sj = self.head(), self.stored("settings/SJ.json")
+        status, preview = self.upload("eq", eq_bytes(2))
+        fields = ("equity", "units", "prefRates", "prefAmount", "prefBasis")
+        self.assertEqual(preview["replaces"],
+                         [{"code": CODE, "field": f, "value": self.TYPED[f]["value"]} for f in fields])
+        self.assertEqual(self.head(), before)
+
+        answer = self.saved("eq", eq_bytes(2))
+        self.assertEqual(answer["replaces"], preview["replaces"])
+        self.assertEqual(self.fake.commits[self.head()]["parents"], [before])
+        self.assertEqual(list(self.typed_in()), ["capexBudget"])
+        kept = self.stored(f"settings/{CODE}.json")
+        self.assertEqual((kept["capexHistory"], kept["settings"]["combineRent"]), (history, False))
+        self.assertEqual(self.stored("settings/SJ.json"), sj)
+
+        answer = self.saved("capex", capex_bytes(), year=2027)
+        self.assertEqual(answer["replaces"], [{"code": CODE, "field": "capexBudget", "value": {ACCOUNT: 10}}])
+        self.assertEqual(list(self.typed_in()["capexBudget"]), ["2026"])
+        self.saved("capex", capex_bytes(), year=2026)
+        self.assertEqual(self.typed_in(), {})
+
+    def assert_refused_with_a_fresh_preview(self, kind, content, preview):
+        before = self.head()
+        status, answer = self.upload(kind, content, confirm=True, seen=preview["seen"])
+        self.assertEqual(status, 409, answer)
+        self.assertEqual(answer["error"], "Something changed since you checked this file. "
+                                          "Check it again and confirm.")
+        self.assertEqual(self.head(), before)
+        fresh = self.upload(kind, content)[1]
+        self.assertEqual({k: v for k, v in answer.items() if k != "error"}, fresh)
+        return answer
+
+    def test_a_value_typed_since_the_preview_is_409(self):
+        preview = self.upload("eq", eq_bytes())[1]
+        self.assertEqual(self.settings({"typed": {"equity": {"value": 5}}}, {})[0], 200)
+        answer = self.assert_refused_with_a_fresh_preview("eq", eq_bytes(), preview)
+        self.assertEqual(answer["replaces"], [{"code": CODE, "field": "equity", "value": 5}])
+        self.assertEqual(self.upload("eq", eq_bytes(), confirm=True, seen=answer["seen"])[0], 200)
+
+    def test_a_colleagues_upload_since_the_preview_is_409(self):
+        preview = self.upload("eq", eq_bytes())[1]
+        self.saved("eq", eq_bytes(7))
+        self.assert_refused_with_a_fresh_preview("eq", eq_bytes(), preview)
+
+    def test_the_branch_moving_during_confirm(self):
+        preview = self.upload("eq", eq_bytes())[1]
+        self.fake.on_next("PATCH", "/git/refs/", lambda: self.fake.push({"other.txt": b"x"}, DATA))
+        status, answer = self.upload("eq", eq_bytes(), confirm=True, seen=preview["seen"])
+        self.assertEqual(status, 200, answer)
+        self.assertIn("other.txt", self.fake.files(DATA))
+
+        preview = self.upload("eq", eq_bytes(2))[1]
+        theirs = {"settings": {"typed": {"units": {"value": 4, "at": "2026-07-01T00:00:00Z"}}}}
+        self.fake.on_next("PATCH", "/git/refs/", lambda: self.put({f"settings/{CODE}.json": theirs}))
+        status, answer = self.upload("eq", eq_bytes(2), confirm=True, seen=preview["seen"])
+        self.assertEqual((status, answer["replaces"]), (409, [{"code": CODE, "field": "units", "value": 4}]))
+        self.assertEqual(self.stored(f"settings/{CODE}.json"), theirs)
+        self.assertEqual(self.fake.files(DATA)["setup/eq-unit.xlsx"], eq_bytes())
 
 
 class Saving(SetupTest):
@@ -257,7 +474,7 @@ class Saving(SetupTest):
         at = "2026-06-01T00:01:00.000Z"
         stored = {"typed": {"equity": {"value": 5, "at": at}, "units": {"value": 6, "at": at},
                             "capexBudget": {"2026": {"value": {ACCOUNT: 9}, "at": at}}}, "combineRent": False}
-        self.assertEqual(answer, {"settings": stored})
+        self.assertEqual(answer, {"settings": stored, "files": {"eq": None, "capex": {}}})
         self.assertEqual(self.stored(f"settings/{CODE}.json"), {"settings": stored, "capexHistory": history})
         self.assertEqual(self.fake.commits[self.head()]["message"], f"Setup: settings for {CODE}")
 
@@ -282,7 +499,7 @@ class Saving(SetupTest):
                "projections": {"ops": {"2026-09": {"ni": -1, "ni_capex": 2.5, "ni_capex_principal": 3}}, "inv": {}},
                "leasing": {"months": {"2026-09": {"prospects": 10, "applicants": 4, "signed": 3, "renewals": 2,
                                                   "ntv": 1, "budgetOcc": 0.93}}, "prior": None, "budget": 0.65}}
-        self.assertEqual(self.settings(new, {}), (200, {"settings": new}))
+        self.assertEqual(self.settings(new, {}), (200, {"settings": new, "files": {"eq": None, "capex": {}}}))
 
     def test_anything_else_is_refused_and_named(self):
         before = self.head()
@@ -334,8 +551,11 @@ class Saving(SetupTest):
         self.assertEqual((status, answer["settings"]), (409, stored))
         self.assertEqual(answer["error"], "Someone else changed these settings. Check them and save again.")
         # what was asked for is what is stored already: an earlier answer may have been lost
+        self.saved("eq", eq_bytes(names=("The Vista",)))  # says nothing about this property
+        before = self.head()
+        files = {"eq": {"file": "made-up.xlsx", "at": "2026-06-01T00:02:00.000Z"}, "capex": {}}
         self.assertEqual(self.settings({"combineRent": True, "typed": {"equity": {"value": 5}}}, {}),
-                         (200, {"settings": stored}))
+                         (200, {"settings": stored, "files": files}))
         self.assertEqual(self.head(), before)
         # `was` may differ in the order of its keys and in the times
         was = {"combineRent": True, "typed": {"equity": {"at": "x", "value": 5}}}
@@ -357,6 +577,19 @@ class Reading(SetupTest):
         self.assertEqual(answer["workbooks"], {"eq": eq, "capex": {"2027": capex}})
         self.assertEqual(answer["settings"]["EAST"], {"combineRent": False})
 
+    def test_it_is_compressed_when_that_is_accepted(self):
+        self.saved("eq", eq_bytes())
+        plain = self.get()[1]
+        for accept, encoding in (("br, gzip", "gzip"), ("gzip;q=0", None)):
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            self.addCleanup(conn.close)
+            conn.request("GET", "/api/monthly_setup", headers={**self.cookie, "Accept-Encoding": accept})
+            answer = conn.getresponse()
+            data = answer.read()
+            self.assertEqual((answer.status, answer.headers["Content-Encoding"], answer.headers["Vary"]),
+                             (200, encoding, "Accept-Encoding"))
+            self.assertEqual(json.loads(gzip.decompress(data) if encoding else data), plain)
+
     def test_a_file_that_is_listed_but_cannot_be_read_is_503(self):
         self.saved("eq", eq_bytes())
         self.fake.moved[f"/repos/{REPO}/contents/setup/eq-unit.json"] = f"/repos/{REPO}/contents/nothing"
@@ -368,6 +601,47 @@ class Reading(SetupTest):
         self.assertEqual(self.upload("eq", eq_bytes())[0], 503)
         self.assertEqual(self.upload("eq", eq_bytes(), confirm=True)[0], 503)
         self.assertEqual(self.settings({}, {})[0], 503)
+
+
+class Downloading(SetupTest):
+    def download(self, query, **headers):
+        return self.call(self.port, "GET", f"/api/monthly_setup?{query}", headers={**self.cookie, **headers})
+
+    def test_the_file_in_use_comes_back_as_it_was_uploaded_under_its_name(self):
+        eq, budget = eq_bytes(), capex_bytes()
+        name = 'EQ "Unit" \u05e9\u05dc\u05d5\u05dd.xlsx'
+        self.saved("eq", eq_bytes(9))
+        self.saved("eq", eq, file=name)
+        self.saved("capex", budget, year=2027, file="budget.xlsx")
+        for query, content, stored in (("file=eq", eq, name), ("file=capex&year=2027", budget, "budget.xlsx")):
+            status, headers, body = self.download(query, **{"Accept-Encoding": "gzip"})
+            self.assertEqual((status, body, headers["Content-Encoding"]), (200, content, None))
+            self.assertEqual(headers["Content-Type"],
+                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            plain = re.sub(r'[^ -~]|["\\]', "_", stored)
+            self.assertEqual(headers["Content-Disposition"],
+                             f'attachment; filename="{plain}"; filename*=UTF-8\'\'{urllib.parse.quote(stored, safe="")}')
+
+    def test_a_file_that_was_never_uploaded_is_404(self):
+        self.assertEqual(self.download("file=eq")[::2], (404, {"error": "There is no EQ file yet."}))
+        self.saved("capex", capex_bytes(), year=2026)
+        self.assertEqual(self.download("file=capex&year=2027")[::2], (404, {"error": "There is no 2027 budget yet."}))
+
+    def test_wrong_parameters_are_400(self):
+        for query in ("file=other", "file=", "year=2027", "file=capex", "file=capex&year=2019", "file=capex&year=02027",
+                      "file=capex&year=x", "file=eq&year=2027", "file=eq&more=1"):
+            with self.subTest(query=query):
+                self.assertEqual(self.download(query)[0], 400)
+
+    def test_a_listed_file_that_cannot_be_read_is_503(self):
+        self.saved("eq", eq_bytes())
+        for name in ("eq-unit.xlsx", "eq-unit.json"):
+            self.fake.moved = {f"/repos/{REPO}/contents/setup/{name}": f"/repos/{REPO}/contents/nothing"}
+            self.assertEqual(self.download("file=eq")[0], 503, name)
+
+    def test_it_needs_a_signed_in_person(self):
+        self.saved("eq", eq_bytes())
+        self.assertEqual(self.call(self.port, "GET", "/api/monthly_setup?file=eq")[0], 401)
 
 
 class UntilTheReport(SetupTest):
@@ -403,6 +677,11 @@ class UntilTheReport(SetupTest):
         self.assertEqual(used(), (2000000, {ACCOUNT: 8}, []))
         self.assertEqual(len(self.saved("capex", capex_bytes(3400), year=year)["replaces"]), 1)
         self.assertEqual(used(), (2000000, {ACCOUNT: 3400}, []))
+
+        # the same number as before, typed again, counts again
+        status, answer = self.settings({"typed": {"equity": {"value": 7}}}, self.get()[1]["settings"][CODE])
+        self.assertEqual(status, 200, answer)
+        self.assertEqual(used(), (7, {ACCOUNT: 3400}, []))
 
 
 if __name__ == "__main__":

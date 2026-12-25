@@ -1,33 +1,33 @@
 """What the Setup page saves: the EQ file, the yearly CapEx budget files and what is typed for a property.
 
 An upload is checked and shown, and saved only when confirmed: the file as it is (setup/<name>.xlsx)
-and the copy the reports are read from (setup/<name>.json). A typed value carries the time the server
-saw it change; engine.js lets it count while that is later than the file's.
+and the copy the reports are read from (setup/<name>.json). The same commit removes the typed values
+the file takes over from. A typed value carries the time the server saw it change, which engine.js
+compares with the file's.
 """
 from __future__ import annotations
 
 import base64
-import datetime as dt
-import gc
+import gzip
+import hashlib
 import io
 import json
 import re
-import tempfile
 import unicodedata
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
-from . import runs
-from .build_report import TooManyCells, detect, read_xlsx
+from . import runs, web
+from .build_report import TooManyCells, TooMuchText, detect, read_upload
 from .github_store import DataStore, StorageError, json_file
-from .reports import MONTH, WORKERS
-from .state import file_bytes, only_property, read_object, script_json, settings_path
+from .reports import MONTH, WORKERS, XLSX
+from .state import _same, _text, file_bytes, only_property, read_object, script_json, settings_path
 from .web import HttpError
 
 MB = 1024 * 1024
-MAX_FILE, MAX_UNPACKED = 3 * MB, 50 * MB
+MAX_FILE, MAX_UNPACKED = 3 * MB, 10 * MB
 MAX_CELLS = 500_000
+MAX_SHEETS = 60
 MAX_WORKBOOK = 1_500_000  # bytes of the JSON copy: every answer must stay under Vercel's 4.5 MB
 MAX_SETTINGS = 200_000    # bytes of one property's settings
 MAX_NAME = 120            # characters of a file name
@@ -36,9 +36,16 @@ YEARS = range(2020, 2101)
 KINDS = {"eq": ("propbook", "an EQ Unit file"), "capex": ("capexbudget", "a CapEx budget file")}
 EQ_FIELDS = ("equity", "units", "prefRates", "prefAmount", "prefBasis")
 ACCOUNT = re.compile(r"[0-9]{4}-[0-9]{4}")
+# the start of a cell and of a sheet in the XML of an .xlsx, with or without a prefix
+CELL_TAG = re.compile(rb"<(?:[^\s<>/:]+:)?c[\s/>]")
+SHEET_TAG = re.compile(rb"<(?:[^\s<>/:]+:)?sheet[\s/>]")
 YEAR = re.compile(r"20[2-9][0-9]|2100")
 UNREADABLE = "That request could not be read"
 CANNOT_OPEN = "This file could not be opened."
+FAR_CELLS = ("This file is too large to read. Delete the empty rows and columns at the end of each sheet "
+             "and try again.")
+TOO_MUCH = "This file holds too much to be used. Remove the sheets that are not needed and try again."
+STALE_PREVIEW = "Something changed since you checked this file. Check it again and confirm."
 CHANGED = "Someone else changed these settings. Check them and save again."
 
 
@@ -113,44 +120,44 @@ def _file_name(name) -> str:
 
 
 def _check_unpacked(content: bytes) -> None:
-    """Unpack the whole file a piece at a time and count: the sizes a zip states cannot be believed."""
+    """Unpack the whole file and count, before openpyxl builds anything from it.
+
+    The sizes a zip states cannot be believed. A row is built whole, so cells are counted here too.
+    """
+    total = cells = sheets = 0
     try:
-        total = 0
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             for info in archive.infolist():
                 # zipfile unpacks these two a bounded piece at a time; the others it does not
                 if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
                     raise _bad(CANNOT_OPEN)
                 with archive.open(info) as member:
-                    while piece := member.read(65536):
-                        total += len(piece)
-                        if total > MAX_UNPACKED:
-                            raise _bad("This file is too large once unpacked.")
+                    data = member.read(MAX_UNPACKED - total + 1)
+                total += len(data)
+                if total > MAX_UNPACKED:
+                    raise _bad("This file is too large once unpacked.")
+                cells += sum(1 for _ in CELL_TAG.finditer(data))
+                sheets += sum(1 for _ in SHEET_TAG.finditer(data))
     except runs.BAD_FILE:
         raise _bad(CANNOT_OPEN) from None
+    if sheets > MAX_SHEETS:  # each sheet is opened on its own, even if many are the same one
+        raise _bad("This file has too many sheets. Remove the ones that are not needed and try again.")
+    if cells > MAX_CELLS:
+        raise _bad(FAR_CELLS)
 
 
 def _workbook(content: bytes, name: str) -> dict:
     _check_unpacked(content)
-    workbook = failed = None
-    # openpyxl can leave a damaged file open, which Windows will not delete until it is let go
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        path = Path(folder) / "upload.xlsx"
-        path.write_bytes(content)
-        try:
-            workbook = read_xlsx(path, MAX_CELLS)
-        except TooManyCells:
-            failed = ("This file is too large to read. Delete the empty rows and columns "
-                      "at the end of each sheet and try again.")
-        except Exception:  # openpyxl raises many kinds of error for a damaged file
-            failed = CANNOT_OPEN
-        if failed:
-            gc.collect()  # lets go of the file
-    if failed:
-        raise _bad(failed)
-    workbook["file"] = name
+    try:
+        workbook = read_upload(content, name, MAX_CELLS, MAX_WORKBOOK)
+    except TooManyCells:
+        raise _bad(FAR_CELLS) from None
+    except TooMuchText:
+        raise _bad(TOO_MUCH) from None
+    except Exception:  # openpyxl raises many kinds of error for a damaged file
+        raise _bad(CANNOT_OPEN) from None
     if len(script_json(workbook).encode("utf-8")) > MAX_WORKBOOK:
-        raise _bad("This file holds too much to be used. Remove the sheets that are not needed and try again.")
+        raise _bad(TOO_MUCH)
     return workbook
 
 
@@ -169,40 +176,151 @@ def _found(workbook: dict, kind: str) -> dict[str, bool]:
     """code -> whether the report of that property finds its row (EQ) or column (CapEx) in the file."""
     found = {}
     for code, prop in runs.PROPERTIES.items():
-        name = (prop.eq_name if kind == "eq" else prop.capex_column).casefold()
+        name = prop.eq_name if kind == "eq" else prop.capex_column
         sheets = only_property(workbook, kind, prop)["sheets"]
-        found[code] = any(str(v).strip().casefold() == name for s in sheets for row in s["rows"] for v in row)
+        found[code] = any(_same(v, name) for s in sheets for row in s["rows"] for v in row)
     return found
 
 
-def _time(text) -> dt.datetime | None:
-    try:
-        time = dt.datetime.fromisoformat(text)
-    except (TypeError, ValueError):
+def _check_tabs(workbook: dict) -> None:
+    """Of several budget tabs the report reads the one called Summary, so there must be one."""
+    tabs = [s["name"] for s in workbook["sheets"] if not s["hidden"] and detect(s["rows"]) == "capexbudget"]
+    if len(tabs) > 1 and not any(_same(tab, "Summary") for tab in tabs):
+        raise _bad("This file has several budget tabs. Name the one to use Summary and try again.")
+
+
+# ------------------------------------------------------------------------------- the figures in a file
+# The cells are found as parsePropertyBook and parseCapexBudget of engine.js find them. The engine
+# reads what it can of a cell and takes the rest for 0 or leaves it out; here that is refused.
+def _cell_number(v) -> float | None:
+    """The number in a cell, or in text that is wholly a number such as "$1,200" or "(5)"; else None."""
+    if type(v) in (int, float):
+        return v
+    if not isinstance(v, str):
         return None
-    return time if time.tzinfo else None
+    text = re.sub(r"[$,\s]", "", v)
+    if re.fullmatch(r"\(.*\)", text):
+        text = "-" + text[1:-1]
+    return float(text) if re.fullmatch(r"-?([0-9]+(\.[0-9]*)?|\.[0-9]+)", text) else None
 
 
-def _replaces(read, kind: str, year: int | None, found: dict) -> list[dict]:
-    """The typed values in use now that the new file would take over from, as engine.js decides it."""
-    current = _saved(read, _stem(kind, year))
-    before = _found(current["workbook"], kind) if current else {}
-    keys = [(field,) for field in EQ_FIELDS] if kind == "eq" else [("capexBudget", str(year))]
-    codes = [code for code, there in found.items() if there]
-    with ThreadPoolExecutor(WORKERS) as pool:
-        stored = list(pool.map(lambda code: _typed(_settings(read, code)[1]), codes))
-    out = []
-    for code, typed in zip(codes, stored):
-        for key in keys:
-            entry = typed.get(key)
-            if entry is None:
-                continue
-            if before.get(code):  # the file in use has this property: only a later typed value counts
-                at, since = _time(entry.get("at")), _time(current["at"])
-                if not (at and since and at > since):
-                    continue
-            out.append({"code": code, "field": key[0], "value": entry["value"]})
-    return out
+def _rates_fine(v) -> bool:
+    """A blank cell (no pref), or up to four rates from 0 to 1, written as 0.06 or 6%."""
+    if type(v) in (int, float):
+        return 0 <= v <= 100  # parseRates takes more than 1 for a percentage
+    if not isinstance(v, str):
+        return v is None
+    rate = r"([0-9]*\.?[0-9]+)\s*(%?)"
+    between = r"\s*(?:&|\+|;|,\s|and\s)\s*"
+    text = v.strip()
+    if text and not re.fullmatch(f"{rate}(?:{between}{rate}){{0,3}}", text):
+        return False
+    # "0.5%" would be read as 0.5, so a % goes only with more than 1
+    return all(float(n) <= 100 and not (percent and float(n) <= 1) for n, percent in re.findall(rate, text))
+
+
+def _check_eq(workbook: dict) -> None:
+    for prop in runs.PROPERTIES.values():
+        sheets = only_property(workbook, "eq", prop)["sheets"]
+        rows = [row for row in sheets[0]["rows"] if row] if sheets else []
+        if len(rows) < 2:  # the headings and nothing for this property
+            continue
+        heads, row = [_text(v).casefold() for v in rows[0]], rows[1]
+
+        def cell(words: str):
+            column = next((c for c, head in enumerate(heads) if re.search(words, head)), None)
+            return row[column] if column is not None and column < len(row) else None
+
+        for field, high in (("equity", 1e10), ("units", 10_000)):
+            value = cell(f"^{field}$")
+            if _text(value) == "":
+                raise _bad(f"{prop.name} has no {field} in this file.")
+            number = _cell_number(value)
+            if number is None or not 0 <= number <= high or (field == "units" and number != int(number)):
+                raise _bad(f"The {field} of {prop.name} in this file {'are' if field == 'units' else 'is'} not right.")
+        if not _rates_fine(cell("pref rate")):
+            raise _bad(f"The pref rate of {prop.name} in this file is not right.")
+        amount = cell("pref amount")
+        number = _cell_number(amount)
+        if _text(amount) and (number is None or not 0 <= number <= 1e10):
+            raise _bad(f"The pref amount of {prop.name} in this file is not right.")
+
+
+def _check_budget(workbook: dict) -> None:
+    for prop in runs.PROPERTIES.values():
+        cut = only_property(workbook, "capex", prop)["sheets"]
+        if not cut:
+            continue
+        rows = next(s["rows"] for s in workbook["sheets"] if s["name"] == cut[0]["name"])
+        first, label = next((r, c) for r, row in enumerate(rows) for c, v in enumerate(row)
+                            if isinstance(v, str) and re.match(r"\s*1750-[0-9]{4}", v))
+        head = next((r for r in range(first - 1, -1, -1)
+                     if any(isinstance(v, str) and v.strip() for v in rows[r][label + 1:])), None)
+        columns = [c for c, v in enumerate(rows[head] if head is not None else [])
+                   if c > label and isinstance(v, str) and _same(v, prop.capex_column)]
+        if not columns:
+            continue
+        mode, amounts = "account", 0
+        for r in range(first, len(rows)):
+            text = _text(rows[r][label]) if label < len(rows[r]) else ""
+            word = text.casefold()
+            if word in ("total projects", "total capex"):
+                break
+            if word == "total":
+                mode = None
+            elif word.startswith("project"):
+                mode = "project"
+            elif mode == "project" and text or mode == "account" and re.match(r"[0-9]{4}-[0-9]{4}\s", text):
+                for value in (rows[r][c] for c in columns if c < len(rows[r])):
+                    if _text(value) == "":
+                        continue
+                    if type(value) not in (int, float) or not -1e10 <= value <= 1e10:
+                        raise _bad(f"The budget of {prop.name} in this file is not a number in row {r + 1}.")
+                    amounts += mode == "account"
+        if not amounts:
+            raise _bad(f"{prop.name} has no budget amount in this file.")
+
+
+# ------------------------------------------------------------------------------------ preview, confirm
+def _preview(read, kind: str, year: int | None, content: bytes, workbook: dict, found: dict):
+    """(what the page is shown, whether this very file is the one in use, the settings files that change).
+
+    The last is {code: the settings file without the typed values the upload takes over from}.
+    """
+    stem = _stem(kind, year)
+    current = _saved(read, stem)
+    same = current is not None and read(f"{stem}.xlsx") == content
+    lost, replaces, changed = [], [], {}
+    if not same:
+        before = _found(current["workbook"], kind) if current else {}
+        lost = [code for code, there in found.items() if before.get(code) and not there]
+        keys = [(field,) for field in EQ_FIELDS] if kind == "eq" else [("capexBudget", str(year))]
+        codes = [code for code, there in found.items() if there]
+        with ThreadPoolExecutor(WORKERS) as pool:
+            stored = list(pool.map(lambda code: _settings(read, code), codes))
+        for code, (kept, settings) in zip(codes, stored):
+            typed = _typed(settings)
+            taken = [key for key in keys if key in typed]
+            replaces += [{"code": code, "field": key[0], "value": typed[key]["value"]} for key in taken]
+            if taken:
+                changed[code] = {**kept, "settings": _without(settings, taken)}
+    basis = json.dumps([replaces, current and current["at"]], sort_keys=True)
+    seen = hashlib.sha256(basis.encode("utf-8")).hexdigest()
+    return {"workbook": workbook, "found": found, "lost": lost, "replaces": replaces, "seen": seen}, same, changed
+
+
+def _without(settings: dict, keys: list) -> dict:
+    """The settings without these typed entries (keys as _typed names them)."""
+    typed = dict(settings["typed"])
+    for key in keys:
+        if len(key) == 1:
+            del typed[key[0]]
+            continue
+        field, year = key
+        typed[field] = {y: entry for y, entry in typed[field].items() if y != year}
+        if not typed[field]:
+            del typed[field]
+    return {**settings, "typed": typed}
 
 
 def _upload(store: DataStore, body: dict) -> dict:
@@ -213,26 +331,37 @@ def _upload(store: DataStore, body: dict) -> dict:
         raise _bad(f"Choose the year of the budget, from {YEARS[0]} to {YEARS[-1]}.")
     if kind == "eq" and year is not None:
         raise _bad("An EQ Unit file has no year.")
+    seen = body.get("seen")
+    if confirm and not isinstance(seen, str):
+        raise _bad(UNREADABLE)
     name, content = _file_name(body.get("file")), _content(body.get("data"))
     workbook = _workbook(content, name)
     _check_kind(workbook, kind)
+    if kind == "capex":
+        _check_tabs(workbook)
     found = _found(workbook, kind)
     if not any(found.values()):
         raise _bad("None of the nine properties is in this EQ Unit file." if kind == "eq" else
                    "None of the nine properties has a column in this CapEx budget file.")
+    (_check_eq if kind == "eq" else _check_budget)(workbook)
 
-    answer = {"workbook": workbook, "found": found}
     if not confirm:
-        return {**answer, "replaces": _replaces(store.reader(), kind, year, found)}
-    stem = _stem(kind, year)
+        return _preview(store.reader(), kind, year, content, workbook, found)[0]
+    stem, answer = _stem(kind, year), {}
 
     def change(read):
-        answer["replaces"] = _replaces(read, kind, year, found)
+        preview, same, changed = _preview(read, kind, year, content, workbook, found)
+        if not same and preview["seen"] != seen:
+            raise HttpError(409, STALE_PREVIEW, **preview)
+        answer.update(preview, saved=True)
+        if same:  # in use already: an earlier answer may have been lost
+            return {}
         kept = {"at": stamp(), "file": name, "workbook": workbook}
-        return {f"{stem}.xlsx": content, f"{stem}.json": file_bytes(kept)}
+        return {f"{stem}.xlsx": content, f"{stem}.json": file_bytes(kept),
+                **{settings_path(code): file_bytes(data) for code, data in changed.items()}}
 
     store.commit("Setup: EQ file" if kind == "eq" else f"Setup: CapEx budget {year}", change)
-    return {**answer, "saved": True}
+    return answer
 
 
 # --------------------------------------------------------------------------------------------- settings
@@ -381,7 +510,8 @@ def _save_settings(store: DataStore, body: dict) -> dict:
                                                  "capexHistory": kept.get("capexHistory") or {}})}
 
     store.commit(f"Setup: settings for {code}", change)
-    return answer
+    # the files as they are now, so that the page can notice a newer upload
+    return {**answer, "files": _files(*_setup_files(store.reader()))}
 
 
 # ------------------------------------------------------------------------------------------------- both
@@ -392,20 +522,58 @@ def save(store: DataStore, body: dict) -> dict:
     return _upload(store, body) if "kind" in body else _save_settings(store, body)
 
 
-def read_setup(store: DataStore) -> dict:
-    """What the Setup page shows. All from one commit; a file it lists but cannot read is a StorageError."""
-    read = store.reader()
+def _setup_files(read) -> tuple[dict | None, dict]:
+    """(the EQ file in use or None, {year: the budget file of that year})."""
     with ThreadPoolExecutor(WORKERS) as pool:
         eq = pool.submit(_saved, read, _stem("eq", None))
         # a year without a file costs no call: the commit's list of files says so
         budgets = list(pool.map(lambda year: _saved(read, _stem("capex", year)), YEARS))
-        settings = list(pool.map(lambda code: _settings(read, code)[1], runs.PROPERTIES))
-        eq = eq.result()
-    capex = {str(year): kept for year, kept in zip(YEARS, budgets) if kept}
+        return eq.result(), {str(year): kept for year, kept in zip(YEARS, budgets) if kept}
 
+
+def _files(eq: dict | None, capex: dict) -> dict:
     def about(kept):
         return {"file": kept["file"], "at": kept["at"]}
 
-    return {"files": {"eq": eq and about(eq), "capex": {year: about(kept) for year, kept in capex.items()}},
+    return {"eq": eq and about(eq), "capex": {year: about(kept) for year, kept in capex.items()}}
+
+
+def read_setup(store: DataStore) -> dict:
+    """What the Setup page shows. All from one commit; a file it lists but cannot read is a StorageError."""
+    read = store.reader()
+    eq, capex = _setup_files(read)
+    with ThreadPoolExecutor(WORKERS) as pool:
+        settings = list(pool.map(lambda code: _settings(read, code)[1], runs.PROPERTIES))
+    return {"files": _files(eq, capex),
             "settings": dict(zip(runs.PROPERTIES, settings)),
             "workbooks": {"eq": eq and eq["workbook"], "capex": {year: k["workbook"] for year, k in capex.items()}}}
+
+
+def _download(store: DataStore, query: dict):
+    """The .xlsx in use, byte for byte as it was uploaded, under its own name."""
+    kind, year = query.get("file"), query.get("year")
+    if kind == "eq" and set(query) == {"file"}:
+        stem, missing = _stem(kind, None), "There is no EQ file yet."
+    elif kind == "capex" and set(query) == {"file", "year"} and YEAR.fullmatch(year):
+        stem, missing = _stem(kind, int(year)), f"There is no {year} budget yet."
+    else:
+        raise _bad(UNREADABLE)
+    read = store.reader()
+    kept = _saved(read, stem)
+    if kept is None:
+        raise HttpError(404, missing)
+    content = read(f"{stem}.xlsx")
+    if content is None:  # the copy is there, so the file should be
+        raise StorageError()
+    return 200, content, {"Content-Type": XLSX, "Content-Disposition": web.attachment(kept["file"])}
+
+
+def answer_get(store: DataStore, query: dict, accept: str):
+    """A GET: one file to download, or with no parameters what the page shows, compressed if accepted."""
+    if query:
+        return _download(store, query)
+    body, headers = read_setup(store), {"Vary": "Accept-Encoding"}
+    if not web.takes_gzip(accept):
+        return 200, body, headers
+    data = gzip.compress(json.dumps(body).encode("utf-8"), 6, mtime=0)
+    return 200, data, {**headers, "Content-Type": "application/json", "Content-Encoding": "gzip"}

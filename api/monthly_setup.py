@@ -2,11 +2,13 @@
 Vercel Serverless Function - the Setup page: the EQ file, the CapEx budgets and the typed settings.
 
 Endpoint: /api/monthly_setup
-  GET                                        -> {files, settings, workbooks}
-  POST {kind, year, file, data, confirm}     -> {workbook, found, replaces}; with confirm: true the
-                                               file is saved and the answer also has saved: true
-  POST {code, settings, was}                 -> {settings}; 409 {error, settings} if someone else
-                                               changed them
+  GET                                  -> {files, settings, workbooks}
+  GET ?file=eq, ?file=capex&year=YYYY  -> the .xlsx in use, as it was uploaded
+  POST {kind, year, file, data}        -> {workbook, found, lost, replaces, seen}; nothing is saved
+  POST the same, {confirm: true, seen} -> the same and saved: true; 409 with a new preview if something
+                                          changed since
+  POST {code, settings, was}           -> {settings, files}; 409 {error, settings} if someone else
+                                          changed them
 
 Env:
   GITHUB_TOKEN  -- reads and writes the data branch
@@ -22,7 +24,7 @@ from monthly.github_store import DataStore
 
 class handler(web.MonthlyHandler):
     def get(self, query):
-        return 200, setup_data.read_setup(DataStore(runs.github())), {}
+        return setup_data.answer_get(DataStore(runs.github()), query, self.headers.get("Accept-Encoding", ""))
 
     def post(self, body):
         return 200, setup_data.save(DataStore(runs.github()), body), {}

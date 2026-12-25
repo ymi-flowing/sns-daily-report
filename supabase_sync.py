@@ -39,6 +39,8 @@ PROPERTY_NAMES = {
     "ROP":     "Riverside at Orange Park",
     "SJ":      "The Village at San Jose",
     "TV":      "The Vista At Winter Park",
+    "TRA":     "The River Apartments",
+    "AN3":     "AN3 Investments",
 }
 
 

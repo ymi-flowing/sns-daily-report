@@ -1,0 +1,32 @@
+{
+  "runId": "20261224-231900-cf0bf9",
+  "startedAt": "2026-12-24T23:19:57",
+  "mode": "live",
+  "status": "complete",
+  "total": 2,
+  "sent": [],
+  "staged": [],
+  "failed": [
+    {
+      "property": "TRA",
+      "month": "2027-03",
+      "unit": "514-4",
+      "resident": "Saintira Augustin",
+      "status": "FAIL",
+      "detail": "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"a[href^=\\\"mailto:\\\"]\").first\n",
+      "attachment": "The River - Mar 2027 - 514-4.pdf",
+      "at": "2026-12-24T23:20:38"
+    },
+    {
+      "property": "TRA",
+      "month": "2027-03",
+      "unit": "514-3",
+      "resident": "Adjua Sinclair",
+      "status": "FAIL",
+      "detail": "Locator.wait_for: Timeout 5000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"menuitem\").filter(has_text=\"pm@\").first to be visible\n",
+      "attachment": "The River - Mar 2027 - 514-3.pdf",
+      "at": "2026-12-24T23:20:44"
+    }
+  ],
+  "completedAt": "2026-12-24T23:20:44"
+}

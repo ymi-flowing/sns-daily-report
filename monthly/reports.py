@@ -50,26 +50,16 @@ def _bad(message: str = "That report address is not right") -> HttpError:
 
 
 # -------------------------------------------------------------------------------------------- sending
-def _takes_gzip(accept: str) -> bool:
-    for part in accept.split(","):
-        name, *params = part.split(";")
-        if name.strip().lower() == "gzip":
-            return not any(re.fullmatch(r"\s*q\s*=\s*0(\.0*)?\s*", p) for p in params)
-    return False
-
-
 def _answer(data: bytes, content_type: str, accept: str, name: str | None = None):
     """The answer that sends these bytes, as a download if it has a file name."""
     headers = {"Content-Type": content_type}
     if content_type == HTML:
         headers.update({"Content-Security-Policy": POLICY, "Vary": "Accept-Encoding"})
-        if _takes_gzip(accept):
+        if web.takes_gzip(accept):
             data = gzip.compress(data, 6, mtime=0)
             headers["Content-Encoding"] = "gzip"
     if name:
-        plain = re.sub(r'[^ -~]|["\\]', "_", name)
-        headers["Content-Disposition"] = (f'attachment; filename="{plain}"; '
-                                          f"filename*=UTF-8''{urllib.parse.quote(name, safe='')}")
+        headers["Content-Disposition"] = web.attachment(name)
     if len(data) > web.MAX_BODY:
         raise HttpError(413, TOO_LARGE)
     return 200, data, headers
