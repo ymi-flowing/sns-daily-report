@@ -141,6 +141,8 @@ def load_state(store, meta: dict, mode: str, read=None) -> dict:
              "property": {"code": prop.code, "name": prop.name, "region": prop.region, "eqName": prop.eq_name,
                           "capexColumn": prop.capex_column},
              "month": meta["month"], "run": str(meta["run"]), "version": None, "finalBy": None, "finalAt": None,
+             # when the run built this draft: a run started again saves another one under the same id
+             "builtAt": str(meta.get("built_at") or ""), "capexIncomplete": False,
              "warnings": list(meta.get("warnings") or []), **read_parts(read or store.reader(), prop, meta["month"])}
     state["rev"] = state_rev(state)
     return state

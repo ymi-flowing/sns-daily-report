@@ -14,6 +14,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 from . import runs, web
+from .final_index import MONTH, VERSION
 from .github_store import DataStore, GitHub, StorageError
 from .state import (capex_runs, data_paths, file_bytes, load_state, notes_path, read_parts, record_capex, set_state,
                     state_rev)
@@ -22,8 +23,6 @@ from .web import HttpError
 KINDS = {"t12": "T12", "bv": "Budget Variance", "cfs": "Cash Flow Statement", "dq": "Delinquency",
          "gl": "General Ledger"}
 FILES = ("report", *KINDS, "zip")
-MONTH = re.compile(r"20[0-9]{2}-(0[1-9]|1[0-2])")
-VERSION = re.compile(r"v[1-9][0-9]{0,3}")
 # an account number, or an unnumbered line of the Cash Flow Statement, as report-notes.js names them
 NOTE_KEY = re.compile(r"[0-9]{4}-[0-9]{4}|cf:[^\x00-\x1f\x7f-\x9f]{1,80}")
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # all but tab and line breaks
@@ -148,6 +147,7 @@ def _draft(gh: GitHub, run_id: str, what: str | None, accept: str):
         state = load_state(store, meta, "draft" if what is None else "view")
         if not recorded:
             state["warnings"].append(CAPEX_WARNING)
+            state["capexIncomplete"] = True  # the page sends it back when it is marked final
         try:
             return set_state(files["report.html"].decode("utf-8"), state).encode("utf-8")
         except ValueError:

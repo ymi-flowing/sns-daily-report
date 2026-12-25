@@ -78,7 +78,7 @@ class ReportFlowTest(BrowserTest, WebTest):
                                               "eqName": PROP.eq_name, "capexColumn": PROP.capex_column},
                  "month": samples.MONTH, "run": str(run), "warnings": [], "notes": {}, "settings": {},
                  "capexHistory": {}, "eq": None, "capex": None}
-        meta = {"code": PROP.code, "month": samples.MONTH, "run": str(run), "warnings": [], "capex": {"1750-0010": 2100},
+        meta = {"code": PROP.code, "month": samples.MONTH, "run": str(run), "warnings": [], "capex": {"1750-0010": 2100}, "built_at": AT,
                 "figures": {"noi": 1000, "net_income": 500, "occupancy": 0.9, "delinquency": 40}}
         saved = {"report.html": built(self.tmp, self.files.values(), blank).encode(), "meta.json": json.dumps(meta).encode()}
         saved.update({f"source/{kind}.xlsx": path.read_bytes() for kind, path in self.files.items()})
@@ -153,13 +153,13 @@ class ReportFlowTest(BrowserTest, WebTest):
         page.wait_for_selector("#note-status:has-text('Saved')")
         page.click("[data-do=close-side]")
         page.click("#mark-final")
-        page.fill("#final-name", "Dana")
+        page.fill("#final-name", "<b>Dana</b>")
         page.click("#final-save")
         page.wait_for_selector("#meta .chip.good")
 
         page.goto(f"{self.site}/api/monthly_report?final={PROP.code}/{samples.MONTH}/v1")
         page.wait_for_selector("#view > *")
-        self.assertRegex(page.inner_text("#meta .chip.good"), r"^Final v1, by Dana, [A-Z][a-z]{2} \d{1,2}, 20\d\d$")
+        self.assertRegex(page.inner_text("#meta .chip.good"), r"^Final v1, by <b>Dana</b>, [A-Z][a-z]{2} \d{1,2}, 20\d\d$")
         self.assertEqual(page.locator("#mark-final").count(), 0)
         self.open_note(page)
         self.assertEqual((page.input_value("#note-text"), page.is_editable("#note-text")), (NOTE, False))

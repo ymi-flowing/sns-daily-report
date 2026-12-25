@@ -4,7 +4,7 @@ import json
 import re
 import unittest
 
-from .base import PROP, SITE, TABS, Answer, BrowserTest, built, make_state, samples, temp_folder, with_state
+from .base import AT, PROP, SITE, TABS, Answer, BrowserTest, built, make_state, samples, temp_folder, with_state
 
 NOTES = "/api/monthly_notes"
 FINAL = "/api/monthly_final"
@@ -304,7 +304,7 @@ class ReportPageTest(BrowserTest):
         """The note is saved, but the page keeps its old rev and cannot be made final until it is reloaded."""
         told = "Someone else changed this report. Reload to see it."
         self.answer(NOTES, *[Answer(body={"rev": f"rev-{n}", "changed": changed}) for n, changed in ((1, False), (5, True), (6, True), (7, False))])
-        self.answer(FINAL, Answer(body={"version": "v1"}))
+        self.answer(FINAL, Answer(body={"version": "v1", "finalBy": "Dana", "finalAt": "2026-10-18T15:00:00Z"}))
         page = self.draft()
         self.write_note(page, "First")
         self.status(page, "Saved")
@@ -448,13 +448,15 @@ class ReportPageTest(BrowserTest):
         page.click("#final-save")
         page.wait_for_selector("#final [data-do=reload]")
         self.assertIn("Something changed since you opened this report", page.inner_text("#final"))
-        self.assertEqual(self.sent(FINAL), [{"run": "run-1", "by": "Dana", "rev": "rev-0"}])
+        self.assertEqual(self.sent(FINAL), [{"run": "run-1", "by": "Dana", "rev": "rev-0", "built": AT, "capexIncomplete": False}])
         with page.expect_navigation():
             page.click("#final [data-do=reload]")
 
     def test_mark_final_turns_editing_off(self):
         self.answer(NOTES, Answer(body={"rev": "rev-1"}))
-        self.answer(FINAL, Answer(body={"version": "v2", "code": PROP.code, "month": samples.MONTH}))
+        # someone else was first with the same draft: the header shows what is stored, not what was typed
+        self.answer(FINAL, Answer(body={"version": "v2", "code": PROP.code, "month": samples.MONTH, "finalBy": "Robin",
+                                        "finalAt": "2026-10-18T15:00:00Z"}))
         self.answer("/api/monthly_report", Answer(body=b"zip", headers={"Content-Disposition": 'attachment; filename="all.zip"'}))
         page = self.draft()
         self.write_note(page, "New words")
@@ -463,7 +465,7 @@ class ReportPageTest(BrowserTest):
         page.click("#mark-final")
         page.fill("#final-name", "Dana")
         page.keyboard.press("Enter")
-        page.wait_for_function("document.querySelector('#meta').textContent.includes('Final v2, by Dana')")
+        page.wait_for_function("document.querySelector('#meta').textContent.includes('Final v2, by Robin, Oct 18, 2026')")
         self.assertEqual(self.sent(FINAL)[0]["rev"], "rev-1")
         self.assertFalse(page.is_visible("#mark-final"))
         self.assertEqual(page.get_attribute("#back", "href"), "/monthly.html#history")

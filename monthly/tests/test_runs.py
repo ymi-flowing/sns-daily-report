@@ -76,7 +76,7 @@ class RunsTest(WebTest):
 
     def final(self, run_id, at, code="TV", version="v1", current=True):
         return {"code": code, "month": self.month, "version": version, "current": current, "finalAt": at,
-                "finalBy": "Someone", "run": str(run_id), "figures": {}}
+                "finalBy": "Someone", "run": str(run_id), "rev": "r", "builtAt": at, "figures": {}}
 
 
 class Months(unittest.TestCase):
@@ -230,6 +230,10 @@ class Rows(RunsTest):
 
     def test_a_stored_index_that_cannot_be_read_is_503(self):
         self.fake.push({"finals/index.json": b'{"finals": [{}]}'}, "monthly-data")
+        self.assertEqual(self.get()[0], 503)
+
+    def test_an_index_with_two_current_finals_of_one_report_is_503(self):
+        self.finals(self.final(1, ago(hours=2)), self.final(2, ago(hours=1), version="v2"))
         self.assertEqual(self.get()[0], 503)
 
     def test_one_stray_404_on_the_index_is_503_not_a_month_without_finals(self):

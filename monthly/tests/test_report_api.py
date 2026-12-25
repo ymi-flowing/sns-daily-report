@@ -141,6 +141,7 @@ class Opening(ReportTest):
         self.assertEqual(state["capex"]["year"], self.year)
         self.assertEqual((state["eq"]["at"], state["capex"]["at"]), (AT, AT))
         self.assertEqual(state["rev"], state_rev(state))
+        self.assertEqual((state["builtAt"], state["capexIncomplete"]), ("", False))
         self.assertNotIn(b"7300000", body)  # The Vista's equity
         self.assertNotIn(b"3400", body)     # and its budget
 
@@ -280,7 +281,7 @@ class CapexByMonth(ReportTest):
         opened = self.draft(capex={"a": 2})
         state = self.opened(opened)
         self.assertEqual(self.history(), {self.earlier[0]: (str(good), {"a": 1}), self.month: (str(opened), {"a": 2})})
-        self.assertEqual(state["warnings"], [CAPEX_WARNING])
+        self.assertEqual((state["warnings"], state["capexIncomplete"]), ([CAPEX_WARNING], True))
 
     def test_a_stored_file_of_the_wrong_shape_is_503(self):
         run = self.draft()
@@ -331,7 +332,7 @@ class CapexByMonth(ReportTest):
         broken = self.draft(self.earlier[0], attach=False)
         self.fake.attach_draft(broken, {"report.html": PAGE})
         state = self.opened(self.draft(warnings=["From the run"]))
-        self.assertEqual(state["warnings"], ["From the run", CAPEX_WARNING])
+        self.assertEqual((state["warnings"], state["capexIncomplete"]), (["From the run", CAPEX_WARNING], True))
         self.assertEqual(list(self.history()), [self.month])
 
     def test_a_failed_write_adds_the_warning_and_still_opens(self):

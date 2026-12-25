@@ -13,6 +13,8 @@ from monthly.tests.web_base import HEADER, load_function
 CHANGED = "Something changed since you opened this report. Reload it first."
 NO_NAME = "Please enter your name"
 INDEX = "finals/index.json"
+BUILT, REBUILT = "2026-01-01T00:00:00Z", "2026-01-01T00:20:00Z"
+WARNING = "CapEx by month could not be updated"
 FIGURES = {"noi": 1234.5, "net_income": -20, "occupancy": 0.91, "delinquency": 77.25}
 
 
@@ -25,19 +27,30 @@ class FinalTest(ReportTest):
         """A run that is over and whose draft has been opened: (run, the rev its page holds)."""
         month = month or self.month
         run = self.draft(month, code=code, attach=False)
-        meta = {"code": code, "month": month, "run": str(run), "warnings": list(warnings), "figures": figures,
-                "capex": {"1750-0030": run % 1000}}
-        saved = {"report.html": page, "meta.json": json.dumps(meta).encode()}
-        saved.update({f"source/{kind}.xlsx": data for kind, data in (sources(str(run)) if files is None else files).items()})
-        self.fake.attach_draft(run, saved)
+        self.attempt(run, code, month, files=files, page=page, figures=figures, warnings=warnings)
         status, _, body = self.get(f"run={run}")
         self.assertEqual(status, 200, body)
         return run, state_of(body)["rev"]
 
-    def mark(self, run, rev, by="Dana", **headers):
-        status, _, body = self.call(self.final_port, "POST", "/api/monthly_final", {"run": str(run), "by": by, "rev": rev},
-                                    {**self.cookie, **HEADER, **headers})
-        return status, body
+    def attempt(self, run, code=CODE, month=None, built=BUILT, files=None, page=PAGE, figures=FIGURES, warnings=()):
+        """What one attempt of a run saves; a run started again adds another under the same id."""
+        month = month or self.month
+        meta = {"code": code, "month": month, "run": str(run), "built_at": built, "warnings": list(warnings),
+                "figures": figures, "capex": {"1750-0030": run % 1000}}
+        saved = {"report.html": page, "meta.json": json.dumps(meta).encode()}
+        saved.update({f"source/{kind}.xlsx": data for kind, data in (sources(str(run)) if files is None else files).items()})
+        self.fake.attach_draft(run, saved)
+
+    def mark(self, run, rev, by="Dana", built=BUILT, incomplete=False, **headers):
+        body = {"run": str(run), "by": by, "rev": rev, "built": built, "capexIncomplete": incomplete}
+        status, _, answer = self.call(self.final_port, "POST", "/api/monthly_final", body,
+                                      {**self.cookie, **HEADER, **headers})
+        return status, answer
+
+    def version_of(self, answer):
+        status, body = answer
+        self.assertEqual(status, 200, body)
+        return body["version"]
 
     def listed(self):
         status, _, body = self.call(self.final_port, "GET", "/api/monthly_final", headers=self.cookie)
@@ -62,7 +75,10 @@ class MarkFinal(FinalTest):
         rev = self.opened(run)["rev"]
         before = self.head()
         status, body = self.mark(run, rev, by="  Dana  ")
-        self.assertEqual((status, body), (200, {"version": "v1", "code": CODE, "month": self.month}))
+        self.assertEqual(status, 200, body)
+        stamp = state_of(self.folder()["report.html"])
+        self.assertEqual(body, {"version": "v1", "code": CODE, "month": self.month, "finalBy": "Dana",
+                                "finalAt": stamp["finalAt"]})
 
         folder = f"finals/{self.month}/{CODE}/v1"
         names = ["report.html", "meta.json", *(f"source/{kind}.xlsx" for kind in KINDS)]
@@ -139,7 +155,9 @@ class MarkFinal(FinalTest):
         self.assertEqual(self.mark(run, rev)[0], 200)
         self.assertEqual(self.note(text="Later", rev=rev)[0], 200)  # the lost answer is asked for again
         before = self.head()
-        self.assertEqual(self.mark(run, rev), (200, {"version": "v1", "code": CODE, "month": self.month}))
+        status, body = self.mark(run, rev, by="Robin")  # someone else was first: theirs is what is stored
+        self.assertEqual((status, body["version"], body["finalBy"], body["finalAt"]),
+                         (200, "v1", "Dana", self.listed()[0]["finalAt"]))
         self.assertEqual(self.head(), before)
         # with what is stored now it is a new version
         self.assertEqual(self.mark(run, self.opened(run)["rev"])[1]["version"], "v2")
@@ -152,18 +170,34 @@ class MarkFinal(FinalTest):
         for by in ("", "   ", None, 5, ["Dana"]):
             with self.subTest(by=by):
                 self.assertEqual(self.mark(run, rev, by=by), (400, {"error": NO_NAME}))
-        for by in ("x" * 61, "Da\nna", "Da\x00na", "Da\u2028na", "Da\x85na"):
+        for by in ("x" * 61, "Da\nna", "Da\x00na", "Da\u2028na", "Da\x85na", "Da\u202ena", "Da\u200bna", "\ufeffDana",
+                   "Da\u2066na", "Da\u00adna"):
             with self.subTest(by=by):
                 status, body = self.mark(run, rev, by=by)
                 self.assertEqual(status, 400)
                 self.assertNotEqual(body["error"], NO_NAME)
+        for by in ("\u200d", "\u200c \u200d"):  # joiners alone show nothing
+            self.assertEqual(self.mark(run, rev, by=by), (400, {"error": NO_NAME}))
         self.assertEqual(self.head(), before)
         self.assertEqual(self.mark(run, rev, by=f" {'é' * 60} ")[0], 200)
 
+    def test_a_name_with_joiners_is_kept_and_html_in_a_name_stays_text(self):
+        for by in ("\u0645\u06cc\u200c\u0631 \U0001f469\u200d\U0001f4bb", "<img src=x onerror=alert(1)></script>"):
+            run, rev = self.ready()
+            self.assertEqual(self.mark(run, rev, by=by)[1]["finalBy"], by)
+            current = self.listed()[0]
+            self.assertEqual(current["finalBy"], by)
+            page = self.folder(current["version"])["report.html"]
+            self.assertEqual(state_of(page)["finalBy"], by)
+            self.assertNotIn(b"<img", page)
+
     def test_a_wrong_run_or_rev_is_400(self):
         run, rev = self.ready()
-        for body in ({"run": run, "by": "Dana", "rev": rev}, {"run": "../1", "by": "Dana", "rev": rev},
-                     {"run": str(run), "by": "Dana", "rev": 5}, {"run": str(run), "by": "Dana"}, {}):
+        good = {"run": str(run), "by": "Dana", "rev": rev, "built": BUILT, "capexIncomplete": False}
+        wrong = [{**good, key: value} for key, value in (("run", run), ("run", "../1"), ("rev", 5), ("built", None),
+                                                         ("capexIncomplete", "Made-up words"), ("capexIncomplete", 1))]
+        missing = [{k: v for k, v in good.items() if k != key} for key in ("run", "rev", "built", "capexIncomplete")]
+        for body in (*wrong, *missing, {}):
             with self.subTest(body=body):
                 status, _, answer = self.call(self.final_port, "POST", "/api/monthly_final", body,
                                               {**self.cookie, **HEADER})
@@ -182,7 +216,14 @@ class MarkFinal(FinalTest):
 
     def test_an_index_that_cannot_be_read_is_never_replaced(self):
         run, rev = self.ready()
-        for bad in (b"not json", b"[]", b"{}", b'{"finals": {}}', b'{"finals": [{"code": "49thStr"}]}'):
+        entry = {"code": CODE, "month": self.month, "version": "v1", "current": True, "finalAt": BUILT, "finalBy": "Dana",
+                 "run": "1", "rev": "r", "builtAt": BUILT, "figures": {}}
+        lists = ([{"code": CODE}], [{**entry, "finalAt": "soon"}],
+                 [entry, {**entry, "current": False}],               # the same version twice
+                 [{**entry, "current": False}],                      # none is current
+                 [entry, {**entry, "version": "v2"}])                # two are
+        for bad in (b"not json", b"[]", b"{}", b'{"finals": {}}',
+                    *(json.dumps({"finals": entries}).encode() for entries in lists)):
             with self.subTest(bad=bad):
                 self.put({INDEX: bad})
                 before = self.head()
@@ -205,6 +246,68 @@ class MarkFinal(FinalTest):
         before = self.head()
         self.assertEqual(self.mark(run, rev)[0], 503)
         self.assertEqual(self.head(), before)
+
+
+class RunStartedAgain(FinalTest):
+    def test_what_nobody_saw_is_not_made_final(self):
+        run, rev = self.ready()
+        self.attempt(run, built=REBUILT, files=sources("again"))
+        before = self.head()
+        self.assertEqual(self.mark(run, rev), (409, {"error": CHANGED}))
+        self.assertEqual(self.head(), before)
+        self.assertEqual(self.opened(run)["builtAt"], REBUILT)
+        self.assertEqual(self.version_of(self.mark(run, rev, built=REBUILT)), "v1")
+        self.assertEqual(self.folder()["source/t12.xlsx"], sources("again")["t12"])
+
+    def test_the_new_attempt_of_a_run_that_is_final_becomes_a_new_version(self):
+        run, rev = self.ready()
+        self.assertEqual(self.version_of(self.mark(run, rev)), "v1")
+        self.attempt(run, built=REBUILT, files=sources("again"))
+        state = self.opened(run)
+        self.assertEqual((state["rev"], state["builtAt"]), (rev, REBUILT))  # the same rev: only builtAt tells
+        self.assertEqual(self.version_of(self.mark(run, rev, built=REBUILT)), "v2")
+        self.assertEqual(self.folder("v2")["source/t12.xlsx"], sources("again")["t12"])
+        self.assertNotIn("builtAt", self.listed()[0])
+
+
+class CapexWarning(FinalTest):
+    def test_the_final_keeps_the_warning_the_draft_showed(self):
+        run, rev = self.ready(warnings=["From the run"])
+        state = self.opened(run)
+        self.assertEqual((state["capexIncomplete"], state["builtAt"]), (False, BUILT))
+        self.assertEqual(self.version_of(self.mark(run, rev, incomplete=True)), "v1")
+        stored = state_of(self.folder()["report.html"])
+        self.assertEqual((stored["warnings"], stored["capexIncomplete"]), (["From the run", WARNING], True))
+
+    def test_without_it_there_is_none(self):
+        run, rev = self.ready()
+        self.assertEqual(self.mark(run, rev)[0], 200)
+        stored = state_of(self.folder()["report.html"])
+        self.assertEqual((stored["warnings"], stored["capexIncomplete"]), ([], False))
+
+
+class AppliedButAnsweredWithAnError(FinalTest):
+    def apply_then_fail(self, status):
+        def action():
+            self.fake.refs[DATA] = self.fake.requests[-1].body["sha"]
+            self.fake.fail_next(1, status)
+
+        self.fake.on_next("PATCH", "/git/refs/", action)
+
+    def test_asking_again_after_an_error_makes_no_second_version(self):
+        run, rev = self.ready()
+        self.apply_then_fail(500)
+        self.assertEqual(self.mark(run, rev)[0], 503)
+        stored = self.head()
+        self.assertEqual(self.version_of(self.mark(run, rev)), "v1")
+        self.assertEqual(self.head(), stored)
+        self.assertEqual([e["version"] for e in self.listed()], ["v1"])
+
+    def test_an_answer_that_looks_like_a_collision_makes_no_second_version(self):
+        run, rev = self.ready()
+        self.apply_then_fail(422)
+        self.assertEqual(self.version_of(self.mark(run, rev)), "v1")
+        self.assertEqual([e["version"] for e in self.listed()], ["v1"])
 
 
 class AtTheSameTime(FinalTest):

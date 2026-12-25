@@ -23,7 +23,8 @@ import zlib
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-from .github_store import REPO, DataStore, GitHub, StorageError, json_file
+from .final_index import INDEX, entries_of
+from .github_store import REPO, DataStore, GitHub, StorageError
 from .properties import load_properties
 from .stopped import NAMES
 from .web import HttpError
@@ -368,13 +369,9 @@ def _time(text: str) -> dt.datetime:
 def _finals(gh: GitHub, month: str) -> dict[str, dict]:
     """The current final of each property for the month, by code."""
     # the confirming reader: one stray 404 must not show a month without its finals
-    index = json_file(DataStore(gh).reader(), "finals/index.json", {"finals": []})
-    try:
-        return {e["code"]: {"version": e["version"], "run": str(e["run"]), "at": e["finalAt"],
-                            "when": _time(e["finalAt"])}
-                for e in index["finals"] if e["month"] == month and e["current"]}
-    except (KeyError, TypeError, ValueError):
-        raise StorageError() from None
+    entries = entries_of(DataStore(gh).reader()(INDEX))
+    return {e["code"]: {"version": e["version"], "run": e["run"], "at": e["finalAt"], "when": _time(e["finalAt"])}
+            for e in entries if e["month"] == month and e["current"]}
 
 
 def _row(code: str, listed: list[Run], final: dict | None) -> dict:

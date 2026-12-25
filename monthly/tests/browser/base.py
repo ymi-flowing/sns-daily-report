@@ -57,7 +57,7 @@ def make_state(folder: Path, **changes) -> dict:
     """A draft's state as the app builds it: only this property's part of the EQ and CapEx budget files."""
     eq = read_xlsx(samples.equity(folder / "eq.xlsx", PROP.eq_name))
     capex = read_xlsx(samples.capex(folder / "capex.xlsx", PROP.capex_column))
-    state = {"mode": "draft", "month": samples.MONTH, "run": "run-1", "version": None, "finalBy": None, "finalAt": None, "warnings": [], "notes": {},
+    state = {"mode": "draft", "month": samples.MONTH, "run": "run-1", "version": None, "finalBy": None, "finalAt": None, "warnings": [], "notes": {}, "builtAt": AT, "capexIncomplete": False,
              "property": {"code": PROP.code, "name": PROP.name, "region": PROP.region, "eqName": PROP.eq_name, "capexColumn": PROP.capex_column},
              "settings": settings_with_leasing(), "capexHistory": {}, "rev": "rev-0",
              "eq": {"at": AT, "workbook": only_property(eq, "eq", PROP)},

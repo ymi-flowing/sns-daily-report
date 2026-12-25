@@ -85,8 +85,9 @@ async function markFinal(){
   const by=$("#final-name").value.trim(), error=$("#final-error"); if(!by||page.finalizing||page.outdated||unsaved().size)return;
   closeSide(false); finalName=by; error.textContent=""; page.finalizing=true; drawFinalState();
   try{
-    const answer=await (await request("/api/monthly_final",{run:REPORT.run,by,rev:REPORT.rev},90)).json();
-    Object.assign(REPORT,{mode:"view",version:answer.version,finalBy:by,finalAt:new Date().toISOString()}); page.finalizing=false;
+    const answer=await (await request("/api/monthly_final",{run:REPORT.run,by,rev:REPORT.rev,built:REPORT.builtAt,capexIncomplete:REPORT.capexIncomplete===true},90)).json();
+    // what is stored: someone else may have been first with the same draft
+    Object.assign(REPORT,{mode:"view",version:answer.version,finalBy:answer.finalBy,finalAt:answer.finalAt}); page.finalizing=false;
     try{ history.replaceState(null,"",reportAddress()+"#"+page.tab); }catch(_){ /* the address stays */ }
     drawFrame(); drawView(); say(`Saved as final ${versionName(answer.version)}. You can find it in History.`); $("#download").focus();
   }catch(e){

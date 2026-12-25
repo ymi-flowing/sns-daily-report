@@ -2,8 +2,8 @@
 Vercel Serverless Function - marking a report final, and the list of finals.
 
 Endpoint: /api/monthly_final
-  POST {run, by, rev}  -> {version, code, month}; 409 if something changed since the report was
-                          opened, 410 if the draft has expired
+  POST {run, by, rev, built, capexIncomplete} -> {version, code, month, finalBy, finalAt}; 409 if
+          something changed since the report was opened, 410 if the draft has expired
   GET                  -> {finals: [{code, month, version, current, finalAt, finalBy, run, figures}]}
 
 Env:
