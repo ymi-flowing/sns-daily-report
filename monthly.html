@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Monthly Reports</title>
+<link rel="icon" href="/monthly/templates/logo-light.png">
+<link rel="stylesheet" href="/monthly/report.css">
+<link rel="stylesheet" href="/monthly/app.css">
+<!-- engine.js and shared.js are the report's own; shared.js also sets light or dark before anything is drawn -->
+<script src="/monthly/shared.js"></script>
+<script src="/monthly/engine.js" defer></script>
+<script src="/monthly/app.js" defer></script>
+<script src="/monthly/app-create.js" defer></script>
+<script src="/monthly/app-history.js" defer></script>
+<script src="/monthly/app-setup.js" defer></script>
+<script src="/monthly/app-settings.js" defer></script>
+</head>
+<body>
+<noscript>This page needs JavaScript.</noscript>
+<div class="wrap" id="app" hidden>
+  <nav class="nav" aria-label="Sections"><div>
+    <button type="button" data-do="go" data-to="create"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create report</button>
+    <button type="button" data-do="go" data-to="history"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>History</button>
+    <button type="button" data-do="go" data-to="setup"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4"/></svg>Setup</button>
+  </div></nav>
+  <header class="card top">
+    <a class="btn sq" id="back" href="#setup" aria-label="Back to Setup" title="Back to Setup" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <a class="home" href="/" title="Back to the Daily Report"><img class="ll" src="/monthly/templates/logo-light.png" alt="SNS Daily Report"><img class="ld" src="/monthly/templates/logo-dark.png" alt="SNS Daily Report"></a>
+    <div class="grow"><h1 id="title" tabindex="-1"></h1><p class="meta" id="meta" hidden></p></div>
+    <div class="acts"><button type="button" class="btn sq" id="theme" data-do="theme" aria-label="Switch light or dark" title="Light or dark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.354 15.354A9 9 0 018.646 3.646 9 9 0 1020.354 15.354z"/></svg></button></div>
+  </header>
+  <div class="card notice" id="message" role="status" hidden></div>
+  <main class="stack" id="view"></main>
+  <p class="unseen" id="live" role="status"></p>
+</div>
+</body>
+</html>

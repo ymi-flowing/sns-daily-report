@@ -181,7 +181,7 @@ class Opening(ReportTest):
                 self.assertTrue(body["error"])
 
     def test_the_page_may_load_only_what_it_needs(self):
-        code = (Path(__file__).resolve().parents[1] / "report-export.js").read_text(encoding="utf-8")
+        code = (Path(__file__).resolve().parents[1] / "shared.js").read_text(encoding="utf-8")
         allowed = [reports.CDN + name for name in reports.LIBRARIES]  # today's, and those of older finals
         cdn = re.search(r'const CDN="([^"]+)"', code)[1]
         libraries = [cdn + src for src in re.findall(r'src:"([^"]+)"', code)]

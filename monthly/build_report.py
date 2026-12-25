@@ -51,7 +51,7 @@ TEMPLATE = HERE / "templates" / "report_template.html"
 ENGINE = HERE / "engine.js"
 STYLES = HERE / "report.css"
 # The page's code, in the order it goes into the report.
-PAGE_PARTS = ("report.js", "report-charts.js", "report-notes.js", "report-server.js", "report-export.js", "report-files.js")
+PAGE_PARTS = ("shared.js", "report.js", "report-charts.js", "report-notes.js", "report-server.js", "report-export.js", "report-files.js")
 LOGOS = {"LOGO-LIGHT": HERE / "templates" / "logo-light.png", "LOGO-DARK": HERE / "templates" / "logo-dark.png"}
 PLACEHOLDER = '<script id="embedded-data" type="application/json">null</script>'
 EXTS = {".xlsx", ".xlsm", ".csv"}

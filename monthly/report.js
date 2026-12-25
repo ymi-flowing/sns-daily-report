@@ -1,56 +1,14 @@
 /* The report page: frame, formatting and the five tabs with tables.
-   build_report.py puts engine.js, this file and the other report-*.js files into the report, in that order.
+   build_report.py puts engine.js, shared.js (what the Monthly page uses too), this file and the other
+   report-*.js files into the report, in that order.
    Charts are in report-charts.js, notes in report-notes.js, everything that talks to the app in
    report-server.js, Excel and PDF in report-export.js, the stand-alone page in report-files.js. */
 
-/* ---------- light or dark, set before anything is drawn ---------- */
-const THEME_KEY="monthly-theme";
-const setTheme=dark=>document.documentElement.classList.toggle("dark",dark);
-try{ setTheme(localStorage.getItem(THEME_KEY)==="dark"); }catch(_){ /* storage is blocked: stay light */ }
-
-/* ---------- HTML: h`...` escapes every value that is not itself h`...` ---------- */
-class Markup{ constructor(text){ this.text=text; } toString(){ return this.text; } }
-const ESCAPED={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
-function asHtml(v){
-  if(v==null||v===false)return "";
-  if(v instanceof Markup)return v.text;
-  return Array.isArray(v)?v.map(asHtml).join(""):String(v).replace(/[&<>"']/g,c=>ESCAPED[c]);
-}
-const h=(parts,...values)=>new Markup(parts.reduce((out,part,i)=>out+asHtml(values[i-1])+part));
-const put=(el,markup)=>{ el.innerHTML=asHtml(markup); return el; };
-const $=(selector,root=document)=>root.querySelector(selector);
-const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
-
-const ICONS={
-  sum:"M4 5h16v5H4zM4 14h7v5H4zM15 14h5v5h-5z", t12:"M4 5h16v14H4zM4 10h16M9 5v14", bva:"M12 4v16M5 8h14M5 8l-2 6h5L5 8zM19 8l-3 6h5l-2-6zM8 20h8",
-  cash:"M3 7h18v10H3zM12 14a2 2 0 100-4 2 2 0 000 4zM6 10v.01M18 14v.01", chart:"M3 3v18h18M7 14l4-4 4 4 5-6",
-  alert:"M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z",
-  down:"M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 11l5 5 5-5M12 4v12", check:"M5 13l4 4L19 7", moon:"M20.354 15.354A9 9 0 018.646 3.646 9 9 0 1020.354 15.354z",
-  right:"M9 6l6 6-6 6", open:"M6 9l6 6 6-6", back:"M15 18l-6-6 6-6", find:"M21 21l-5-5m2-6a8 8 0 11-16 0 8 8 0 0116 0z",
-  full:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", close:"M6 6l12 12M18 6L6 18",
-  lock:"M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z",
-  file:"M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h6l6 6v10a2 2 0 01-2 2z"};
-const icon=name=>h`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
-
-/* ---------- formatting ---------- */
-const WHOLE=new Intl.NumberFormat("en-US",{maximumFractionDigits:0}), CENTS=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
-const missing=v=>v==null||!isFinite(v);
-/* In tables: negatives in parentheses, a short dash for zero. */
-function money(v,cents){ if(missing(v))return "—"; const a=Math.abs(v); if(a<0.005)return "–"; const s=(cents?CENTS:WHOLE).format(a); return v<0?`(${s})`:s; }
-function usd(v,cents){ if(missing(v))return "—"; const s=(cents?CENTS:WHOLE).format(Math.abs(v)); return (v<0&&/[1-9]/.test(s)?"−$":"$")+s; }
-const signedUsd=v=>v<0?usd(v):"+"+usd(v);
-function pct(v,digits=1){ if(missing(v))return "—"; const s=(Math.abs(v)*100).toFixed(digits); return (v<0&&/[1-9]/.test(s)?"−":"")+s+"%"; }
-/* For charts: $237K, $1.2M */
-function kilo(v){ const a=Math.abs(v), s=a>=1e6?(a/1e6).toFixed(a>=1e7?0:1)+"M":a>=1e3?(a/1e3).toFixed(0)+"K":String(Math.round(a)); return (v<0?"−$":"$")+s; }
-const onlyMonth=m=>FULL_MON[+m.slice(5)-1].replace(/^./,c=>c.toUpperCase());   // "2026-09" -> "September"
-const longMonth=m=>`${onlyMonth(m)} ${m.slice(0,4)}`;
-const shortMonth=m=>`${MON[+m.slice(5)-1]} ${m.slice(2,4)}`;
 /* The Delinquency is a snapshot of the day ResMan printed it, often later than the report's month. Without that line, the month it names. */
 function snapshotDay(d){
   const [,m,day,year]=String(d.printed).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/)||[], month=periodFromLabel(d.asOf);
   return MON[m-1]?`as of ${MON[m-1]} ${+day}, ${year}`:month?`as of ${longMonth(month)}`:"";
 }
-const plural=(n,word)=>`${n} ${word}${n===1?"":"s"}`;
 
 /* ---------- what the page shows ---------- */
 const TABS=[["summary","Summary","sum"],["t12","T12","t12"],["bva","Budget vs. Actual","bva"],["cash","Cash Flow","cash"],["del","Delinquency","alert"],["charts","Charts","chart"]];
@@ -116,11 +74,9 @@ function dataWarnings(){
   if(ctx&&ctx.D&&!ctx.D.ok)out.push("The delinquency accounts do not add up to ResMan's total.");
   return out;
 }
-const sentence=text=>/[.!?…]\s*$/.test(text)?text:text+".";
 const warnings=()=>[...(REPORT?reportWarnings(REPORT):[]),...dataWarnings()].map(sentence);
 
 /* ---------- frame ---------- */
-const versionName=v=>"v"+String(v).replace(/^v/i,"");
 function statusChip(){
   if(!REPORT)return "";
   if(!REPORT.version)return h`<span class="chip info">Draft</span>`;
@@ -158,16 +114,11 @@ function selectTab(tab){
 }
 /* The address remembers the tab, so a reload comes back to it. */
 function keepTab(tab){ try{ history.replaceState(null,"","#"+tab); }catch(_){ /* not possible for some local files */ } if(!REPORT)store("roicap-tab",tab); }
-function say(text,bad){ const box=$("#message"); box.hidden=!text; box.classList.toggle("bad",!!bad); put(box,h`${bad?icon("alert"):""}<div class="grow">${text}</div><button type="button" class="link" data-do="hush">Close</button>`); }
 
 /* ---------- shared pieces ---------- */
-const section=(title,sub,body,tools)=>h`<section class="card clip"><div class="head"><h2 class="grow">${title}${sub?h` <span>${sub}</span>`:""}</h2>${tools}</div>${body}</section>`;
-const scroller=(label,table)=>h`<div class="scroll" tabindex="0" role="region" aria-label="${label}">${table}</div>`;
 /* Figures in a row: label, value, one line that says how it compares, one line of background. */
 const strip=items=>h`<section class="card clip"><dl class="strip" style="--n:${items.length}">${items.map(([label,value,detail,tone,more])=>
   h`<div><dt>${label}</dt><dd class="v">${value}</dd>${detail?h`<dd class="${tone||""}">${detail}</dd>`:""}${more?h`<dd class="more">${more}</dd>`:""}</div>`)}</dl></section>`;
-const col=(text,cls="")=>h`<th scope="col" class="${cls}">${text}</th>`;
-const cell=(text,cls="")=>h`<td class="${cls}">${text}</td>`;
 const cells=values=>values.map(v=>cell(money(v)));
 const separator=columns=>h`<tr class="sep"><td colspan="${columns}"></td></tr>`;
 const search=what=>h`<label class="search">${icon("find")}<input type="search" placeholder="${what}" aria-label="${what}"></label>`;
@@ -401,7 +352,7 @@ const menuButton=(id,text,i,cls="")=>h`<button type="button" class="btn ${cls}" 
 /* ---------- events: a click on something with data-do runs the action of that name ---------- */
 const ACTIONS={
   tab:el=>selectTab(el.dataset.tab),
-  theme(){ const dark=!document.documentElement.classList.contains("dark"); setTheme(dark); try{ localStorage.setItem(THEME_KEY,dark?"dark":"light"); }catch(_){ /* not remembered */ } },
+  theme:switchTheme,
   hush:()=>say(""),
   toggle(el){ const key=el.dataset.key; isOpen(key)?page.open.delete(key):page.open.add(key); showRows(el.closest(".card")); },
   expand(el){ const card=el.closest(".card"), keys=$$(".tg",card).map(b=>b.dataset.key), all=keys.every(isOpen); keys.forEach(k=>all?page.open.delete(k):page.open.add(k)); showRows(card); },

@@ -31,7 +31,7 @@ EARLIER = 3  # earlier runs read at most when a draft is opened, to record their
 WORKERS = 4  # calls to GitHub made side by side
 HTML = "text/html; charset=utf-8"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-# The libraries of the PDF and Excel exports, as report-export.js loads them (a test checks that they
+# The libraries of the PDF and Excel exports, as shared.js loads them (a test checks that they
 # are all here). A stored final keeps the addresses of its day and is served with today's policy, so
 # when a version changes, add the new address and leave the old one in the list.
 CDN = "https://cdnjs.cloudflare.com/ajax/libs/"

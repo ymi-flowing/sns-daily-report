@@ -34,12 +34,6 @@ function settingsFor(name){
 }
 
 /* ---------- reading files ---------- */
-/* A workbook is {file, sheets:[{name, hidden, rows, cell(address)}]}, from an uploaded file or from what build_report.py put in the page. */
-function wbFromSheetJS(XLSX,file,wb){
-  const about=(wb.Workbook&&wb.Workbook.Sheets)||[];
-  const rowsOf=ws=>{ if(!ws||!ws["!ref"])return []; const range=XLSX.utils.decode_range(ws["!ref"]); range.s={c:0,r:0}; return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,range}); };
-  return {file,sheets:wb.SheetNames.map(name=>{ const ws=wb.Sheets[name], info=about.find(x=>x.name===name); return {name,hidden:!!(info&&info.Hidden),rows:rowsOf(ws),cell:a=>ws[a]?ws[a].v:undefined}; })};
-}
 async function handleFiles(list){
   const workbooks=[], problems=[]; let XLSX;
   try{ XLSX=await library("xlsx"); }catch(e){ tell(e.message,true); return; }
@@ -155,9 +149,6 @@ function checklist({name,period}){
   return h`<section class="card clip"><div class="head"><h2>${required.length?`${required.length} of 4 reports missing`:"All 4 reports loaded"} <span>${name}, ${longMonth(period)}</span></h2></div>
     ${required.length+setup.length+optional.length?h`<div class="body fields" style="align-items:start">${list("Missing reports",required)}${list("One-time files",setup)}${list("Optional",optional)}</div>`:""}</section>`;
 }
-const FORM_ROWS={
-  projections:[["ops","ni","Budget, net income"],["ops","ni_capex","Budget, after CapEx"],["ops","ni_capex_principal","Budget, after CapEx and principal"],["inv","ni","Investor, net income"],["inv","ni_capex","Investor, after CapEx"],["inv","ni_capex_principal","Investor, after CapEx and principal"]],
-  leasing:[["prospects","Prospects"],["applicants","Applicants"],["signed","Leases signed"],["renewals","Renewals"],["ntv","Notices to vacate"],["budgetOcc","Budget occupancy %"]]};
 function settingsForm({S,name,period,capexNames}){
   const year=period.slice(0,4), months=Array.from({length:12},(_,i)=>ym(year,i+1)), L=S.leasing||{}, round=v=>v==null?"":Math.round(v*10000)/10000, percent=v=>v==null?"":round(v*100);
   const field=(id,label,value,type="number")=>h`<div><label class="lab" for="${id}">${label}</label><input class="inp" id="${id}" type="${type}" ${type==="number"?h`step="any"`:""} value="${value}"></div>`;

@@ -1,44 +1,4 @@
-/* Everything that talks to the app: requests with sign-in, downloads and Mark final. */
-
-/* A problem the person can read. status and body are what the server answered, if it did. */
-function problem(message,status,body){ return Object.assign(new Error(message),{status,body:body||{}}); }
-async function ask(path,body,seconds){
-  const options={credentials:"same-origin",signal:AbortSignal.timeout(seconds*1000)};
-  if(body)Object.assign(options,{method:"POST",headers:{"Content-Type":"application/json","X-Monthly":"1"},body:JSON.stringify(body)});
-  try{ return await fetch(path,options); }catch(_){ throw problem("Could not reach the server. Check your connection and try again."); }
-}
-async function refusal(answer){
-  const body=await answer.json().catch(()=>null);
-  return problem(body&&body.error||`Something went wrong (${answer.status}). Try again.`,answer.status,body);
-}
-/* POST with a body, GET without. When the sign-in has expired, asks for the password and repeats the request once. */
-async function request(path,body,seconds=30){
-  let answer=await ask(path,body,seconds);
-  if(answer.status===401){ await signIn(); answer=await ask(path,body,seconds); }
-  if(!answer.ok)throw await refusal(answer);
-  return answer;
-}
-
-/* ---------- sign in ---------- */
-let signingIn=null;   // requests that wait at the same time share one box
-function signIn(){ return signingIn??=askPassword().finally(()=>{ signingIn=null; }); }
-function askPassword(){
-  return new Promise((done,refuse)=>{
-    const box=document.createElement("dialog"); box.id="gate"; box.className="gate"; box.setAttribute("aria-labelledby","gate-title");
-    put(box,h`<form class="card"><div class="hd"><span class="lock">${icon("lock")}</span><div><h2 id="gate-title">SNS Monthly Reports</h2><p>Your sign-in has expired. Nothing you typed is lost.</p></div></div>
-      <label class="lab" for="gate-password">Password</label><input class="inp" type="password" id="gate-password" autocomplete="current-password" required>
-      <p class="error" id="gate-error" role="alert"></p><button class="btn pri">Unlock</button><button type="button" class="link" data-do="close-gate">Not now</button></form>`);
-    document.body.append(box); box.showModal(); $("#gate-password").focus();
-    let signedIn=false;
-    box.addEventListener("close",()=>{ box.remove(); signedIn?done():refuse(problem("You are not signed in.",401)); });
-    $("form",box).addEventListener("submit",async e=>{
-      e.preventDefault(); const field=$("#gate-password"), button=$(".btn",box), error=$("#gate-error"); button.disabled=true; error.textContent="";
-      try{ const answer=await ask("/api/monthly_session",{password:field.value},30); if(!answer.ok)throw await refusal(answer); signedIn=true; box.close(); }
-      catch(e2){ error.textContent=e2.message; button.disabled=false; field.select(); }
-    });
-  });
-}
-ACTIONS["close-gate"]=()=>$("#gate").close();
+/* What only a report opened through the app has: its downloads and Mark final. */
 
 /* ---------- downloads ---------- */
 const SOURCES=["t12","bv","cfs","dq","gl"];
@@ -51,9 +11,7 @@ function downloadMenu(){
 const reportAddress=()=>"/api/monthly_report?"+(REPORT.version?`final=${encodeURI(`${REPORT.property.code}/${REPORT.month}/${versionName(REPORT.version)}`)}`:`run=${encodeURIComponent(REPORT.run)}`);
 async function fetchFile(what){
   await saves;   // a note that is being saved belongs in the file
-  const answer=await request(`${reportAddress()}&file=${what}&download=1`,null,120), named=answer.headers.get("Content-Disposition")||"";
-  const encoded=named.match(/filename\*=UTF-8''([^;]+)/i), plain=named.match(/filename="?([^";]+)"?/i);
-  await saveFile(encoded?decodeURIComponent(encoded[1]):plain?plain[1]:`${ctx.name} - ${KINDS[what]?KINDS[what].name:"Report"} ${REPORT.month}.${{zip:"zip",report:"html"}[what]||"xlsx"}`,await answer.blob());
+  await download(`${reportAddress()}&file=${what}&download=1`,`${ctx.name} - ${KINDS[what]?KINDS[what].name:"Report"} ${REPORT.month}.${{zip:"zip",report:"html"}[what]||"xlsx"}`);
 }
 ACTIONS.download=async el=>{
   const what=el.dataset.what, button=$("#download"); if(button.disabled)return;
