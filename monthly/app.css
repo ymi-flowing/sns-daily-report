@@ -1,0 +1,105 @@
+/* The Monthly page: what report.css does not have. Colors, cards, buttons, chips and tables come from there. */
+
+html,body{max-width:100vw;overflow-x:clip}
+.unseen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.home{display:block;line-height:0;border-radius:8px}
+#title:focus{outline:none}
+.acts.tight{justify-content:flex-end;flex-wrap:nowrap;gap:6px}
+.acts.end{justify-content:center}
+.end .link{padding:8px}
+.empty p+.btn{margin-top:14px}
+.error .link{font-size:inherit}
+/* messages about a click stay in sight, wherever the table is scrolled to */
+#message{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:45;width:max-content;max-width:min(560px,calc(100vw - 24px));box-shadow:var(--pop)}
+
+/* ---------- create a report ---------- */
+.pick{display:grid;grid-template-columns:minmax(220px,340px) minmax(180px,240px) auto;gap:14px;align-items:end;padding:18px 20px;justify-content:start}
+.pick .sel{display:block}
+.run{border-top:1px solid var(--line);padding:16px 20px}
+.run:focus-visible{outline-offset:-2px;border-radius:0 0 16px 16px}
+.run p{font-size:13px;color:var(--ink3);overflow-wrap:anywhere}
+.run strong{color:var(--ink);font-weight:600}
+.run .acts{align-items:flex-start}
+.run .said{color:var(--warn);font-weight:600;margin-bottom:12px}
+.run .error{margin-top:12px}
+.run ol+p,.steps+p{margin-top:12px}
+.steps{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.steps li{font-size:12px;font-weight:600;color:var(--ink3)}
+.steps li::before{content:"";display:block;height:6px;border-radius:9px;background:var(--line);margin-bottom:8px}
+.steps .done{color:var(--ink2)}
+.steps .done::before{background:var(--c1)}
+.steps .now{color:var(--ink)}
+.steps .now::before{background:linear-gradient(90deg,var(--c1) 45%,var(--line) 45%);background-size:200% 100%;animation:along 1.4s cubic-bezier(.16,1,.3,1) infinite}
+.steps .fail{color:var(--bad)}
+.steps .fail::before{background:var(--bad)}
+@keyframes along{from{background-position:100% 0}to{background-position:0 0}}
+.facts{margin:8px 0 0;font-size:13px;display:grid;gap:4px}
+.facts>div{display:flex;gap:8px}
+.facts dt{flex:0 0 72px;font-weight:600;color:var(--ink2)}
+.facts dd{margin:0;color:var(--ink3);min-width:0;overflow-wrap:anywhere;white-space:normal}
+
+/* ---------- tables of reports ---------- */
+.big thead td{height:40px}
+.runs .tg{height:32px;gap:6px;font-weight:400}
+.runs .tg:hover{color:var(--ink)}
+tr.older>*{background:var(--sub)}
+.older th{padding-left:28px;color:var(--ink3)}
+.why td>div{position:sticky;left:28px;display:inline-block;padding-block:10px;font-size:13px;color:var(--ink3);max-width:min(720px,calc(100vw - 80px));white-space:normal;overflow-wrap:anywhere}
+.big .why td{height:auto;padding-left:28px;border-right:0}
+.head+.notice{border-bottom:1px solid var(--line)}
+.key a{color:inherit;text-decoration:underline dotted var(--line2);text-underline-offset:4px}
+.key a:hover{color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+
+/* nine properties side by side: their names take two or three lines */
+.by-property thead th{white-space:normal;height:auto;padding-block:8px;vertical-align:bottom;min-width:100px}
+.by-property thead th:first-child{min-width:230px}
+.head .sel select{height:36px;border-width:1px;border-radius:10px}
+
+/* ---------- history and settings ---------- */
+.filters{padding:16px}
+.beside{margin:0}
+.fil .from{flex-basis:260px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.fields.start{align-items:start}
+.checks{padding-top:0}
+.check{display:flex;gap:8px;align-items:center;font-size:13px}
+.check input{width:16px;height:16px;accent-color:var(--btn)}
+.from{font-size:12px;color:var(--ink3);margin-top:6px;overflow-wrap:anywhere}
+.fil .from,.from.pad{margin-top:0}
+.from.pad{padding:12px 16px}
+.figure{display:block;font-size:18px;line-height:44px;color:var(--ink)}
+.inp.new{border-color:var(--accent)}
+.inp[aria-invalid]{border-color:var(--bad)}
+.inp:disabled{opacity:.6}
+.filters .notice{margin-top:14px;border-radius:12px;align-items:flex-start}
+#clash:empty{display:none}
+.inputs tr>:first-child{padding-left:14px}
+.inputs tr>:last-child{padding-right:14px}
+.budget{width:auto;min-width:min(560px,100%)}
+.budget td .inp{width:120px}
+.save{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;position:sticky;bottom:12px;z-index:20;box-shadow:var(--pop)}
+.save p{font-size:13px;color:var(--ink3);flex-basis:200px}
+.notice-card .notice{border-radius:0}
+.clash tbody tr>*{height:42px}
+.clash td{white-space:normal;min-width:120px}
+.clash .btn[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:#fff}
+
+@media(max-width:640px){
+  .by-property thead th:first-child{min-width:150px}
+  .nav>div{margin:0 auto}
+  .wrap{padding-bottom:110px}
+  .pick{grid-template-columns:minmax(0,1fr)}
+  .pick .btn{justify-content:center}
+  .run .acts{width:100%}
+  .run .acts .grow{flex-basis:100%}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .steps li{display:flex;align-items:center;gap:10px}
+  .steps li::before{width:40px;margin:0}
+  .fil .sel{flex:1 1 40%}
+  .fil .beside+.sel{flex:1 1 30%}
+  .save p{flex-basis:100%}
+  .save p:empty{display:none}
+  .save .btn{flex:1;justify-content:center}
+  .top .acts{width:auto}
+  .top .grow{flex-basis:0}
+}

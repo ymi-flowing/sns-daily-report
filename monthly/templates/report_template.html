@@ -1,0 +1,22 @@
+<title>Monthly Report</title>
+<style>/*REPORT-CSS*/</style>
+<script>/*ENGINE-JS*/</script>
+<script>/*REPORT-JS*/</script>
+
+<div class="wrap">
+  <nav class="nav" aria-label="Sections"><div id="tabs"></div></nav>
+  <header class="card top">
+    <a class="btn sq" id="back" data-do="back" aria-label="Back to Monthly Reports" title="Back to Monthly Reports" hidden></a>
+    <img class="ll" src="LOGO-LIGHT" alt="SNS"><img class="ld" src="LOGO-DARK" alt="SNS">
+    <div class="grow"><h1 id="title">Monthly Report</h1><div class="meta" id="meta"></div></div>
+    <div class="acts" id="actions"></div>
+  </header>
+  <div class="card notice" id="message" role="status" hidden></div>
+  <div class="card notice info" id="outdated" role="status" hidden></div>
+  <section class="card notice warn" id="warnings" aria-label="Warnings" hidden></section>
+  <main class="stack" id="view"></main>
+</div>
+<div id="tip" hidden></div>
+
+<script id="report-state" type="application/json">null</script>
+<script id="embedded-data" type="application/json">null</script>

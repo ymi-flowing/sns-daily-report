@@ -1,0 +1,1480 @@
+<title>Property Report Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script id="embedded-data" type="application/json">null</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* Layout: a working ledger. Slim header with load status, tab rail, wide report tables with a sticky account column. */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --surface-2:#eef1f6; --line:#d9dee7; --line-strong:#b9c1cf;
+  --ink:#16202f; --ink-2:#4a5568; --ink-3:#7b8596;
+  --accent:#2c4a9a; --accent-soft:#e3e9f7; --accent-2:#7f93c9;
+  --good:#1d7a4f; --good-soft:#e2f2ea; --bad:#b4372e; --bad-soft:#f8e4e2; --warn:#a46a0b; --warn-soft:#fbefd7;
+  --s3:#2f8f8a; --s4:#c47f17; --s5:#9aa3b2; --s-light:#c3cad6;
+  --zebra:#f8f9fb; --row-hover:#edf1fa; --chip-bg:#eef1f6; --tip-shadow:rgba(22,32,47,.18);
+  --f-display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-body:"IBM Plex Sans","Segoe UI",Roboto,Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f141c; --surface:#161d28; --surface-2:#1d2633; --line:#2a3546; --line-strong:#3a475c;
+  --ink:#e6ebf3; --ink-2:#b1bccd; --ink-3:#8f9bae;
+  --accent:#8ea8f0; --accent-soft:#223152; --accent-2:#6f86c2;
+  --good:#5cc592; --good-soft:#173528; --bad:#f0857a; --bad-soft:#3d1f1d; --warn:#e3b35a; --warn-soft:#3a2d14;
+  --s3:#5cc4bd; --s4:#e6a94a; --s5:#7d8aa0; --s-light:#4b5872;
+  --zebra:#1a2230; --row-hover:#232e41; --chip-bg:#2a3546; --tip-shadow:rgba(0,0,0,.55);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141c; --surface:#161d28; --surface-2:#1d2633; --line:#2a3546; --line-strong:#3a475c;
+  --ink:#e6ebf3; --ink-2:#b1bccd; --ink-3:#8f9bae;
+  --accent:#8ea8f0; --accent-soft:#223152; --accent-2:#6f86c2;
+  --good:#5cc592; --good-soft:#173528; --bad:#f0857a; --bad-soft:#3d1f1d; --warn:#e3b35a; --warn-soft:#3a2d14;
+  --s3:#5cc4bd; --s4:#e6a94a; --s5:#7d8aa0; --s-light:#4b5872;
+  --zebra:#1a2230; --row-hover:#232e41; --chip-bg:#2a3546; --tip-shadow:rgba(0,0,0,.55);
+  color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+.wrap{max-width:1500px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+h1{font-size:1.55rem;font-weight:800;letter-spacing:-.01em}
+h2{font-size:1.1rem;font-weight:700}
+h3{font-size:.95rem;font-weight:700}
+.eyebrow{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+.num,td.n,th.n{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-3)}
+button,.btn{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);padding:7px 12px;font-weight:500}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,.tab:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;justify-content:space-between;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding-block:10px;margin-block:-10px;box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:21;background:var(--bg)}
+.top.stuck{border-bottom:1px solid var(--line);box-shadow:0 0 0 100vmax var(--bg),0 6px 12px -10px var(--tip-shadow);clip-path:inset(0 -100vmax -20px)}
+.top.stuck .meta>.eyebrow,.top.stuck #propSub{display:none}
+.top.stuck h1{font-size:1.15rem}
+.top.stuck .switcher .sw .eyebrow{display:none}
+.top.stuck button{padding:5px 10px;font-size:.85rem}
+button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.top .meta{display:flex;flex-direction:column;gap:4px;min-width:0}
+.top .sub{color:var(--ink-2)}
+.switcher[hidden]{display:none}
+.pdfbox .grid2{grid-template-columns:1fr 1fr}
+.switcher{display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+.switcher .sw{display:flex;flex-direction:column;gap:2px}
+.switcher select{font:inherit;font-weight:600;padding:5px 28px 5px 9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink);max-width:min(320px,80vw)}
+#pdfwait{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-weight:600}
+.pdfbox{position:absolute;left:0;top:0;width:1500px;background:var(--bg);padding:20px;z-index:-1}
+.pdfbox .tbl-wrap{overflow:visible}
+.pdfbox table.rep{width:max-content;min-width:100%}
+.pdfbox table.rep th,.pdfbox table.rep td,.pdfbox table.rep thead th{position:static!important;max-width:none}
+.pdfbox .note-edit,.pdfbox .fs-btn,.pdfbox .note-btns{display:none!important}
+.pdfbox td.note{max-width:360px}
+.pdfbox .pdf-sec{display:flex;flex-direction:column;gap:14px;background:var(--bg);padding:6px 4px}
+.missing{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.missing[hidden]{display:none}
+.missing.ok{border-left-color:var(--good)}
+.missing .mh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}
+.missing .mh h3{font-size:.98rem}
+.missing .mgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px 18px}
+.missing .mg h4{margin:0 0 4px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:700}
+.missing ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+.missing li{display:grid;grid-template-columns:14px 1fr;gap:8px;font-size:.85rem;align-items:start}
+.missing li .mk{width:9px;height:9px;border-radius:50%;margin-top:5px}
+.missing li.req .mk{background:var(--bad)} .missing li.setup .mk{background:var(--warn)} .missing li.opt .mk{background:var(--line-strong)}
+.missing li b{font-weight:600}
+.missing li span.u{display:block;color:var(--ink-3);font-size:.78rem}
+.missing button.mx{font-size:.75rem;padding:2px 8px}
+.banner{border:1px dashed var(--warn);background:var(--warn-soft);color:var(--ink);padding:8px 12px;border-radius:8px;font-size:.88rem}
+
+/* loader */
+.loader{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);gap:14px;align-items:stretch}
+@media (max-width:820px){.loader{grid-template-columns:1fr}}
+.drop{border:1.5px dashed var(--line-strong);border-radius:10px;background:var(--surface);padding:16px;display:flex;flex-direction:column;gap:8px;justify-content:center;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop p{margin:0;color:var(--ink-2);font-size:.88rem}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-content:start}
+.slot{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.slot .st{display:flex;align-items:center;gap:6px;font-weight:600;font-size:.86rem}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--line-strong);flex:none}
+.slot.ok .dot{background:var(--good)} .slot.demo .dot{background:var(--warn)}
+.slot .fn{font-size:.76rem;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg{font-size:.85rem;color:var(--ink-2)}
+.msg.err{color:var(--bad)}
+
+/* tabs */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{appearance:none;border:0;background:none;border-bottom:2px solid transparent;border-radius:0;padding:10px 14px;color:var(--ink-2);font-weight:600;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.panel{display:flex;flex-direction:column;gap:16px}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tile .v{font-family:var(--f-display);font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums}
+.tile .d{font-size:.8rem;color:var(--ink-2)}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.chip.good{background:var(--good-soft);color:var(--good)} .chip.bad{background:var(--bad-soft);color:var(--bad)} .chip.neutral{background:var(--chip-bg);color:var(--ink-2)} .chip.warn{background:var(--warn-soft);color:var(--warn)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card-head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px}
+
+/* report tables */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.rep{border-collapse:separate;border-spacing:0;width:100%;font-size:.82rem}
+table.rep th,table.rep td{padding:5px 10px;border-bottom:1px solid var(--surface-2);white-space:nowrap;text-align:right}
+table.rep thead th{position:sticky;top:0;background:var(--surface-2);color:var(--ink-2);font-weight:600;font-size:.74rem;letter-spacing:.03em;border-bottom:1px solid var(--line);z-index:1}
+table.rep th:first-child,table.rep td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1;max-width:330px;overflow:hidden;text-overflow:ellipsis}
+table.rep thead th:first-child{background:var(--surface-2);z-index:2}
+table.rep td.code{font-family:var(--f-mono);font-size:.74rem;color:var(--ink-3)}
+tr.sec td{font-weight:700;color:var(--ink);padding-top:12px}
+tr.group td{font-family:var(--f-display);font-weight:800;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding-top:16px}
+tr.tot td{font-weight:700;border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line)}
+tr.grand td{font-weight:800;background:var(--accent-soft);border-top:1px solid var(--line-strong)}
+tr.grand td:first-child{background:var(--accent-soft)}
+tr.ratio td{color:var(--accent);font-style:italic;font-size:.78rem}
+tr.calc td{color:var(--ink-2)}
+table.rep tbody tr.acct:nth-child(even) td{background:var(--zebra)}
+table.rep tbody tr:not(.group):hover td{background:var(--row-hover)!important}
+tr.sec td{border-top:1px solid var(--line-strong)}
+tr.group td{border-top:2px solid var(--line-strong)}
+body.compact table.rep{font-size:.74rem}
+body.compact table.rep th,body.compact table.rep td{padding:2px 8px}
+body.compact tr.sec td{padding-top:6px}
+body.compact tr.group td{padding-top:9px}
+body.compact .wrap{gap:12px}
+body.compact .tiles{gap:7px}
+body.compact .tile{padding:8px 11px;gap:2px}
+body.compact .tile .v{font-size:1.15rem}
+body.compact .card{padding:10px;gap:7px}
+body.compact td.note{font-size:.7rem}
+table.rep tr[hidden],#gltip[hidden]{display:none}
+.pdfbox .tbl-tools{display:none}
+.pdfbox .gl-cell{text-decoration:none}
+.tbl-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tbl-tools input{font:inherit;font-size:.85rem;padding:6px 10px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink);width:min(320px,100%)}
+.tbl-tools .flt-count{font-size:.8rem}
+.gl-cell{cursor:help;text-decoration:underline dotted var(--ink-3);text-underline-offset:3px}
+.gl-cell:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#gltip{position:fixed;z-index:40;max-width:min(560px,92vw);max-height:60vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 10px 28px var(--tip-shadow);padding:10px 12px;font-size:.78rem;pointer-events:none}
+#gltip h4{margin:0 0 2px;font-family:var(--f-display);font-size:.85rem}
+#gltip table{border-collapse:collapse;width:100%;margin-top:6px}
+#gltip td{padding:2px 8px 2px 0;vertical-align:top;color:var(--ink-2)}
+#gltip td.n{text-align:right;white-space:nowrap;color:var(--ink)}
+#gltip tr.t td{border-top:1px solid var(--line);font-weight:700;color:var(--ink);padding-top:4px}
+td.ind1{padding-left:22px!important} td.ind2{padding-left:36px!important}
+td.colsep,th.colsep{border-left:1px solid var(--line)}
+td.good{color:var(--good)} td.bad{color:var(--bad)}
+.bar{display:inline-block;height:6px;border-radius:3px;background:var(--accent-2);vertical-align:middle;margin-right:6px}
+.bar.over{background:var(--bad)}
+.foot{font-size:.8rem;color:var(--ink-3);max-width:90ch}
+.status{display:inline-block;border-radius:4px;padding:0 6px;font-size:.72rem;font-weight:600;background:var(--chip-bg);color:var(--ink-2)}
+.status.ue{background:var(--bad-soft);color:var(--bad)} .status.fm{background:var(--warn-soft);color:var(--warn)} .status.cur{background:var(--accent-soft);color:var(--accent)}
+td.note .note-row{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+td.note .note-body{min-width:0;flex:1}
+td.note .note-manual{color:var(--ink);white-space:pre-wrap}
+td.note .note-manual + details{margin-top:2px}
+td.note .note-manual + details summary{font-size:.72rem;color:var(--ink-3)}
+button.note-edit{flex:none;font-size:.7rem;padding:1px 7px;color:var(--ink-3);border-color:var(--line);background:transparent}
+tr:hover button.note-edit,button.note-edit:focus-visible{color:var(--accent);border-color:var(--accent)}
+.note-ed{display:flex;flex-direction:column;gap:6px}
+.note-ed textarea{font:inherit;font-size:.78rem;width:100%;min-height:64px;padding:6px 8px;border:1px solid var(--accent);border-radius:6px;background:var(--surface);color:var(--ink);resize:vertical}
+.note-btns{display:flex;gap:6px;flex-wrap:wrap}
+.note-btns button{font-size:.74rem;padding:3px 9px}
+td.note details summary{cursor:pointer;list-style:none}
+td.note details summary::-webkit-details-marker{display:none}
+td.note details summary:hover{color:var(--accent)}
+td.note details[open] summary{color:var(--ink);font-weight:500}
+table.gl{margin-top:6px;border-collapse:collapse;font-size:.72rem;width:100%}
+table.gl td{padding:2px 6px 2px 0!important;border:0!important;white-space:normal!important;position:static!important;background:none!important;text-align:left;max-width:none!important;vertical-align:top}
+table.gl td.n{text-align:right;white-space:nowrap!important}
+td.note{white-space:normal!important;min-width:300px;max-width:420px;text-align:left!important;color:var(--ink-2);font-size:.76rem}
+.empty{padding:28px;text-align:center;color:var(--ink-2);background:var(--surface);border:1px dashed var(--line-strong);border-radius:10px}
+
+/* settings */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--ink-2);font-weight:500}
+input[type=number],input[type=text]{font:inherit;font-variant-numeric:tabular-nums;padding:6px 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink);width:100%;min-width:0}
+table.rep input{width:96px;padding:3px 6px;text-align:right;font-size:.8rem}
+.ch-tools{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.fs-btn{font-size:.74rem;padding:3px 9px;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px}
+.fs-btn:hover{color:var(--accent)}
+#fsov{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding-block:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-bottom,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+#fsov .fs-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+#fsov .fs-head h2{font-size:1.3rem}
+#fsov .fs-body{flex:1;min-height:0;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+#fsov .fs-body svg text{font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.78rem;color:var(--ink-2)}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend i.ln{height:3px;border-radius:2px}
+.legend i.dash{height:0;border-top:2px dashed;background:none!important}
+.funnel{display:flex;flex-direction:column;gap:8px}
+.funnel .st{display:grid;grid-template-columns:150px 1fr 70px;gap:10px;align-items:center;font-size:.84rem}
+.funnel .tr{background:var(--surface-2);border-radius:4px;height:22px;overflow:hidden}
+.funnel .fl{height:100%;background:var(--accent);border-radius:4px}
+.funnel .rt{font-size:.76rem;color:var(--ink-3);padding-left:160px}
+@media (max-width:520px){.funnel .st{grid-template-columns:100px 1fr 54px}.funnel .rt{padding-left:0}}
+svg text{fill:var(--ink-3);font-family:var(--f-body);font-size:11px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="meta">
+      <span class="eyebrow">Roi-Cap · ResMan reports</span>
+      <h1 id="propName">Property Report Viewer</h1>
+      <div class="switcher" id="switcher" hidden>
+        <label class="sw"><span class="eyebrow">Property</span><select id="propSel" aria-label="Property"></select></label>
+        <label class="sw"><span class="eyebrow">Month</span><select id="monSel" aria-label="Month"></select></label>
+      </div>
+      <span class="sub" id="propSub">Upload your ResMan reports to build the T12, budget variance, cash flow and delinquency views.</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="compactBtn" type="button" aria-pressed="false" title="Tighter rows so more fits on screen">Compact</button>
+      <button id="demoBtn" type="button">Load example data</button>
+      <button id="exportBtn" type="button" class="btn-primary" hidden>Export to Excel</button>
+      <button id="pdfBtn" type="button" class="btn-primary" hidden>Export to PDF</button>
+      <button id="clearBtn" type="button">Clear reports</button>
+    </div>
+  </header>
+
+  <div class="banner" id="demoBanner" hidden>You are looking at made-up example data for a fictional property. Upload your ResMan reports to replace it.</div>
+
+  <section class="loader" aria-label="Upload reports">
+    <label class="drop" id="drop" for="fileIn">
+      <h3>Drop reports here or click to choose</h3>
+      <p>Excel or CSV. Upload the four ResMan exports separately, or one workbook that contains them as tabs, like the T12 workbook. Files stay in your browser and are never uploaded anywhere.</p>
+      <input id="fileIn" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv" hidden>
+      <span class="msg" id="loadMsg"></span>
+    </label>
+    <div class="slots" id="slots"></div>
+  </section>
+  <section class="missing" id="missing" aria-live="polite" hidden></section>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-tab="summary" aria-selected="true">Summary</button>
+    <button class="tab" role="tab" data-tab="t12" aria-selected="false">T12</button>
+    <button class="tab" role="tab" data-tab="budget" aria-selected="false">Budget vs. Actual</button>
+    <button class="tab" role="tab" data-tab="cash" aria-selected="false">Cash Flow</button>
+    <button class="tab" role="tab" data-tab="dq" aria-selected="false">Delinquency</button>
+    <button class="tab" role="tab" data-tab="charts" aria-selected="false">Charts</button>
+    <button class="tab" role="tab" data-tab="settings" aria-selected="false">Settings</button>
+  </nav>
+  <main id="view" class="panel"></main>
+</div>
+
+<script>
+/*ENGINE-START*/
+const ACCOUNT_RE=/^\s*(\d{4}-\d{4})\s+(.*?)\s*$/;
+const MONTH_HDR_RE=/([A-Z][a-z]{2}) (\d{4})/;
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const NAMED=new Set(["TOTAL INCOME","TOTAL EXPENSE","NET OPERATING INCOME","TOTAL NON-OPERATING EXPENSE","NET INCOME"]);
+const isDate=v=>v instanceof Date && !isNaN(v);
+/* Spreadsheet dates can arrive a few minutes before midnight in local time; nudge to midday so the day and month are right. */
+const fixD=d=>new Date(d.getTime()+12*3600*1000);
+function num(v){ if(v==null||v==="")return 0; if(typeof v==="number")return v; let s=String(v).replace(/[$,\s]/g,""); if(/^\(.*\)$/.test(s))s="-"+s.slice(1,-1); const n=parseFloat(s); return isNaN(n)?0:n; }
+function str(v){return v==null?"":String(v).trim();}
+function labelOf(row,maxCol){ for(let c=0;c<Math.min(maxCol,row.length);c++){const v=row[c]; if(typeof v==="string"&&v.trim()){const s=v.trim(); if(ACCOUNT_RE.test(s)||NAMED.has(s.toUpperCase()))return s;}} return null; }
+function makeLine(label,values){
+  const m=label.match(ACCOUNT_RE);
+  if(m){const code=m[1],name=m[2],isTotal=code.endsWith("-9999"); if(isTotal&&!/^total/i.test(name))return null; return {code,name,isTotal,values,key:code};}
+  const n=label.toUpperCase(); return {code:null,name:n,isTotal:true,values,key:n};
+}
+const findHdr=(rows,first)=>rows.findIndex(r=>r&&str(r[0])===first);
+function ym(y,m){return `${y}-${String(m).padStart(2,"0")}`;}
+function monthName(k){const [y,m]=k.split("-");return `${MON[+m-1]} ${y}`;}
+
+function parseT12(rows){
+  const h=findHdr(rows,"Account"); const hdr=rows[h]; const mc=[],months=[]; let tc=null;
+  hdr.forEach((v,c)=>{ if(typeof v==="string"){const m=v.match(MONTH_HDR_RE); if(m&&v.includes("Actual")){mc.push(c);months.push(ym(m[2],MON.indexOf(m[1])+1));} else if(v.includes("Total"))tc=c;}});
+  const lines=[],totals={};
+  for(const r of rows.slice(h+1)){
+    if(!r)continue; const lab=labelOf(r,mc[0]); if(!lab)continue;
+    if(mc.every(c=>r[c]==null))continue;
+    const ln=makeLine(lab,mc.map(c=>num(r[c]))); if(!ln)continue;
+    lines.push(ln); if(tc!=null)totals[ln.key]=num(r[tc]);
+  }
+  return {property:str(rows[0]&&rows[0][0]),basis:str(rows[3]&&rows[3][0]),months,lines,reportTotals:totals};
+}
+function parseBV(rows){
+  const h=findHdr(rows,"Account"); const hdr=rows[h]; const cols=[]; hdr.forEach((v,c)=>{if(str(v)==="Actual")cols.push(c);});
+  const p=cols[0],y=cols[1]; const period=(rows[h-1]||[]).find(v=>typeof v==="string"&&v.trim())||"";
+  const lines=[];
+  for(const r of rows.slice(h+1)){
+    if(!r)continue; const lab=labelOf(r,p); if(!lab)continue; if(r[p]==null&&r[p+1]==null)continue;
+    const b=makeLine(lab,[]); if(!b)continue;
+    const blk=c=>({actual:num(r[c]),budget:num(r[c+1]),variance:num(r[c+2]),var_pct:num(r[c+3])});
+    lines.push({code:b.code,name:b.name,isTotal:b.isTotal,key:b.key,month:blk(p),ytd:y!=null?blk(y):null});
+  }
+  return {property:str(rows[0]&&rows[0][0]),basis:str(rows[3]&&rows[3][0]),period:str(period),lines};
+}
+const DQF={"Unit":"unit","Residents":"resident","Phone":"phone","Status":"status","Lease Start Date":"lease_start","Lease End Date":"lease_end","Move Out Date":"move_out","Net Change":"net_change","Previous Balance":"previous_balance","Total":"total","Times Late":"times_late","Notes":"notes"};
+function fmtCellDate(v){ if(isDate(v)){v=fixD(v);return `${String(v.getMonth()+1).padStart(2,"0")}/${String(v.getDate()).padStart(2,"0")}/${v.getFullYear()}`;} return v==null?"":String(v); }
+function parseDQ(rows){
+  const h=findHdr(rows,"Unit"); const idx={}; rows[h].forEach((v,c)=>{if(DQF[str(v)])idx[DQF[str(v)]]=c;});
+  const res=[]; let footer=null;
+  for(const r of rows.slice(h+1)){
+    if(!r||r.every(v=>v==null))continue; const u=r[idx.unit];
+    if(typeof u==="number"){ if(!footer)footer={count:u,net_change:num(r[idx.net_change]),previous_balance:num(r[idx.previous_balance]),total:num(r[idx.total])}; continue; }
+    if(u==null&&r[idx.resident]==null)continue;
+    const rec={}; for(const k in idx)rec[k]=r[idx[k]];
+    ["net_change","previous_balance","total"].forEach(k=>rec[k]=num(rec[k])); rec.times_late=Math.round(num(rec.times_late));
+    ["lease_start","lease_end","move_out"].forEach(k=>rec[k]=fmtCellDate(rec[k]));
+    ["unit","resident","phone","status","notes"].forEach(k=>rec[k]=str(rec[k]));
+    res.push(rec);
+  }
+  return {property:str(rows[0]&&rows[0][0]),asOf:str(rows[3]&&rows[3][0]),printed:str(rows[4]&&rows[4][0]),residents:res,footer};
+}
+function parseCapex(rows){
+  const h=rows.findIndex(r=>r&&r.some(v=>str(v)==="Yearly Budget"));
+  const hdr=rows[h]; const ytdCol=hdr.findIndex(v=>/^(Y2D|YTD)$/i.test(str(v))); const bCol=hdr.findIndex(v=>str(v)==="Yearly Budget");
+  const mcols=[]; for(let c=0;c<ytdCol;c++){if(hdr[c]!=null&&str(hdr[c])!=="")mcols.push(c);} const months=mcols.slice(0,12);
+  const out={},budget={};
+  for(const r of rows.slice(h+1)){
+    if(!r)continue; let lab=null; for(let c=0;c<months[0];c++){if(typeof r[c]==="string"&&ACCOUNT_RE.test(r[c].trim())){lab=r[c].trim();break;}}
+    if(!lab)continue; const m=lab.match(ACCOUNT_RE);
+    out[m[1]]={name:m[2],months:months.map(c=>num(r[c]))}; if(bCol>=0&&r[bCol]!=null)budget[m[1]]=num(r[bCol]);
+  }
+  return {accounts:out,budget};
+}
+function parseCOC(rows){
+  const proj={};
+  rows.forEach((r,i)=>{ if(!r)return; const c=r.findIndex(v=>["INV","OPS"].includes(str(v))); if(c<0)return;
+    const which=str(r[c]).toLowerCase(); const hdr=rows[i+1]||[]; const block={};
+    hdr.forEach((v,j)=>{ let key=null;
+      if(isDate(v)){const d=fixD(v);key=ym(d.getFullYear(),d.getMonth()+1);}
+      else if(typeof v==="string"){const m=v.match(/^([A-Z][a-z]{2})-(\d{2})$/); if(m)key=ym(2000+ +m[2],MON.indexOf(m[1])+1);}
+      if(key)block[key]={ni:num((rows[i+2]||[])[j]),ni_capex:num((rows[i+4]||[])[j]),ni_capex_principal:num((rows[i+6]||[])[j])};
+    });
+    if(Object.keys(block).length)proj[which]=block;
+  });
+  return proj;
+}
+function parseGL(rows){
+  const h=findHdr(rows,"Date"); const hdr=rows[h]||[];
+  const ci=n=>hdr.findIndex(v=>str(v)===n);
+  const cRef=ci("Reference"),cName=ci("Name"),cDesc=ci("Description"),cDeb=ci("Debit"),cCred=ci("Credit");
+  const accounts={}; let cur=null;
+  for(const r of rows.slice(h+1)){
+    if(!r)continue; const a=r[0];
+    if(typeof a==="string"){const m=a.trim().match(ACCOUNT_RE); if(m){cur=accounts[m[1]]={name:m[2],txns:[],net:0};} continue;}
+    if(!cur||!(isDate(a)||typeof a==="number"))continue;
+    const pick=(c)=>{for(const k of[c,c+1]){if(typeof r[k]==="number")return r[k];} return 0;}; // ResMan shifts the credit column by one cell
+    const net=pick(cDeb)-pick(cCred);
+    const date=isDate(a)?a:new Date(Math.round((a-25569)*864e5));
+    cur.txns.push({date:fmtCellDate(date),ref:str(r[cRef]),vendor:str(r[cName]),desc:str(r[cDesc]).replace(/\s+/g," "),net});
+    cur.net+=net;
+  }
+  return {property:str(rows[0]&&rows[0][0]),basis:str(rows[3]&&rows[3][0]),accounts};
+}
+/* Turns an account's GL lines into a short note, in the style "Carpet Cleaning × 5 ($575)". */
+function glNote(acc){
+  if(!acc)return null; const groups={};
+  for(const t of acc.txns){
+    let d=t.desc.replace(/^voided\s+/i,"");            // a void cancels its original line
+    let unit=null; const um=d.match(/^unit\s*#?\s*([\w-]+)\s*[-–:]\s*(.+)$/i); if(um){unit=um[1];d=um[2];}
+    d=d.trim()||t.vendor||"(no description)"; const k=d.toLowerCase();
+    const g=groups[k]=groups[k]||{desc:d,net:0,count:0,units:new Set()}; g.net+=t.net; if(!/^voided/i.test(t.desc))g.count++; if(unit)g.units.add(unit);
+  }
+  const list=Object.values(groups).filter(g=>Math.abs(g.net)>=0.005).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
+  const fmt=g=>`${g.desc}${g.count>1?` × ${g.count}`:""} (${(g.net<0?"−$":"$")+Math.abs(g.net).toLocaleString("en-US",{maximumFractionDigits:0})})`;
+  const top=list.slice(0,4).map(fmt); if(list.length>4)top.push(`+${list.length-4} more`);
+  return {short:top.join(" · "),groups:list,net:acc.net};
+}
+const FULL_MON=["january","february","march","april","may","june","july","august","september","october","november","december"];
+/* Leasing tab (like 'General' in the monthly workbook): rows labelled Prosp, Lease Signed, Occu - Budget, Renewal, NTV under a Date row. */
+function parseLeasing(rows){
+  const MAP={"prosp":"prospects","prospects":"prospects","lease signed":"signed","occu - budget":"budgetOcc","renewal":"renewals","ntv":"ntv"};
+  const out={}; let dateRow=null; let equity=null;
+  rows.forEach(r=>{ if(!r)return; const a=str(r[0]).toLowerCase();
+    if(a==="date"){dateRow=r;return;}
+    if(str(r[1])==="(Net Equity)"&&typeof r[2]==="number")equity=r[2];
+    const f=MAP[a]; if(!f||!dateRow)return;
+    dateRow.forEach((d0,c)=>{ if(!isDate(d0)||typeof r[c]!=="number")return; const d=fixD(d0); const k=ym(d.getFullYear(),d.getMonth()+1); (out[k]=out[k]||{})[f]=r[c]; });
+  });
+  return {months:out,equity};
+}
+/* '<Month> -Conversion Rate' blocks: Prospects | Prospect to Applicant | Applicant to signed Lease, numbers two rows below. */
+function parseConversion(rows){
+  const out={};
+  rows.forEach((r,i)=>{ if(!r)return; r.forEach((v,c)=>{ const m=str(v).match(/^([A-Za-z]+)\s*-\s*Conversion Rate/i); if(!m)return;
+    const mi=FULL_MON.indexOf(m[1].toLowerCase()); if(mi<0)return; const nr=rows[i+2]||[];
+    if(typeof nr[c]==="number")out[mi+1]={prospects:nr[c],applicants:num(nr[c+1]),signed:num(nr[c+2])}; }); });
+  return out;
+}
+function parseRenewTargets(rows){
+  let prior=null,budget=null;
+  rows.forEach(r=>{ if(!r)return; r.forEach((v,c)=>{ const n=r[c+1]; if(typeof n!=="number"||n>1.5)return; const t=str(v);
+    if(/^budget\s*\d{4}$/i.test(t))budget=n; else if(/^\d{4}$/.test(t)||typeof v==="number"&&v>2000&&v<2100)prior=n; }); });
+  return {prior,budget};
+}
+function detect(rows){
+  const head=rows.slice(0,8).map(r=>(r||[]).map(str).join(" ")).join(" | ");
+  const any=t=>rows.some(r=>r&&r.some(v=>str(v)===t));
+  if(/General Ledger/i.test(head)&&findHdr(rows,"Date")>=0)return "gl";
+  if(/Cash Flow Statement/i.test(head)&&findHdr(rows,"Account")>=0)return "cfs";
+  if(rows.some(r=>r&&str(r[0])==="Prosp")&&rows.some(r=>r&&str(r[0])==="Lease Signed"))return "leasing";
+  if(rows.some(r=>r&&r.some(v=>/^[A-Za-z]+\s*-\s*Conversion Rate/i.test(str(v)))))return "conversion";
+  if(/Trailing Profit And Loss/i.test(head)&&findHdr(rows,"Account")>=0)return "t12";
+  if(/Budget Variance/i.test(head)&&findHdr(rows,"Account")>=0)return "bv";
+  if(/Delinquency/i.test(head)&&findHdr(rows,"Unit")>=0)return "dq";
+  if(rows.some(r=>r&&r.some(v=>/^name$/i.test(str(v)))&&r.some(v=>/^equity$/i.test(str(v)))&&r.some(v=>/^units$/i.test(str(v)))))return "propbook";
+  if(any("Total Capex")&&rows.some(r=>r&&r.some(v=>typeof v==="string"&&/^\s*1750-\d{4}/.test(v))))return "capexbudget";
+  if(any("Yearly Budget")&&rows.some(r=>r&&r.some(v=>typeof v==="string"&&/^\s*1750-\d{4}/.test(v))))return "capex";
+  if(any("INV")&&any("OPS")&&rows.some(r=>r&&r.some(v=>/NI - Capex/i.test(str(v)))))return "coc";
+  return null;
+}
+
+/* ---------- calculations (same formulas as the API) ---------- */
+const div=(a,b)=>b?a/b:null;
+const sum=a=>a.reduce((s,v)=>s+(v||0),0);
+function t12Calc(pl,S){
+  const months=pl.months,n=months.length; const vals={}; pl.lines.forEach(l=>vals[l.key]=l.values.slice());
+  if(S.combineRent&&vals["4100-0001"]&&vals["4100-0010"]){vals["4100-0010"]=vals["4100-0010"].map((v,i)=>v+vals["4100-0001"][i]); delete vals["4100-0001"];}
+  const row=k=>vals[k]||Array(n).fill(0);
+  const tri=row("4100-9999"),vac=row("4200-0010"),bd=row("4200-0040"),ti=row("TOTAL INCOME"),te=row("TOTAL EXPENSE"),noi=row("NET OPERATING INCOME"),ni=row("NET INCOME");
+  const eq=S.equity||null;
+  const byMonth=months.map((m,i)=>{const vp=div(-vac[i],tri[i]);return {vacancy:vp,occupancy:vp==null?null:1-vp,badDebt:div(-bd[i],tri[i]),opex:div(te[i],ti[i]),noi:noi[i],ni:ni[i],niAnn:ni[i]*12,roe:eq?ni[i]*12/eq:null};});
+  const pm=+months[n-1].slice(5); const last3=months.slice(-3);
+  const qLabel=pm%3===0?`Q${Math.floor((pm-1)/3)+1}.${months[n-1].slice(0,4)}`:`${monthName(last3[0])} – ${monthName(last3[2])}`;
+  const qni=sum(ni.slice(-3)); const avg5=k=>sum(row(k).slice(-5))/5;
+  const checks=[]; pl.lines.forEach(l=>{if(l.key in pl.reportTotals){const d=sum(l.values)-pl.reportTotals[l.key]; if(Math.abs(d)>0.01)checks.push({line:l.key,diff:d});}});
+  return {months,vals,row,byMonth,
+    t12:{vacancy:div(-sum(vac),sum(tri)),badDebt:div(-sum(bd),sum(tri)),opex:div(sum(te),sum(ti)),noi:sum(noi),ni:sum(ni),roe:eq?sum(ni)/eq:null,roeExcel:eq?sum(ni)/11*12/eq:null},
+    quarter:{label:qLabel,months:last3,ni:qni,ann:qni*4,roe:eq?qni*4/eq:null},
+    mom:{income:ti[n-1]-ti[n-2],expense:te[n-1]-te[n-2],ni:ni[n-1]-ni[n-2]},
+    avg5:{payroll:avg5("6250-9999"),rm:avg5("6500-9999"),te:avg5("TOTAL EXPENSE"),rmPerUnit:S.units?avg5("6500-9999")/S.units*12:null},
+    checks};
+}
+function bvCalc(bv,S){
+  const L={}; bv.lines.forEach(l=>L[l.key]=l);
+  const g=(k,f)=>L[k]?L[k].month[f]:0; const tri=g("4100-9999","actual"),vac=g("4200-0010","actual"); const vp=div(-vac,tri); const eq=S.equity||null;
+  const detail=bv.lines.filter(l=>!l.isTotal).slice().sort((a,b)=>Math.abs(b.month.variance)-Math.abs(a.month.variance)).slice(0,5);
+  return {L,vacancy:vp,occupancy:vp==null?null:1-vp,vacEq:eq?vac*12/eq:null,ltlEq:eq?g("4100-0020","actual")*12/eq:null,biggest:detail};
+}
+/* ResMan 'Cash Flow Statement': Account | <Month> | Year To Date, grouped into operating / investing / financing. */
+function parseCFS(rows){
+  const h=findHdr(rows,"Account"); const hdr=rows[h]; const yc=hdr.findIndex(v=>/year to date/i.test(str(v)));
+  const mc=hdr.findIndex((v,c)=>c>0&&c!==yc&&str(v)!=="");
+  const lines=[]; let section=null;
+  for(const r of rows.slice(h+1)){
+    if(!r)continue; const lab=(r.slice(0,mc).find(v=>typeof v==="string"&&v.trim())||"").trim(); if(!lab||/^©/.test(lab))continue;
+    const hasNum=typeof r[mc]==="number"||typeof r[yc]==="number"; const m=lab.match(ACCOUNT_RE);
+    let kind; if(!hasNum)kind=/^[A-Z\s]+$/.test(lab)?"section":"sub"; else if(/^TOTAL\b/.test(lab)||/^(NET CASH INCREASE)$/i.test(lab))kind="grand"; else if(/^Total\b/.test(lab))kind="total"; else kind="line";
+    if(kind==="section")section=lab;
+    const key=m?m[1]:"cf:"+lab.toUpperCase();
+    lines.push({kind,section,label:lab,code:m?m[1]:null,name:m?m[2]:lab,key,month:num(r[mc]),ytd:num(r[yc])});
+  }
+  return {property:str(rows[0]&&rows[0][0]),basis:str(rows[3]&&rows[3][0]),monthLabel:str(hdr[mc]),lines};
+}
+/* CapEx (1750 accounts, shown as spend) from the statement, with earlier months from statements uploaded before. */
+function cfsCapex(cfs,S,period){
+  const year=+period.slice(0,4),pm=+period.slice(5); const budget=S.capexBudget||{}; const hist=S.cfHistory||{};
+  const inv=cfs.lines.filter(l=>l.kind==="line"&&/^INVESTING/i.test(l.section||"")&&l.code);
+  const codes=[...new Set([...inv.map(l=>l.code),...Object.keys(budget)])].sort();
+  const cats=codes.map(code=>{ const l=inv.find(x=>x.code===code);
+    const ms=Array.from({length:pm},(_,i)=>{const k=ym(year,i+1); if(k===period)return l?-l.month:0; const h=hist[k]; return h&&h[code]!=null?h[code]:null;});
+    const ytd=l?-l.ytd:0, yb=+budget[code]||0, tr=yb/12*pm;
+    return {code,name:l?l.name:((S.capexNames||{})[code]||""),months:ms,ytd,yb,tr,pctY:yb?ytd/yb:0,pctT:tr?ytd/tr:0,month:l?-l.month:0}; });
+  const tm=Array.from({length:pm},(_,i)=>{const k=ym(year,i+1); return k===period||hist[k]?sum(cats.map(c=>c.months[i]||0)):null;});
+  const ytd=sum(cats.map(c=>c.ytd)),yb=sum(cats.map(c=>c.yb)),tr=yb/12*pm;
+  const proj=S.capexProjects||{}, pb=sum(Object.values(proj)), ya=yb+pb, ta=ya/12*pm;
+  return {year,pm,cats,projects:proj,total:{months:tm,ytd,yb,tr,pctY:div(ytd,yb),pctT:div(ytd,tr),thisMonth:tm[pm-1]||0,pb,ya,ta,pctYA:div(ytd,ya),pctTA:div(ytd,ta)},monthOf:i=>tm[i]||0,has:true,fromStatement:true,known:tm.filter(v=>v!=null).length};
+}
+function parseCapexBudget(rows){
+  let lc=-1,first=-1;
+  rows.some((r,i)=>r&&r.some((v,c)=>{ if(typeof v==="string"&&/^\s*1750-\d{4}/.test(v)){lc=c;first=i;return true;} return false; }));
+  if(lc<0)return null;
+  let hi=first-1; while(hi>=0&&!(rows[hi]||[]).slice(lc+1).some(v=>typeof v==="string"&&v.trim()))hi--;
+  const hdr=rows[hi]; const cols={}; hdr.forEach((v,c)=>{ if(c>lc&&typeof v==="string"&&v.trim())cols[c]=v.trim(); });
+  const out={}; Object.values(cols).forEach(k=>out[k]={accounts:{},projects:{}});
+  let mode="acc";
+  for(const r of rows.slice(first)){ if(!r)continue; const lab=str(r[lc]); if(!lab)continue;
+    if(/^total projects$/i.test(lab)||/^total capex$/i.test(lab))break;
+    if(/^total$/i.test(lab)){mode="none";continue;} if(/^project/i.test(lab)){mode="proj";continue;}
+    const m=lab.match(ACCOUNT_RE);
+    for(const [c,k] of Object.entries(cols)){ const v=r[+c]; if(typeof v!=="number")continue;
+      if(mode==="acc"&&m)out[k].accounts[m[1]]=Math.round(v*100)/100; else if(mode==="proj")out[k].projects[lab]=v; }
+  }
+  return {columns:out,names:Object.fromEntries(rows.slice(first).filter(r=>r&&ACCOUNT_RE.test(str(r[lc]))).map(r=>{const m=str(r[lc]).match(ACCOUNT_RE);return [m[1],m[2]];}))};
+}
+/* Monthly pref: amount × rate(s). '30/360' = ÷12 every month; 'actual/360' = × days in the month ÷ 360. */
+function prefRates(S){ if(Array.isArray(S.prefRates))return S.prefRates; return S.prefRate?[S.prefRate]:[]; }
+function prefFor(S,m){ const r=sum(prefRates(S)), a=+S.prefAmount||0; if(!r||!a)return 0;
+  if(S.prefBasis==="actual/360"&&m){const days=new Date(+m.slice(0,4),+m.slice(5),0).getDate(); return a*r*days/360;} return a*r/12; }
+function parseRates(v){ if(typeof v==="number")return [v>1?v/100:v]; return (String(v||"").match(/\d*\.?\d+/g)||[]).map(Number).filter(x=>x>0).map(x=>x>1?x/100:x); }
+/* Property list: Name | Equity | Units | Pref rate | Pref amount | Principal paid monthly | (30 days) | (31 days) */
+function parsePropertyBook(rows){
+  const h=rows.findIndex(r=>r&&r.some(v=>/^name$/i.test(str(v)))&&r.some(v=>/^equity$/i.test(str(v)))&&r.some(v=>/^units$/i.test(str(v))));
+  if(h<0)return null; const hdr=rows[h].map(str); const col=re=>hdr.findIndex(t=>re.test(t));
+  const cN=col(/^name$/i),cE=col(/^equity$/i),cU=col(/^units$/i),cR=col(/pref rate/i),cA=col(/pref amount/i),cM=col(/monthly/i),cD=col(/30 days|31 days/i);
+  const props=[];
+  for(const r of rows.slice(h+1)){ if(!r)continue; const name=str(r[cN]); if(!name)continue;
+    const rates=cR>=0?parseRates(r[cR]):[], amt=cA>=0?num(r[cA]):0;
+    const basis=cD>=0&&typeof r[cD]==="number"&&!(cM>=0&&typeof r[cM]==="number")?"actual/360":"30/360";
+    props.push({name,equity:num(r[cE]),units:Math.round(num(r[cU])),prefRates:rates,prefAmount:amt,prefBasis:basis}); }
+  return props.length?props:null;
+}
+const STOP=new Set(["the","at","of","apartments","apartment","apts","st","street","llc"]);
+const toks=s=>String(s||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(t=>t&&!STOP.has(t));
+function namesMatch(a,b){ const A=toks(a),B=toks(b); if(!A.length||!B.length)return false; return A.every(t=>B.includes(t))||B.every(t=>A.includes(t)); }
+function capexCalc(cx,S,period){
+  const year=+period.slice(0,4),pm=+period.slice(5); const budget=S.capexBudget||{};
+  const codes=[...new Set([...Object.keys(cx?cx.accounts:{}),...Object.keys(budget)])].sort();
+  const cats=codes.map(code=>{const a=(cx&&cx.accounts[code])||{name:(S.capexNames||{})[code]||"",months:[]}; const ms=Array.from({length:pm},(_,i)=>a.months[i]||0);
+    const ytd=sum(ms),yb=+budget[code]||0,tr=yb/12*pm; return {code,name:a.name,months:ms,ytd,yb,tr,pctY:yb?ytd/yb:0,pctT:tr?ytd/tr:0};});
+  const tm=Array.from({length:pm},(_,i)=>sum(cats.map(c=>c.months[i])));
+  const ytd=sum(cats.map(c=>c.ytd)),yb=sum(cats.map(c=>c.yb)),tr=yb/12*pm;
+  return {year,pm,cats,total:{months:tm,ytd,yb,tr,pctY:div(ytd,yb),pctT:div(ytd,tr),thisMonth:tm[pm-1]||0},monthOf:i=>tm[i]||0,has:!!cx};
+}
+const GROUP={"Current":"Current residents","Pending Renewal":"Current residents","Notice to Vacate":"Current residents","Under Eviction":"Under eviction","Former":"Former residents","Evicted":"Former residents"};
+function dqCalc(d,rentMonth){
+  const res=d.residents; const groups={};
+  res.forEach(r=>{const g=GROUP[r.status]||"Other"; (groups[g]=groups[g]||{count:0,total:0,rows:[]}); groups[g].count++; groups[g].total+=r.total; groups[g].rows.push(r);});
+  Object.values(groups).forEach(g=>g.rows.sort((a,b)=>b.total-a.total));
+  const totals={count:res.length,net_change:sum(res.map(r=>r.net_change)),previous_balance:sum(res.map(r=>r.previous_balance)),total:sum(res.map(r=>r.total))};
+  const f=d.footer; const ok=!f||["count","net_change","previous_balance","total"].every(k=>Math.abs(totals[k]-f[k])<0.01);
+  return {groups,totals,ok,pctRent:rentMonth?totals.total/rentMonth:null,avg:div(totals.total,totals.count)};
+}
+function returnsCalc(T,B,C,S,bvRaw){
+  const period=T.months[T.months.length-1]; const eq=S.equity||null; const L=B.L;
+  const capM=m=>{const i=+m.slice(5)-1; return (+m.slice(0,4)===C.year)?C.monthOf(i):0;};
+  const prin=m=>+((S.principal||{})[m]||0); const pref=prefFor(S,T.months[T.months.length-1]);
+  const ops=((S.projections||{}).ops||{})[period], inv=((S.projections||{}).inv||{})[period];
+  const niA=L["NET INCOME"]?L["NET INCOME"].month.actual:T.byMonth.at(-1).ni, niB=L["NET INCOME"]?L["NET INCOME"].month.budget:null, cx=capM(period);
+  const blk=v=>v==null?null:{m:v,ann:v*12,roe:eq?v*12/eq:null};
+  const rows=[
+    {label:"Net income",a:blk(niA),o:blk(niB),i:blk(inv?inv.ni:null)},
+    {label:"Net income − CapEx",a:blk(niA-cx),o:blk(ops?ops.ni_capex:null),i:blk(inv?inv.ni_capex:null)},
+    {label:"Net income − CapEx − principal − pref",a:blk(niA-cx-prin(period)-pref),o:blk(ops?ops.ni_capex_principal:null),i:blk(inv?inv.ni_capex_principal:null)}];
+  const year=period.slice(0,4); const idxY=T.months.map((m,i)=>m.slice(0,4)===year?i:-1).filter(i=>i>=0); const idxQ=[T.months.length-3,T.months.length-2,T.months.length-1];
+  const win=(idx,isY)=>{const inc=sum(idx.map(i=>T.row("TOTAL INCOME")[i])),exp=sum(idx.map(i=>T.row("TOTAL EXPENSE")[i]+T.row("TOTAL NON-OPERATING EXPENSE")[i])),cxw=isY&&C.fromStatement?C.total.ytd:sum(idx.map(i=>capM(T.months[i]))),pr=sum(idx.map(i=>prin(T.months[i]))),cf=inc-exp-cxw-pr;
+    return {inc,exp:exp+cxw,ni:inc-exp-cxw,pr,cf,coc:eq?cf/idx.length*12/eq:null};};
+  let ytdB=null;
+  if(L["TOTAL INCOME"]&&L["TOTAL INCOME"].ytd){const pm=idxY.length; const inc=L["TOTAL INCOME"].ytd.budget; const exp=(L["TOTAL EXPENSE"]?L["TOTAL EXPENSE"].ytd.budget:0)+(L["TOTAL NON-OPERATING EXPENSE"]?L["TOTAL NON-OPERATING EXPENSE"].ytd.budget:0)+C.total.yb/12*pm;
+    const pr=sum(idxY.map(i=>{const o=((S.projections||{}).ops||{})[T.months[i]]; return o?o.ni_capex-o.ni_capex_principal:0;})); const cf=inc-exp-pr; ytdB={inc,exp,ni:inc-exp,pr,cf,coc:eq?cf/pm*12/eq:null};}
+  const qProj=w=>{const p=(S.projections||{})[w]||{}; const v=idxQ.map(i=>p[T.months[i]]); return v.some(x=>x)?sum(v.map(x=>x?x.ni_capex_principal:0)):null;};
+  return {period,pref,cx,rows,ytdA:win(idxY,true),ytdB,qA:win(idxQ),qOps:qProj("ops"),qInv:qProj("inv"),qLabel:T.quarter.label};
+}
+/*ENGINE-END*/
+
+/* ---------------- defaults & settings ---------------- */
+const BLANK_SETTINGS={equity:0,units:0,prefRate:0,prefAmount:0,combineRent:true,principal:{},capexBudget:{},projections:{ops:{},inv:{}}};
+const STORE_KEY="roicap-report-settings-v1";
+let allSettings={}; try{allSettings=JSON.parse(localStorage.getItem(STORE_KEY)||"{}")||{};}catch(e){allSettings={};}
+function saveSettings(){try{localStorage.setItem(STORE_KEY,JSON.stringify(allSettings));}catch(e){}}
+const BUDGET_KEY="roicap-capex-budget-v1";
+let capexBook=null; try{capexBook=JSON.parse(localStorage.getItem(BUDGET_KEY)||"null");}catch(e){capexBook=null;}
+/* Which column of the CapEx budget file belongs to which property. */
+const CAPEX_ALIASES={"49th":["49th"],"ORT":["ortega"],"TV":["vista"],"MOC":["morgan"],"MUSO":["mustang"],"SJ":["san jose","sanjose"],"AP":["arbor"],"ROP":["riverside"],"EAST":["eastpointe","east pointe"],"MP":[]};
+function guessCapexCol(name){ if(!capexBook)return null; const n=String(name).toLowerCase();
+  for(const col of Object.keys(capexBook.columns)){ const al=CAPEX_ALIASES[col.toUpperCase()]||CAPEX_ALIASES[col]||[col.toLowerCase()]; if(al.some(a=>a&&n.includes(a)))return col; } return null; }
+function applyCapexBook(name,S){
+  if(!capexBook||name===DEMO_NAME)return false; const col=S.capexCol||guessCapexCol(name); if(!col||!capexBook.columns[col])return false;
+  S.capexCol=col; S.capexBudget={...capexBook.columns[col].accounts}; S.capexProjects={...capexBook.columns[col].projects};
+  S.capexNames={...(S.capexNames||{}),...capexBook.names}; S.capexBookStamp=capexBook.stamp; return true;
+}
+const PROPS_KEY="roicap-property-book-v1";
+let propBook=null; try{propBook=JSON.parse(localStorage.getItem(PROPS_KEY)||"null");}catch(e){propBook=null;}
+function applyPropBook(name,S){
+  if(!propBook||name===DEMO_NAME)return false; const p=propBook.props.find(x=>namesMatch(x.name,name)); S.propBookStamp=propBook.stamp; if(!p)return false;
+  S.equity=p.equity; S.units=p.units; S.prefRates=p.prefRates.slice(); S.prefRate=sum(p.prefRates); S.prefAmount=p.prefAmount; S.prefBasis=p.prefBasis; S.propBookName=p.name.trim(); return true;
+}
+function settingsFor(name){
+  if(!allSettings[name]){ allSettings[name]=JSON.parse(JSON.stringify(name===DEMO_NAME?DEMO_SETTINGS:BLANK_SETTINGS)); }
+  const S=allSettings[name];
+  if(capexBook&&S.capexBookStamp!==capexBook.stamp&&!S.capexColNone){ if(applyCapexBook(name,S))saveSettings(); }
+  if(propBook&&S.propBookStamp!==propBook.stamp){ applyPropBook(name,S); saveSettings(); }
+  return S;
+}
+
+/* ---------------- example data (fictional) ---------------- */
+const DEMO_NAME="Sample Gardens (example)";
+const DEMO_SETTINGS={equity:12000000,units:240,prefRate:0.05,prefAmount:100000,combineRent:true,principal:{},
+  capexBudget:{"1750-0010":12000,"1750-0030":18000,"1750-0175":24000,"1750-0200":36000},projections:{ops:{},inv:{}}};
+function demoData(){
+  let seed=7; const rnd=()=>{seed=(seed*9301+49297)%233280; return seed/233280;};
+  const months=[]; for(let i=0;i<12;i++){const d=new Date(2025,9+i,1); months.push(ym(d.getFullYear(),d.getMonth()+1));}
+  const spec=[
+    ["4100-9999","Total Rental Income",[["4100-0010","Gross Potential Rent",300000],["4100-0020","Loss/Gain to Lease",-3000]]],
+    ["4200-9999","Total Vacancy, Losses & Concessions",[["4200-0010","Vacancy Loss",-24000],["4200-0020","Rent Concessions",-3000],["4200-0040","Bad Debt / Credit Loss",-4500]]],
+    ["4300-9999","Total Net Rental Income",null,["4100-9999","4200-9999"]],
+    ["5600-9999","Total Other Income",[["5600-0010","Application Fees",1200],["5600-0030","Late Charge Fees",8000],["5600-0100","Misc. Income",3000],["5600-0140","Cleaning/Damage Charges",12000],["5600-0170","Utility Reimb. - Water/Sewer",18000],["5600-0185","Utility Reimb. - Internet",13000]]],
+    ["TOTAL INCOME","TOTAL INCOME",null,["4300-9999","5600-9999"]],
+    ["6100-9999","Total Administrative Expenses",[["6100-0030","Data Processing & Software",1500],["6100-0110","Cable/Internet Service",9500],["6100-0140","Eviction Expense",1500]]],
+    ["6200-9999","Total Marketing Expenses",[["6200-0040","Online/Internet Marketing",2500]]],
+    ["6250-9999","Total Payroll & Related",[["6250-0010","Payroll - Management",32000],["6250-0050","Payroll Taxes",2600]]],
+    ["6300-9999","Total Management Fees",[["6300-0010","Management Fees",9000]]],
+    ["6500-9999","Total Maintenance & Repairs",[["6500-0020","HVAC Supplies/Repairs",1200],["6500-0040","Plumbing Repairs/Supplies",1300],["6500-0180","Interior Paint",4500],["6500-0200","Housekeeping/Apt Cleaning",2800]]],
+    ["6600-9999","Total Service Related Expenses",[["6600-0010","Landscaping Expense",3500],["6600-0060","Trash Removal",5000]]],
+    ["6700-9999","Total Utilities",[["6700-0010","Electricity - Common",1400],["6700-0040","Water / Sewer",11000]]],
+    ["6800-9999","Total Taxes & Insurance",[["6800-0010","Property Insurance",20000],["6800-0020","Real Estate Taxes",36000]]],
+    ["TOTAL EXPENSE","TOTAL EXPENSE",null,["6100-9999","6200-9999","6250-9999","6300-9999","6500-9999","6600-9999","6700-9999","6800-9999"]],
+    ["NET OPERATING INCOME","NET OPERATING INCOME",null,["TOTAL INCOME"],["TOTAL EXPENSE"]],
+    ["7100-9999","Total Debt Services",[["7100-0010","Debt Service/Interest",118000]]],
+    ["7200-9999","Total Other Non-Operating Expenses",[["7200-0020","Non-Op General & Administrative",500]]],
+    ["TOTAL NON-OPERATING EXPENSE","TOTAL NON-OPERATING EXPENSE",null,["7100-9999","7200-9999"]],
+    ["NET INCOME","NET INCOME",null,["NET OPERATING INCOME"],["TOTAL NON-OPERATING EXPENSE"]]];
+  const V={},base={},lines=[];
+  for(const [key,name,det,plus,minus] of spec){
+    if(det){ const tot=Array(12).fill(0);
+      det.forEach(([c,nm,b])=>{base[c]=b; const v=months.map(()=>Math.round(b*(0.9+rnd()*0.2)*100)/100); V[c]=v; v.forEach((x,i)=>tot[i]+=x); lines.push({code:c,name:nm,isTotal:false,values:v,key:c});});
+      V[key]=tot; base[key]=sum(det.map(d=>d[2])); lines.push({code:key,name,isTotal:true,values:tot,key});
+    } else { const v=months.map((_,i)=>sum((plus||[]).map(k=>V[k][i]))-sum((minus||[]).map(k=>V[k][i]))); V[key]=v; base[key]=sum((plus||[]).map(k=>base[k]))-sum((minus||[]).map(k=>base[k]));
+      const named=!/^\d/.test(key); lines.push({code:named?null:key,name,isTotal:true,values:v,key}); }
+  }
+  const rt={}; lines.forEach(l=>rt[l.key]=sum(l.values));
+  const t12={property:DEMO_NAME,basis:"September 2026 - Accrual",months,lines,reportTotals:rt};
+  const ytdIdx=[3,4,5,6,7,8,9,10,11];
+  const bvLines=lines.map(l=>{const a=l.values[11],b=base[l.key],ya=sum(ytdIdx.map(i=>l.values[i])),yb=b*9;
+    return {code:l.code,name:l.name,isTotal:l.isTotal,key:l.key,month:{actual:a,budget:b,variance:a-b,var_pct:b?(a-b)/Math.abs(b):0},ytd:{actual:ya,budget:yb,variance:ya-yb,var_pct:yb?(ya-yb)/Math.abs(yb):0}};});
+  const bv={property:DEMO_NAME,basis:"September 2026 - Accrual",period:"September 2026",lines:bvLines};
+  const cx={accounts:{"1750-0010":{name:"Carpet Replacement",months:[900,0,1400,800,0,1200,950,0,1100]},"1750-0030":{name:"Appliances",months:[1200,2100,0,1500,1800,900,2400,1300,1700]},"1750-0175":{name:"Interior Painting",months:[2000,1800,2600,2200,1900,2400,3100,2700,2500]},"1750-0200":{name:"HVAC Replacement",months:[0,4800,0,3200,5100,0,6200,4400,3900]}},budget:{}};
+  const st=["Current","Current","Current","Notice to Vacate","Under Eviction","Under Eviction","Current","Former","Pending Renewal","Current","Evicted","Current"];
+  const amt=[450,1225.5,250,1380,2310,3895.25,610,4120,980,175,2950,1540.75];
+  const residents=st.map((s,i)=>({unit:`B-${String(101+i*7)}`,resident:`Example Resident ${i+1}`,phone:"(000) 000-0000",status:s,lease_start:"",lease_end:"",move_out:"",net_change:Math.round(amt[i]*0.7*100)/100,previous_balance:Math.round(amt[i]*0.3*100)/100,total:amt[i],times_late:(i*3)%9,notes:s==="Under Eviction"?"Example note: eviction filed, awaiting court date":s==="Former"||s==="Evicted"?"Example note: ready for collections":"Example note: 3-day notice posted"}));
+  const dq={property:DEMO_NAME,asOf:"October 2026",printed:"",residents,footer:null};
+  const ops={},inv={}; months.forEach(m=>{const ni=base["NET INCOME"]; ops[m]={ni,ni_capex:ni-7500,ni_capex_principal:ni-7500}; inv[m]={ni:ni*0.92,ni_capex:ni*0.92-7500,ni_capex_principal:ni*0.92-7500};});
+  return {t12,bv,cx,dq,proj:{ops,inv}};
+}
+
+/* ---------------- state & loading ---------------- */
+const state={t12:null,bv:null,capex:null,cfs:null,dq:null,gl:null,demo:false,tab:"summary",msgs:[],sets:{},cur:null};
+const SLOT_INFO=[["t12","T12","Trailing Profit And Loss Detail"],["bv","Budget vs. Actual","Budget Variance"],["cfs","Cash Flow","Cash Flow Statement"],["dq","Delinquency","Delinquency report"],["gl","T12 notes","General Ledger By Property (optional)"]];
+const $=s=>document.querySelector(s);
+
+function sheetRows(ws){ if(!ws||!ws["!ref"])return []; const r=XLSX.utils.decode_range(ws["!ref"]); r.s.c=0; r.s.r=0; return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,range:r}); }
+/* Every upload is kept per property and month in this browser (IndexedDB), so you can switch between them. */
+const KINDS=["t12","bv","capex","cfs","dq","gl"];
+const IDB={ db:null,
+  open(){ if(this.db)return Promise.resolve(this.db); return new Promise((res,rej)=>{ const r=indexedDB.open("roicap-reports",1); r.onupgradeneeded=()=>r.result.createObjectStore("sets"); r.onsuccess=()=>{this.db=r.result;res(r.result);}; r.onerror=()=>rej(r.error); }); },
+  async tx(mode,fn){ const db=await this.open(); return new Promise((res,rej)=>{ const t=db.transaction("sets",mode); const st=t.objectStore("sets"); const out=fn(st); t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out); t.onerror=()=>rej(t.error); }); },
+  put(k,v){ return this.tx("readwrite",st=>st.put(v,k)).catch(()=>{}); },
+  del(k){ return this.tx("readwrite",st=>st.delete(k)).catch(()=>{}); },
+  async all(){ try{ const db=await this.open(); return await new Promise((res,rej)=>{ const out={}; const c=db.transaction("sets").objectStore("sets").openCursor(); c.onsuccess=()=>{const cur=c.result; if(cur){out[cur.key]=cur.value;cur.continue();} else res(out);}; c.onerror=()=>rej(c.error); }); }catch(e){ return {}; } }
+};
+const splitKey=k=>{const i=k.lastIndexOf("|"); return [k.slice(0,i),k.slice(i+1)];};
+function selectSet(key){
+  const set=state.sets[key]; if(!set)return; state.cur=key; state.demo=false; state.editing=null; state.msgs=[];
+  KINDS.forEach(k=>state[k]=set[k]||null); try{localStorage.setItem("roicap-last-set",key);}catch(_){} render();
+}
+function ownPeriod(kind,d){ if(kind==="t12")return d.months.at(-1); if(kind==="bv")return periodFromLabel(d.period); if(kind==="cfs"||kind==="gl")return periodFromLabel(d.basis); if(kind==="dq")return periodFromLabel(d.asOf); return null; }
+/* A workbook is {file, sheets:[{name, hidden, rows, cell(addr)}]}: built from an uploaded file (SheetJS)
+   or from the data build_report.py embeds in the page. Everything after that is the same code path. */
+function wbFromSheetJS(fname,wb){ const meta=(wb.Workbook&&wb.Workbook.Sheets)||[];
+  return {file:fname,sheets:wb.SheetNames.map(n=>{const ws=wb.Sheets[n]; const sm=meta.find(x=>x.name===n); return {name:n,hidden:!!(sm&&sm.Hidden),rows:sheetRows(ws),cell:a=>ws[a]?ws[a].v:undefined};})}; }
+function decodeAddr(a){ const m=String(a).match(/^([A-Z]+)(\d+)$/); let c=0; for(const ch of m[1])c=c*26+(ch.charCodeAt(0)-64); return {r:+m[2]-1,c:c-1}; }
+function reviveCell(v){ if(v&&typeof v==="object"&&v.__date){ const [y,mo,d]=v.__date.split("-").map(Number); return new Date(y,mo-1,d); } return v; }
+function wbFromEmbedded(e){ return {file:e.file,sheets:e.sheets.map(sh=>{ const rows=sh.rows.map(r=>r?r.map(reviveCell):r); return {name:sh.name,hidden:!!sh.hidden,rows,cell:a=>{const {r,c}=decodeAddr(a); return (rows[r]||[])[c];}}; })}; }
+async function handleFiles(files){
+  const wbs=[],errs=[];
+  for(const f of files){ try{ wbs.push(wbFromSheetJS(f.name,XLSX.read(await f.arrayBuffer(),{type:"array",cellDates:true}))); }catch(e){ errs.push(`${f.name}: could not be read (${e.message}).`); } }
+  return processWorkbooks(wbs,errs);
+}
+async function processWorkbooks(wbs,preNotes){
+  const found=[],notes=[...(preNotes||[])]; const items=[]; state.msgs=[];
+  for(const wbo of wbs){ const f={name:wbo.file};
+    try{
+      let hit=false;
+      const take=(kind,data,size,src,label)=>{ items.push({kind,data,size,src}); found.push(label); hit=true; };
+      for(const sheet of wbo.sheets){ const name=sheet.name;
+        const vis=sheet.hidden?0:1e6; // a visible tab wins over a hidden one
+        const rows=sheet.rows; const kind=detect(rows);
+        const src={file:f.name,sheet:wbo.sheets.length>1?name:null};
+        try{
+        if(kind==="t12"){const d=parseT12(rows); take("t12",d,d.lines.length+vis,src,"T12");}
+        else if(kind==="bv"){const d=parseBV(rows); take("bv",d,d.lines.length+vis,src,"Budget Variance");}
+        else if(kind==="dq"){const d=parseDQ(rows); take("dq",d,d.residents.length+1+vis,src,"Delinquency");}
+        else if(kind==="propbook"){const d=parsePropertyBook(rows); if(d){propBook={props:d,file:f.name,stamp:Date.now()}; try{localStorage.setItem(PROPS_KEY,JSON.stringify(propBook));}catch(_){} found.push(`equity, units and pref (${d.length} properties)`);hit=true;}}
+        else if(kind==="capexbudget"){const d=parseCapexBudget(rows); if(d&&Object.keys(d.columns).length){capexBook={...d,file:f.name,stamp:Date.now()}; try{localStorage.setItem(BUDGET_KEY,JSON.stringify(capexBook));}catch(_){} found.push(`CapEx budget (${Object.keys(d.columns).length} properties)`);hit=true;}}
+        else if(kind==="cfs"){const d=parseCFS(rows); take("cfs",d,d.lines.length+vis,src,"Cash Flow Statement");}
+        else if(kind==="gl"){const d=parseGL(rows); take("gl",d,Object.keys(d.accounts).length+vis,src,"General Ledger notes");}
+        else if(kind==="capex"){const d=parseCapex(rows); take("capex",d,Object.keys(d.accounts).length+vis,src,"Cash Flow (CapEx)");}
+        else if(kind==="coc"){state.pendingCOC=parseCOC(rows);found.push("investor/budget projections");hit=true;}
+        else if(kind==="leasing"){state.pendingLeasing=parseLeasing(rows);found.push("leasing activity");hit=true;}
+        else if(kind==="conversion"){state.pendingConv=parseConversion(rows);found.push("conversion rates");hit=true;}
+        if(/renew/i.test(name)){const t=parseRenewTargets(rows); if(t.prior!=null||t.budget!=null){state.pendingRenew=t;found.push("renewal targets");hit=true;}}
+        }catch(err){notes.push(`${f.name}${src.sheet?" › "+src.sheet:""}: looked like a report but could not be read.`);}
+        if(/Twelve Month Profit/i.test(rows.slice(0,6).map(r=>(r||[]).map(str).join(" ")).join(" "))){
+          const eq=sheet.cell("F163"), un=sheet.cell("U2"); if(typeof eq==="number"&&typeof un==="number")state.pendingWB={equity:eq,units:un};
+        }
+      }
+      if(!hit)notes.push(`${f.name}: no ResMan report recognised. Check it is a Trailing P&L, Budget Variance, Delinquency or CapEx export.`);
+    }catch(e){notes.push(`${f.name}: could not be read (${e.message}).`);}
+  }
+  // Group the reports by property and month.
+  const allNames=()=>[...new Set(Object.keys(state.sets).map(k=>splitKey(k)[0]))];
+  const canon=n=>{ n=String(n||"").trim(); return allNames().find(e=>namesMatch(e,n))||n; };
+  // One report of each kind per file: a visible tab beats a hidden copy (e.g. an old Budget Variance on a hidden tab).
+  { const bestIn={}; items.forEach(it=>{const k=it.src.file+"#"+it.kind; if(!bestIn[k]||it.size>bestIn[k].size)bestIn[k]=it;}); items.splice(0,items.length,...Object.values(bestIn)); }
+  const order={t12:0,bv:1,cfs:2,gl:3,dq:4,capex:5}; items.sort((a,b)=>order[a.kind]-order[b.kind]);
+  const curName=state.cur&&!state.demo?splitKey(state.cur)[0]:null, curPer=state.cur&&!state.demo?splitKey(state.cur)[1]:null;
+  const firstNamed=items.find(i=>i.data.property); const defName=firstNamed?canon(firstNamed.data.property):curName;
+  const per={}; items.forEach(it=>{ if(["t12","bv","cfs","gl"].includes(it.kind)){ const p=canon(it.data.property||defName); if(p&&!per[p])per[p]=ownPeriod(it.kind,it.data); } });
+  const touched=[], best={};
+  for(const it of items){
+    const p=canon(it.data.property||defName); if(!p){notes.push(`${it.src.file}: upload it together with a ResMan report so the page knows which property it belongs to.`);continue;}
+    const period=["dq","capex"].includes(it.kind)?(per[p]||ownPeriod(it.kind,it.data)||(p===curName?curPer:null)):(ownPeriod(it.kind,it.data)||per[p]);
+    if(!period){notes.push(`${it.src.file}: couldn't tell which month it covers.`);continue;}
+    const key=p+"|"+period, bk=key+"#"+it.kind; if(best[bk]!=null&&best[bk]>=it.size)continue; best[bk]=it.size;
+    const set=state.sets[key]=state.sets[key]||{}; set[it.kind]={data:it.data,...it.src}; if(!touched.includes(key))touched.push(key);
+    if(it.kind==="cfs"){ const S=settingsFor(p); S.cfHistory=S.cfHistory||{}; const h={}; it.data.lines.forEach(l=>{ if(l.kind==="line"&&l.code&&/^INVESTING/i.test(l.section||""))h[l.code]=-l.month; }); S.cfHistory[period]=h; saveSettings(); }
+  }
+  for(const k of touched)await IDB.put(k,state.sets[k]);
+  const show=touched.find(k=>state.sets[k].t12)||touched[0];
+  if(show){ state.cur=show; state.demo=false; KINDS.forEach(k=>state[k]=state.sets[show][k]||null); try{localStorage.setItem("roicap-last-set",show);}catch(_){} }
+  else if(state.demo&&!items.length){ /* settings files only: keep the current view */ }
+  applyFileSettings();
+  if(touched.length>1)found.push(`(${touched.length} property-months: ${touched.map(k=>{const [n,pp]=splitKey(k);return `${n} ${monthName(pp)}`;}).join(", ")})`);
+  const m=$("#loadMsg"); m.className="msg"+(notes.length&&!found.length?" err":"");
+  m.textContent=(found.length?`Loaded: ${[...new Set(found)].join(", ")}. `:"")+notes.join(" ");
+  if(show){ const miss=REQUIRED.filter(([k])=>!(state[k]||(k==="cfs"&&state.capex))).map(([,label])=>label);
+    if(miss.length)m.textContent+=` Still missing for ${splitKey(show)[0]} · ${monthName(splitKey(show)[1])}: ${miss.join(", ")}.`; }
+  render();
+}
+function propertyName(){ for(const k of["t12","bv","dq","cfs","gl"])if(state[k]&&state[k].data.property)return state[k].data.property; return null; }
+function applyFileSettings(){
+  const name=propertyName(); if(!name)return; const S=settingsFor(name); const upd=[];
+  if(state.pendingCOC){ for(const w of["ops","inv"])if(state.pendingCOC[w]){S.projections[w]={...S.projections[w],...state.pendingCOC[w]};} upd.push("OPS/INV projections"); state.pendingCOC=null; }
+  const L=S.leasing=S.leasing||{months:{},prior:null,budget:null};
+  if(state.pendingLeasing){ for(const [k,v] of Object.entries(state.pendingLeasing.months))L.months[k]={...(L.months[k]||{}),...v};
+    if(state.pendingLeasing.equity&&!S.equity&&!state.pendingWB){S.equity=state.pendingLeasing.equity;upd.push("equity");} upd.push("leasing activity"); state.pendingLeasing=null; }
+  if(state.pendingConv){ const per=state.t12?state.t12.data.months.at(-1):null; const py=per?+per.slice(0,4):new Date().getFullYear(), pm=per?+per.slice(5):12;
+    for(const [mi,v] of Object.entries(state.pendingConv)){ const y=+mi>pm?py-1:py; const k=ym(y,+mi); L.months[k]={...(L.months[k]||{}),applicants:v.applicants}; if(L.months[k].prospects==null)L.months[k].prospects=v.prospects; if(L.months[k].signed==null)L.months[k].signed=v.signed; }
+    upd.push("applicants"); state.pendingConv=null; }
+  if(state.pendingRenew){ if(state.pendingRenew.prior!=null)L.prior=state.pendingRenew.prior; if(state.pendingRenew.budget!=null)L.budget=state.pendingRenew.budget; upd.push("renewal targets"); state.pendingRenew=null; }
+  if(state.cfs&&!state.demo){ const P=periodFromLabel(state.cfs.data.basis); if(P){ S.cfHistory=S.cfHistory||{}; const h={};
+      state.cfs.data.lines.forEach(l=>{ if(l.kind==="line"&&l.code&&/^INVESTING/i.test(l.section||""))h[l.code]=-l.month; }); S.cfHistory[P]=h;
+      S.capexNames=S.capexNames||{}; state.cfs.data.lines.forEach(l=>{if(l.code&&/^1750/.test(l.code))S.capexNames[l.code]=l.name;}); } }
+  if(state.pendingWB&&S.propBookName){ state.pendingWB=null; }
+  if(state.pendingWB){ S.equity=state.pendingWB.equity; S.units=state.pendingWB.units; upd.push("equity and units"); state.pendingWB=null; }
+  if(state.capex&&!state.demo&&!S.capexCol&&Object.keys(state.capex.data.budget).length){ S.capexBudget={...state.capex.data.budget}; S.capexNames=Object.fromEntries(Object.entries(state.capex.data.accounts).map(([k,v])=>[k,v.name])); upd.push("CapEx budgets"); }
+  saveSettings(); if(upd.length)state.msgs=[`Settings updated from your workbook: ${upd.join(", ")}.`];
+}
+function loadDemo(){
+  const d=demoData(); state.demo=true; state.cur=null;
+  state.t12={data:d.t12,file:"example"}; state.bv={data:d.bv,file:"example"}; state.capex={data:d.cx,file:"example"}; state.dq={data:d.dq,file:"example"};
+  const lm={}; d.t12.months.forEach((m,i)=>{const p=[140,128,150,172,160,155,149,162,170,181,166,158][i]; lm[m]={prospects:p,applicants:Math.round(p*0.11),signed:Math.round(p*0.065),renewals:[9,7,10,8,12,11,9,10,13,8,11,12][i],ntv:[6,8,5,7,5,6,7,5,4,7,5,4][i],budgetOcc:0.93};});
+  allSettings[DEMO_NAME]={...JSON.parse(JSON.stringify(DEMO_SETTINGS)),projections:d.proj,leasing:{months:lm,prior:0.55,budget:0.6}};
+  state.msgs=[]; $("#loadMsg").textContent=""; render();
+}
+
+/* ---------------- formatting ---------------- */
+const nf0=new Intl.NumberFormat("en-US",{maximumFractionDigits:0}), nf2=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+function money(v,dec=0){ if(v==null||isNaN(v))return "—"; const a=Math.abs(v); if(a<0.005)return "–"; const s=(dec?nf2:nf0).format(a); return v<0?`(${s})`:s; }
+function usd(v,dec=0){ if(v==null||isNaN(v))return "—"; const s=(dec?nf2:nf0).format(Math.abs(v)); return (v<0?"−$":"$")+s; }
+function pct(v,d=2){ if(v==null||isNaN(v)||!isFinite(v))return "—"; return (v*100).toFixed(d)+"%"; }
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isIncome=l=>{const k=l.key; if(["TOTAL INCOME","NET OPERATING INCOME","NET INCOME"].includes(k))return true; if(["TOTAL EXPENSE","TOTAL NON-OPERATING EXPENSE"].includes(k))return false; return /^[45]/.test(k);};
+function varClass(l,v){ if(Math.abs(v)<0.5)return ""; const good=isIncome(l)?v>0:v<0; return good?"good":"bad"; }
+const sectionName=l=>l.name.replace(/^Total\s+/i,"");
+
+/* ---------------- render ---------------- */
+function render(){
+  chartReg={};
+  const name=propertyName(); const S=name?settingsFor(name):null;
+  $("#demoBanner").hidden=!state.demo;
+  $("#propName").textContent=name||"Property Report Viewer";
+  const T=state.t12&&S?t12Calc(state.t12.data,S):null;
+  const period=T?T.months.at(-1):(state.bv?periodFromLabel(state.bv.data.period):(state.cfs?periodFromLabel(state.cfs.data.basis):null));
+  $("#propSub").textContent=name?`${period?"Period ending "+monthName(period):""}${S&&S.units?` · ${S.units} units`:""}${state.t12?" · "+state.t12.data.basis.replace(/^.*? - /,""):""}`:"Upload your ResMan reports to build the T12, budget variance, cash flow and delinquency views.";
+  { const box=$("#missing"); const mh=name&&!state.demo&&state.cur?missingHtml(name,S,period):null;
+    box.hidden=!mh; if(mh){box.innerHTML=mh.html; box.classList.toggle("ok",mh.ok);} }
+  $("#slots").innerHTML=SLOT_INFO.map(([k,label,hint])=>{const s=state[k]||(k==="cfs"?state.capex:null); const cls=s?(state.demo?"demo":"ok"):""; return `<div class="slot ${cls}"><span class="st"><span class="dot"></span>${label}</span><span class="fn" title="${esc(s?s.file+(s.sheet?" › "+s.sheet:""):hint)}">${s?(state.demo?"Example data":esc(s.file)+(s.sheet?" › "+esc(s.sheet):"")):"Needed: "+hint}</span></div>`;}).join("");
+  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===state.tab));
+  const B=state.bv&&S?bvCalc(state.bv.data,S):null;
+  const C=S&&period?(state.cfs?cfsCapex(state.cfs.data,S,period):capexCalc(state.capex&&state.capex.data,S,period)):null;
+  const rent=T?T.row("4100-9999").at(-1):(B&&B.L["4100-9999"]?B.L["4100-9999"].month.actual:null);
+  const D=state.dq?dqCalc(state.dq.data,rent):null;
+  const R=T&&B&&C?returnsCalc(T,B,C,S):null;
+  const ctx={S,T,B,C,D,R,period,name}; state.ctx=ctx;
+  $("#exportBtn").hidden=!name||!state.canDownload; $("#pdfBtn").hidden=!name||!state.canDownload;
+  const keys=Object.keys(state.sets); $("#switcher").hidden=!keys.length;
+  if(keys.length){ const names=[...new Set(keys.map(k=>splitKey(k)[0]))].sort((a,b)=>a.localeCompare(b)); const [cn,cp]=state.cur&&!state.demo?splitKey(state.cur):[null,null];
+    $("#propSel").innerHTML=(state.demo||!cn?`<option value="" selected>${state.demo?"Example data":"Choose…"}</option>`:"")+names.map(n=>`<option value="${esc(n)}" ${n===cn?"selected":""}>${esc(n)}</option>`).join("");
+    const pers=cn?keys.filter(k=>splitKey(k)[0]===cn).map(k=>splitKey(k)[1]).sort().reverse():[];
+    $("#monSel").innerHTML=pers.map(pp=>`<option value="${pp}" ${pp===cp?"selected":""}>${monthName(pp)}</option>`).join("")||`<option value="">—</option>`;
+    $("#monSel").disabled=!pers.length; }
+  $("#clearBtn").textContent=state.demo||!state.cur?"Clear reports":(state.confirmRemove?"Click again to remove":"Remove this month");
+  const v=$("#view");
+  if(!name&&state.tab!=="settings"){v.innerHTML=`<div class="empty"><h2>No reports loaded yet</h2><p>Drop your ResMan exports above, or load the example data to see how the views look.</p></div>`;return;}
+  const msgs=state.msgs.map(m=>`<div class="banner" style="border-color:var(--accent);background:var(--accent-soft)">${esc(m)}</div>`).join("");
+  const tw=document.querySelector(".tbl-wrap"), keepX=tw&&state.lastTab===state.tab?tw.scrollLeft:0; state.lastTab=state.tab;
+  v.innerHTML=msgs+({summary:viewSummary,t12:viewT12,budget:viewBudget,cash:viewCash,dq:viewDQ,charts:viewCharts,settings:viewSettings}[state.tab])(ctx);
+  if(state.tab==="settings"&&S)bindSettings(ctx);
+  const tw2=document.querySelector(".tbl-wrap"); if(tw2&&keepX)tw2.scrollLeft=keepX;
+  hideGlTip(); document.querySelectorAll("#view .tbl-filter").forEach(applyFilter);
+  if(state.editing){const ta=document.getElementById(noteId(state.editing)); if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}}
+}
+function periodFromLabel(s){const m=String(s).match(/([A-Z][a-z]+)\s+(\d{4})/); if(!m)return null; const i=MON.findIndex(x=>m[1].startsWith(x)); return i<0?null:ym(m[2],i+1);}
+const need=(what)=>`<div class="empty"><h2>Missing: ${what}</h2><p>This tab needs the ${what}${state.cur&&!state.demo?` for ${esc(splitKey(state.cur)[0])} · ${monthName(splitKey(state.cur)[1])}`:""}. Drop it in the box above; the list above the tabs shows everything that's still missing.</p></div>`;
+
+function tile(label,value,detail,chip){return `<div class="tile"><span class="eyebrow">${label}</span><span class="v">${value}</span>${detail?`<span class="d">${detail}</span>`:""}${chip||""}</div>`;}
+function vchip(actual,budget,income=true){ if(budget==null||!budget)return ""; const d=actual-budget, good=income?d>=0:d<=0; return `<span class="chip ${good?"good":"bad"}">${d>=0?"+":"−"}${usd(Math.abs(d))} vs budget</span>`;}
+
+function viewSummary({S,T,B,C,D,R,period}){
+  if(!T)return need("T12 (Trailing Profit And Loss Detail)");
+  const m=T.byMonth.at(-1), prev=T.byMonth.at(-2), L=B?B.L:{};
+  const bud=k=>L[k]?L[k].month.budget:null;
+  const occChip=prev&&m.occupancy!=null?`<span class="chip ${m.occupancy>=prev.occupancy?"good":"bad"}">${m.occupancy>=prev.occupancy?"▲":"▼"} ${pct(Math.abs(m.occupancy-prev.occupancy))} vs last month</span>`:"";
+  let h=`<div class="tiles">
+    ${tile("Economic occupancy",pct(m.occupancy,1),`Vacancy ${pct(m.vacancy)} of rental income`,occChip)}
+    ${tile("Net operating income",usd(m.noi),`OpEx ${pct(m.opex,1)} of income`,vchip(m.noi,bud("NET OPERATING INCOME")))}
+    ${tile("Net income",usd(m.ni),`${usd(m.niAnn)} annualized`,vchip(m.ni,bud("NET INCOME")))}
+    ${tile("Annualized return on equity",pct(m.roe),`${T.quarter.label}: ${pct(T.quarter.roe)} · T12: ${pct(T.t12.roe)}`,S.equity?"":`<span class="chip warn">Enter equity in Settings</span>`)}
+    ${D?tile("Delinquency",usd(D.totals.total),`${D.totals.count} accounts · ${pct(D.pctRent,1)} of monthly rental income`):tile("Delinquency","—","Upload the Delinquency report")}
+    ${C&&C.has?tile("CapEx year to date",usd(C.total.ytd),`Budget to date ${usd(C.total.tr)}`,`<span class="chip ${C.total.ytd<=C.total.tr?"good":"bad"}">${pct(C.total.pctT,0)} of budget to date</span>`):tile("CapEx year to date","—","Upload the CapEx (Cash Flow) tab")}
+  </div>`;
+  const labS=T.months.map(m=>MON[+m.slice(5)-1]+" "+m.slice(2,4));
+  h+=`<div class="grid2">`+chartCard("NOI and net income by month","Last 12 months",comboChart({title:"NOI and net income",labels:labS,bars:[{name:"NOI",values:T.byMonth.map(x=>x.noi),color:"var(--accent)"},{name:"Net income",values:T.byMonth.map(x=>x.ni),color:"var(--accent-2)"}],left:{fmt:kfmt}}));
+  h+=chartCard("Economic occupancy","1 − vacancy loss ÷ total rental income",comboChart({title:"Economic occupancy",labels:labS,lines:[{name:"Economic occupancy",values:T.byMonth.map(x=>x.occupancy),color:"var(--accent)"}],left:{fmt:pfmt(1)}}))+`</div>`;
+  if(R)h+=`<div class="card"><div class="card-head"><h2>Cash-on-cash, ${monthName(R.period)}</h2><span class="muted">Annualized ÷ equity ${usd(S.equity)}</span></div>${returnsTable(R,true)}</div>`;
+  const checks=[]; if(T.checks.length)checks.push(`T12: ${T.checks.length} line(s) where the months don't add up to ResMan's total`); if(D&&!D.ok)checks.push("Delinquency: resident rows don't add up to the report footer");
+  h+=`<p class="foot">${checks.length?`<span class="chip bad">Check</span> ${checks.join("; ")}`:`<span class="chip good">Data checks passed</span> Month columns add up to ResMan's totals${D?" and delinquency rows match the report footer":""}.`}</p>`;
+  return h;
+}
+function niceStep(r){const p=Math.pow(10,Math.floor(Math.log10(r||1))); const f=r/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p;}
+
+function viewT12({S,T}){
+  if(!T)return need("T12 (Trailing Profit And Loss Detail)");
+  const pl=state.t12.data, M=T.months, n=M.length;
+  const GL=state.gl&&state.gl.data; const glP=GL?periodFromLabel(GL.basis):null;
+  const noteCol=true, NC=1; const P=M.at(-1); const manualNotes=(S.notes||{})[P]||{};
+  const head=`<tr><th>Account</th>${M.map(m=>`<th class="n">${monthName(m)}</th>`).join("")}<th class="n colsep">12-mo total</th><th class="colsep" style="text-align:left">Notes · ${monthName(P)}</th></tr>`;
+  const noteCell=key=>noteCellHtml(S,P,key,key==="4100-0010"&&S.combineRent?["4100-0010","4100-0001"]:[key]);
+  const blank=()=>noteCol?`<td class="colsep"></td>`:"";
+  const numCells=vals=>vals.map(v=>`<td class="n">${money(v)}</td>`).join("")+`<td class="n colsep">${money(sum(vals))}</td>`;
+  const numCellsGL=(vals,codes)=>{ const a=glA(codes,P); return vals.map((v,i)=>i===vals.length-1&&a?`<td class="n gl-cell"${a}>${money(v)}</td>`:`<td class="n">${money(v)}</td>`).join("")+`<td class="n colsep">${money(sum(vals))}</td>`; };
+  const ratioRow=(label,arr,tot)=>`<tr class="ratio"><td class="ind1">${label}</td>${arr.map(v=>`<td class="n">${pct(v)}</td>`).join("")}<td class="n colsep">${pct(tot)}</td>${blank()}</tr>`;
+  let body="",pending=[],groupShown={};
+  const groupFor=k=>/^[45]/.test(k)?"Income":/^6/.test(k)?"Expense":/^7/.test(k)?"Non-operating expense":null;
+  for(const l of pl.lines){
+    if(!(l.key in T.vals))continue;
+    if(!l.isTotal){pending.push(l);continue;}
+    const g=groupFor(l.key); if(g&&!groupShown[g]){groupShown[g]=1; body+=`<tr class="group"><td>${g}</td><td colspan="${n+2+NC}"></td></tr>`;}
+    if(pending.length){
+      body+=`<tr class="sec"><td>${esc(sectionName(l))}</td><td colspan="${n+2+NC}"></td></tr>`;
+      pending.forEach(d=>{body+=`<tr class="acct"><td class="ind1" title="${esc(d.code+" "+d.name)}"><span class="code">${d.code}</span> ${esc(d.name)}${d.key==="4100-0010"&&S.combineRent&&state.t12.data.lines.some(x=>x.key==="4100-0001")?' <span class="muted">(incl. 4100-0001 Rent)</span>':""}</td>${numCellsGL(T.vals[d.key],d.key==="4100-0010"&&S.combineRent?["4100-0010","4100-0001"]:[d.key])}${noteCell(d.key)}</tr>`;});
+      body+=`<tr class="tot"><td>${esc(l.name)}</td>${numCells(T.vals[l.key])}${blank()}</tr>`; pending=[];
+    } else {
+      body+=`<tr class="grand"><td>${esc(l.name)}</td>${numCells(T.vals[l.key])}${blank()}</tr>`;
+    }
+    if(l.key==="4100-9999")body+=ratioRow("Vacancy % of rental income",T.byMonth.map(x=>x.vacancy),T.t12.vacancy);
+    if(l.key==="4200-9999")body+=ratioRow("Bad debt % of rental income",T.byMonth.map(x=>x.badDebt),T.t12.badDebt);
+    if(l.key==="TOTAL EXPENSE")body+=ratioRow("OpEx % of income",T.byMonth.map(x=>x.opex),T.t12.opex);
+  }
+  body+=`<tr class="group"><td>Returns on equity ${S.equity?usd(S.equity):""}</td><td colspan="${n+2+NC}"></td></tr>`;
+  body+=`<tr class="calc"><td class="ind1">Net income × 12</td>${T.byMonth.map(x=>`<td class="n">${money(x.niAnn)}</td>`).join("")}<td class="n colsep">${money(T.t12.ni)}</td>${blank()}</tr>`;
+  body+=`<tr class="ratio"><td class="ind1">Annualized return on equity</td>${T.byMonth.map(x=>`<td class="n">${pct(x.roe)}</td>`).join("")}<td class="n colsep">${pct(T.t12.roe)}</td>${blank()}</tr>`;
+  const q=T.quarter,a=T.avg5,mm=T.mom;
+  return `<div class="card-head"><div><h2>Twelve Month Profit and Loss</h2><span class="muted">${esc(pl.basis)}</span></div><span class="muted">Source: ${esc(state.t12.file)}${state.t12.sheet?" › "+esc(state.t12.sheet):""}</span></div>
+  ${glWarn(GL,glP,pl,M)}
+  ${filterBox("t12")}
+  <div class="tbl-wrap"><table class="rep"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+  <div class="tiles">
+   ${tile(q.label+" net income",usd(q.ni),`× 4 = ${usd(q.ann)} · ${pct(q.roe)} return on equity`)}
+   ${tile("Trailing 12 return on equity",pct(T.t12.roe),`Workbook method (÷11×12): ${pct(T.t12.roeExcel)}`)}
+   ${tile("Change vs last month",usd(mm.ni),`Income ${usd(mm.income)} · Expense ${usd(mm.expense)}`)}
+   ${tile("5-month averages",usd(a.te),`Payroll ${usd(a.payroll)} · R&M ${usd(a.rm)}${a.rmPerUnit!=null?` · R&M ${usd(a.rmPerUnit)} per unit/yr`:""}`)}
+  </div>
+  ${T.checks.length?`<p class="foot"><span class="chip bad">Check</span> Months don't add up to ResMan's total for: ${T.checks.map(c=>esc(c.line)).join(", ")}.</p>`:""}`;
+}
+
+const noteId=k=>"note-"+String(k).replace(/[^\w-]/g,"_");
+/* Notes cell shared by the T12 and Cash Flow tabs: your own note (saved per property and month) or the GL descriptions. */
+function noteCellHtml(S,P,key,codes){
+  const GL=state.gl&&state.gl.data; const manualNotes=(S.notes||{})[P]||{};
+  const accs=GL?(codes||[]).map(c=>GL.accounts[c]).filter(Boolean):[]; const merged=accs.length?{txns:accs.flatMap(a=>a.txns),net:sum(accs.map(a=>a.net))}:null;
+  const n=merged?glNote(merged):null; const glShort=n&&n.groups.length?n.short:""; const manual=manualNotes[key]; const k=esc(key);
+  if(state.editing===key){
+    return `<td class="note colsep"><div class="note-ed"><textarea id="${noteId(key)}" rows="3" aria-label="Note">${esc(manual!=null?manual:glShort)}</textarea>
+      <div class="note-btns"><button type="button" class="btn-primary note-save" data-code="${k}">Save</button><button type="button" class="note-cancel">Cancel</button>${manual!=null&&glShort?`<button type="button" class="note-reset" data-code="${k}">Use GL note</button>`:""}</div></div></td>`;}
+  const glLines=merged&&merged.txns.length?`<details><summary class="gl-sum">${manual!=null?"GL lines":esc(glShort||"Entries net to $0")}</summary><table class="gl"><tbody>${merged.txns.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.vendor)}</td><td>${esc(t.desc)}</td><td class="n">${money(t.net,2)}</td></tr>`).join("")}</tbody></table></details>`:"";
+  const text=manual!=null?`<div class="note-manual">${esc(manual)} <span class="chip neutral">edited</span></div>`:"";
+  return `<td class="note colsep"><div class="note-row"><div class="note-body">${text}${glLines||(!text?'<span class="muted">—</span>':"")}</div><button type="button" class="note-edit" data-code="${k}" title="Edit note">Edit</button></div></td>`;
+}
+function filterBox(tab,ph){ return `<div class="tbl-tools"><input type="search" class="tbl-filter" data-tab="${tab}" id="flt-${tab}" placeholder="${ph||"Filter accounts by name or number"}" value="${esc((state.filter||{})[tab]||"")}" aria-label="${ph||"Filter accounts"}"><span class="muted flt-count"></span></div>`; }
+function applyFilter(inp){
+  const q=inp.value.trim().toLowerCase(); (state.filter=state.filter||{})[inp.dataset.tab]=inp.value;
+  const wrap=inp.closest(".tbl-tools").nextElementSibling; const tb=wrap&&wrap.querySelector("tbody"); if(!tb)return; let n=0,tot=0;
+  [...tb.rows].forEach(tr=>{ const acct=tr.classList.contains("acct"); if(acct)tot++;
+    if(!q){tr.hidden=false;return;} const hit=acct&&tr.textContent.toLowerCase().includes(q); tr.hidden=!hit; if(hit)n++; });
+  inp.parentElement.querySelector(".flt-count").textContent=q?`${n} of ${tot} match`:"";
+}
+/* Cells that show their GL lines on hover: only when the uploaded GL covers that month. */
+function glA(codes,P){ const GL=state.gl&&state.gl.data; if(!GL||!codes||!codes.length)return ""; const gp=periodFromLabel(GL.basis); if(gp&&P&&gp!==P)return "";
+  const has=codes.some(c=>GL.accounts[c]&&GL.accounts[c].txns.length); return has?` data-gl="${codes.join(",")}" data-glp="${P||""}" tabindex="0"`:""; }
+function showGlTip(cell){
+  const GL=state.gl&&state.gl.data; if(!GL)return; const codes=cell.dataset.gl.split(","); const tx=codes.flatMap(c=>(GL.accounts[c]||{txns:[]}).txns);
+  let t=document.getElementById("gltip"); if(!t){t=document.createElement("div");t.id="gltip";t.setAttribute("role","tooltip");document.body.appendChild(t);}
+  const shown=tx.slice(0,25), more=tx.length-shown.length, name=codes.map(c=>c+" "+((GL.accounts[c]||{}).name||"")).join(" + ");
+  t.innerHTML=`<h4>${esc(name)}</h4><span class="muted">GL lines · ${cell.dataset.glp?monthName(cell.dataset.glp):""}</span><table><tbody>${shown.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.vendor)}</td><td>${esc(x.desc)}</td><td class="n">${money(x.net,2)}</td></tr>`).join("")}${more>0?`<tr><td colspan="4" class="muted">+${more} more lines</td></tr>`:""}<tr class="t"><td colspan="3">Net change</td><td class="n">${money(sum(tx.map(x=>x.net)),2)}</td></tr></tbody></table>`;
+  t.hidden=false; const r=cell.getBoundingClientRect(), tw=t.offsetWidth, th=t.offsetHeight;
+  let x=Math.min(window.innerWidth-tw-12,Math.max(12,r.left+r.width/2-tw/2)), y=r.bottom+8; if(y+th>window.innerHeight-12)y=Math.max(12,r.top-th-8);
+  t.style.left=x+"px"; t.style.top=y+"px"; state.tipCell=cell;
+}
+function hideGlTip(){ const t=document.getElementById("gltip"); if(t)t.hidden=true; state.tipCell=null; }
+/* What's still needed for the property-month on screen. */
+const REQUIRED=[
+  ["t12","T12","ResMan › Trailing Profit And Loss Detail","T12, Summary, Charts and the return figures"],
+  ["bv","Budget Variance","ResMan › Budget Variance","Budget vs. Actual and cash-on-cash vs budget"],
+  ["cfs","Cash Flow Statement","ResMan › Cash Flow Statement","the Cash Flow tab and CapEx in the returns"],
+  ["dq","Delinquency","ResMan › Delinquency","the Delinquency tab and delinquency % of rent"]];
+function missingItems(name,S,period){
+  const req=REQUIRED.filter(([k])=>!(state[k]||(k==="cfs"&&state.capex))).map(([k,label,where,unlocks])=>({cls:"req",label,where,unlocks}));
+  const setup=[], opt=[];
+  if(!propBook)setup.push({cls:"setup",label:"EQ Unit file",where:"one-time upload",unlocks:"equity, units and pref for every property"});
+  else if(!S.propBookName&&!S.equity)setup.push({cls:"setup",label:`${name} isn't in the EQ Unit file`,where:"add it to the file, or enter equity and units in Settings",unlocks:"return on equity, cost per unit"});
+  if(!capexBook)setup.push({cls:"setup",label:"CapEx budget file",where:"one-time upload (Summary tab)",unlocks:"CapEx budget vs spend on the Cash Flow tab"});
+  else if(!S.capexCol&&!Object.keys(S.capexBudget||{}).length)setup.push({cls:"setup",label:"CapEx budget column not matched",where:"pick it in Settings › Yearly CapEx budget",unlocks:"CapEx budget vs spend"});
+  if(!state.gl)opt.push({cls:"opt",label:"General Ledger By Property",where:"ResMan, same month",unlocks:"the Notes column and GL detail on hover"});
+  const LS=(S.leasing&&S.leasing.months)||{}; if(period&&!(LS[period]&&LS[period].prospects!=null))opt.push({cls:"opt",label:"Monthly leasing workbook",where:"the workbook with the General tab",unlocks:"prospects, conversion and renewal charts"});
+  return {req,setup,opt};
+}
+function missingHtml(name,S,period){
+  const {req,setup,opt}=missingItems(name,S,period); const pm=period?monthName(period):"";
+  if(state.missingHidden===state.cur&&!req.length)return null;
+  const li=x=>`<li class="${x.cls}"><span class="mk"></span><div><b>${esc(x.label)}</b> <span class="muted">· ${esc(x.where)}</span><span class="u">Needed for ${esc(x.unlocks)}</span></div></li>`;
+  const grp=(t,xs)=>xs.length?`<div class="mg"><h4>${t}</h4><ul>${xs.map(li).join("")}</ul></div>`:"";
+  const title=req.length?`${req.length} of 4 reports missing for ${esc(name)} · ${pm}`:`All 4 reports loaded for ${esc(name)} · ${pm}`;
+  const sub=req.length?"Drop them in the box above. Tabs that need them show what's missing until then.":(setup.length?"A few one-time files would complete the picture.":"Optional extras below.");
+  if(!req.length&&!setup.length&&!opt.length)return {ok:true,html:`<div class="mh"><h3>${title}</h3><button type="button" class="mx" data-act="hide-missing">Hide</button></div>`};
+  return {ok:!req.length,html:`<div class="mh"><div><h3>${title}</h3><span class="muted" style="font-size:.84rem">${sub}</span></div>${req.length?"":`<button type="button" class="mx" data-act="hide-missing">Hide</button>`}</div>
+    <div class="mgroups">${grp("Missing reports",req)}${grp("One-time setup",setup)}${grp("Optional",opt)}</div>`};
+}
+function glWarn(GL,glP,pl,M){
+  if(!GL)return `<p class="foot">Write a note on any account with Edit, or upload the ResMan <b>General Ledger By Property</b> report for the month to fill the notes from its descriptions.</p>`;
+  const w=[]; const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  if(pl.property&&GL.property&&norm(pl.property)!==norm(GL.property))w.push(`The General Ledger is for <b>${esc(GL.property)}</b>, but this T12 is for <b>${esc(pl.property)}</b>.`);
+  if(glP&&glP!==M.at(-1))w.push(`The General Ledger covers ${monthName(glP)}, the T12 ends ${monthName(M.at(-1))}.`);
+  const src=`Notes from ${esc(state.gl.file)}${state.gl.sheet?" › "+esc(state.gl.sheet):""}. Click a note to see every GL line behind it. Use Edit to write your own; it replaces the GL note for this month.`;
+  return w.length?`<div class="banner">${w.join(" ")} ${src}</div>`:`<p class="foot">${src}</p>`;
+}
+/* Combo chart: bars (optionally stacked) + lines, with a left and an optional right axis. */
+/* Combo chart: bars (optionally stacked) + lines, left and optional right axis, value labels on every bar and point. */
+let chartReg={}, chartSeq=0;
+function comboChart(c){
+  const id=c._id||("ch"+(++chartSeq)); if(!c._id)chartReg[id]=c;
+  const W=c.W||720,H=c.H||c.h||290, bars=c.bars||[], showVals=c.values!==false;
+  const rotLabels=showVals&&!c.stack&&bars.some(b=>!b.noLabel);
+  const pl=60,pr=c.right?60:16,pt=rotLabels?48:(c.barLabel?34:22),pb=34, n=c.labels.length, iw=W-pl-pr, ih=H-pt-pb, bw=iw/n;
+  const dom=(axis)=>{ const vals=[]; bars.filter(b=>(b.axis||"left")===axis).forEach(b=>{ if(!c.stack)b.values.forEach(v=>v!=null&&vals.push(v)); });
+    if(c.stack&&bars.some(b=>(b.axis||"left")===axis)){ for(let i=0;i<n;i++)vals.push(sum(bars.filter(b=>(b.axis||"left")===axis).map(b=>b.values[i]||0))); }
+    (c.lines||[]).filter(l=>(l.axis||"left")===axis).forEach(l=>l.values.forEach(v=>v!=null&&isFinite(v)&&vals.push(v)));
+    (c.refs||[]).filter(r=>(r.axis||"left")===axis&&r.value!=null).forEach(r=>vals.push(r.value));
+    if(!vals.length)return null; const ax=c[axis]||{}; let lo=Math.min(...vals),hi=Math.max(...vals);
+    const hasBars=bars.some(b=>(b.axis||"left")===axis); if(hasBars||ax.zero){lo=Math.min(lo,0);hi=Math.max(hi,0);}
+    if(ax.min!=null)lo=ax.min; if(hi===lo)hi=lo+1; const st=niceStep((hi-lo)/4); lo=Math.floor(lo/st)*st; hi=Math.ceil(hi/st)*st;
+    return {lo,hi,st,y:v=>pt+(hi-v)/(hi-lo)*ih,fmt:ax.fmt||(v=>v),lfmt:ax.lfmt||ax.fmt||(v=>v)}; };
+  const L=dom("left"), R=c.right?dom("right"):null; if(!L&&!R)return `<div class="empty" style="padding:18px">${c.empty||"No data yet."}</div>`;
+  const A={left:L||R,right:R||L};
+  const halo=`paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(c.title||"chart")}">`;
+  const base=A.left; for(let v=base.lo;v<=base.hi+base.st*1e-6;v+=base.st){const y=base.y(v); s+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="${Math.abs(v)<1e-9?1.1:.6}"/><text x="${pl-7}" y="${y+4}" text-anchor="end">${base.fmt(v)}</text>`;}
+  if(R&&L){for(let v=R.lo;v<=R.hi+R.st*1e-6;v+=R.st){s+=`<text x="${W-pr+7}" y="${R.y(v)+4}">${R.fmt(v)}</text>`;}}
+  let vl="";   // value labels, drawn last so they sit on top
+  if(bars.length){
+    const groups=c.stack?1:bars.length, gw=bw*0.72, w=gw/groups;
+    for(let i=0;i<n;i++){ let acc=0; bars.forEach((b,j)=>{ const v=b.values[i]; if(v==null)return; const ax=A[b.axis||"left"]; const x=pl+i*bw+(bw-gw)/2+(c.stack?0:j*w);
+      const y0=c.stack?ax.y(acc):ax.y(0), y1=c.stack?ax.y(acc+v):ax.y(v); if(c.stack)acc+=v; const top=Math.min(y0,y1), h=Math.abs(y1-y0), cx=x+(w-1)/2;
+      s+=`<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${(w-1).toFixed(1)}" height="${h.toFixed(1)}" fill="${b.color}" rx="2"><title>${esc(c.labels[i])} · ${esc(b.name)}: ${esc(b.tip?b.tip(v):ax.fmt(v))}</title></rect>`;
+      if(!showVals||b.noLabel||!v)return; const t=esc((b.lfmt||ax.lfmt)(v));
+      if(c.stack){ if(h>=13)vl+=`<text x="${cx.toFixed(1)}" y="${(top+h/2+3.5).toFixed(1)}" text-anchor="middle" style="font-size:9.5px;font-weight:600;fill:var(--ink);${halo}">${t}</text>`; }
+      else if(v>=0) vl+=`<text transform="translate(${(cx+3.2).toFixed(1)},${(top-4).toFixed(1)}) rotate(-90)" style="font-size:9.5px;fill:var(--ink-2)">${t}</text>`;
+      else vl+=`<text transform="translate(${(cx+3.2).toFixed(1)},${(top+h+4).toFixed(1)}) rotate(-90)" text-anchor="end" style="font-size:9.5px;fill:var(--ink-2)">${t}</text>`; });
+      if(c.barLabel){ let t=c.barLabel(i); if(t){ t=[].concat(t); const ax=A[bars[0].axis||"left"]; const top=c.stack?ax.y(sum(bars.map(b=>b.values[i]||0))):Math.min(...bars.map(b=>ax.y(b.values[i]||0)));
+        t.forEach((line,k)=>{ vl+=`<text x="${(pl+i*bw+bw/2).toFixed(1)}" y="${(top-5-(t.length-1-k)*11).toFixed(1)}" text-anchor="middle" style="font-size:9.5px;fill:var(--ink-2);${k===0?"font-weight:600;":""}${halo}">${esc(line)}</text>`; }); } }
+    } }
+  (c.refs||[]).forEach(r=>{ if(r.value==null)return; const ax=A[r.axis||"left"], y=ax.y(r.value); s+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="${r.color}" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-pr-4}" y="${y-5}" text-anchor="end" style="fill:${r.color};font-weight:600;${halo}">${esc(r.name)} ${esc(ax.fmt(r.value))}</text>`; });
+  (c.lines||[]).forEach(l=>{ const ax=A[l.axis||"left"]; let seg=[]; const segs=[]; l.values.forEach((v,i)=>{ if(v==null||!isFinite(v)){if(seg.length)segs.push(seg);seg=[];return;} seg.push([pl+i*bw+bw/2,ax.y(v)]); }); if(seg.length)segs.push(seg);
+    segs.forEach(g=>{s+=`<polyline points="${g.map(p=>p.map(x=>x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${l.color}" stroke-width="2.2" ${l.dash?'stroke-dasharray="6 4"':""} stroke-linejoin="round"/>`;});
+    l.values.forEach((v,i)=>{ if(v==null||!isFinite(v))return; const last=i===n-1||l.values.slice(i+1).every(x=>x==null); const cx=pl+i*bw+bw/2, cy=ax.y(v);
+      s+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${last?4.2:2.8}" fill="${l.color}"><title>${esc(c.labels[i])} · ${esc(l.name)}: ${esc(ax.fmt(v))}</title></circle>`;
+      if(showVals)vl+=`<text x="${cx.toFixed(1)}" y="${(l.below?cy+15:cy-8).toFixed(1)}" text-anchor="middle" style="font-size:9.5px;fill:${l.color};${last?"font-weight:700;":"font-weight:500;"}${halo}">${esc((l.lfmt||ax.lfmt)(v))}</text>`; }); });
+  c.labels.forEach((t,i)=>{s+=`<text x="${pl+i*bw+bw/2}" y="${H-12}" text-anchor="middle">${esc(t)}</text>`;});
+  s+=vl+`</svg>`;
+  const leg=[...bars.map(b=>`<span><i style="background:${b.color}"></i>${esc(b.name)}</span>`),...(c.lines||[]).map(l=>`<span><i class="ln${l.dash?" dash":""}" style="background:${l.color};border-color:${l.color}"></i>${esc(l.name)}${R&&L?` <span class="muted">(${(l.axis||"left")==="right"?"right":"left"} axis)</span>`:""}</span>`),...(c.refs||[]).filter(r=>r.value!=null).map(r=>`<span><i class="ln dash" style="border-color:${r.color}"></i>${esc(r.name)}</span>`)];
+  return `<div class="chart" data-chart="${id}">${s}<div class="legend">${leg.join("")}</div></div>`;
+}
+const kfmt=v=>{const a=Math.abs(v); const t=a>=1e6?(a/1e6).toFixed(a>=1e7?0:1)+"M":a>=1e3?(a/1e3).toFixed(0)+"k":String(Math.round(a)); return (v<0?"−":"")+"$"+t;};
+const pfmt=d=>v=>(v*100).toFixed(d)+"%";
+const cnt=v=>String(Math.round(v));
+const FS_ICON=`<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="vertical-align:-2px"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+function chartCard(title,sub,body){return `<div class="card chart-card"><div class="card-head"><h2>${title}</h2><div class="ch-tools"><span class="muted">${sub}</span><button type="button" class="fs-btn" title="Open full screen" aria-label="Open ${esc(title.replace(/<[^>]+>/g,""))} full screen">${FS_ICON} Full screen</button></div></div><div class="ch-body">${body}</div></div>`;}
+function openFullscreen(card){
+  closeFullscreen(); const title=card.querySelector("h2").innerHTML, sub=(card.querySelector(".ch-tools .muted")||{}).innerHTML||"";
+  const ov=document.createElement("div"); ov.id="fsov"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label",card.querySelector("h2").textContent);
+  const ch=card.querySelector("[data-chart]"); const id=ch&&ch.dataset.chart;
+  const draw=()=>{ const body=ov.querySelector(".fs-body"); if(id&&chartReg[id]){ const w=Math.max(320,body.clientWidth), h=Math.max(260,body.clientHeight-44); const W=Math.max(720,Math.min(1600,Math.round(w))); body.innerHTML=comboChart({...chartReg[id],_id:id+"-fs",W,H:Math.round(W*h/w)}); } else body.innerHTML=card.querySelector(".ch-body").innerHTML; };
+  ov.innerHTML=`<div class="fs-head"><div><h2>${title}</h2><span class="muted">${sub}</span></div><button type="button" class="fs-close">Close <span class="muted">Esc</span></button></div><div class="fs-body"></div>`;
+  document.body.appendChild(ov); document.body.style.overflow="hidden"; draw(); ov.querySelector(".fs-close").focus();
+  ov._onresize=()=>draw(); window.addEventListener("resize",ov._onresize);
+  try{ if(ov.requestFullscreen)ov.requestFullscreen().catch(()=>{}); }catch(_){}
+}
+function closeFullscreen(){ const ov=document.getElementById("fsov"); if(!ov)return; window.removeEventListener("resize",ov._onresize); ov.remove(); document.body.style.overflow="";
+  try{ if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); }catch(_){} }
+document.addEventListener("click",e=>{ const b=e.target.closest(".fs-btn"); if(b){openFullscreen(b.closest(".card"));return;} if(e.target.closest(".fs-close"))closeFullscreen(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&document.getElementById("fsov"))closeFullscreen(); });
+document.addEventListener("fullscreenchange",()=>{ const ov=document.getElementById("fsov"); if(ov&&!document.fullscreenElement&&ov._wasFs)closeFullscreen(); if(ov&&document.fullscreenElement)ov._wasFs=true; });
+function viewCharts({S,T,B}){
+  if(!T)return need("T12 (Trailing Profit And Loss Detail)");
+  const M=T.months, lab=M.map(m=>MON[+m.slice(5)-1]+" "+m.slice(2,4)), ti=T.row("TOTAL INCOME"), te=T.row("TOTAL EXPENSE"), noi=T.row("NET OPERATING INCOME"), ni=T.row("NET INCOME"), vac=T.row("4200-0010");
+  const LS=(S.leasing&&S.leasing.months)||{}, lv=f=>M.map(m=>LS[m]&&LS[m][f]!=null?LS[m][f]:null);
+  const budOcc=M.map((m,i)=>{const v=LS[m]&&LS[m].budgetOcc; if(v!=null)return v; if(i===M.length-1&&B&&B.L["4100-9999"]&&B.L["4200-0010"]){const b=B.L["4100-9999"].month.budget; return b?1+B.L["4200-0010"].month.budget/b:null;} return null;});
+  const pros=lv("prospects"), signed=lv("signed"), apps=lv("applicants"), ren=lv("renewals"), ntv=lv("ntv");
+  const hasLeasing=pros.some(v=>v!=null), hasRenew=ren.some(v=>v!=null)||ntv.some(v=>v!=null);
+  const noLeasing="Upload the monthly workbook with the leasing tab (General), or enter prospects and leases in Settings.";
+  let h=`<div class="grid2">`;
+  h+=chartCard("T12 by month","Total income, total expense and NOI",comboChart({title:"T12 by month",labels:lab,bars:[{name:"Total income",values:ti,color:"var(--accent)"},{name:"Total expense",values:te,color:"var(--accent-2)"},{name:"NOI",values:noi,color:"var(--s4)"}],left:{fmt:kfmt}}));
+  h+=chartCard("Expense ratio and cost per unit","OpEx % of income · expense per unit, annualized",S.units?comboChart({title:"Expense ratio",labels:lab,bars:[{name:"Expense per unit / yr",values:te.map(v=>v/S.units*12),color:"var(--s5)",axis:"right",tip:v=>usd(v),lfmt:v=>usd(v)}],lines:[{name:"OpEx % of income",values:T.byMonth.map(x=>x.opex),color:"var(--accent)"}],left:{fmt:pfmt(0),lfmt:pfmt(1)},right:{fmt:kfmt}}):`<div class="empty" style="padding:18px">Enter the number of units in Settings.</div>`);
+  h+=chartCard("Financial occupancy and prospects","1 − vacancy loss ÷ total rental income, vs budget",comboChart({title:"Financial occupancy",labels:lab,
+      bars:hasLeasing?[{name:"Prospects",values:pros,color:"var(--s-light)",axis:"right",tip:v=>String(v),noLabel:true}]:[],
+      barLabel:hasLeasing?(i=>pros[i]==null?"":[String(pros[i]),signed[i]!=null&&pros[i]?`${signed[i]} · ${(signed[i]/pros[i]*100).toFixed(1)}%`:""].filter(Boolean)):null,
+      lines:[{name:"Financial occupancy",values:T.byMonth.map(x=>x.occupancy),color:"var(--accent)",below:true},{name:"Budget occupancy",values:budOcc,color:"var(--s4)",dash:true}],
+      left:{fmt:pfmt(0),lfmt:pfmt(1)},right:hasLeasing?{fmt:v=>String(Math.round(v))}:null})+(hasLeasing?`<p class="foot">Above each bar: prospects, then leases signed · conversion rate (signed ÷ prospects).</p>`:`<p class="foot">${noLeasing}</p>`));
+  h+=chartCard("Vacancy loss","Vacancy loss per month and as % of rental income",comboChart({title:"Vacancy loss",labels:lab,bars:[{name:"Vacancy loss",values:vac.map(v=>-v),color:"var(--accent-2)"}],lines:[{name:"Vacancy %",values:T.byMonth.map(x=>x.vacancy),color:"var(--bad)",axis:"right"}],left:{fmt:kfmt},right:{fmt:pfmt(1)}}));
+  h+=chartCard("Renewals vs notices to vacate","Leases renewed and NTVs per month, renewal %",hasRenew?comboChart({title:"Renewals",labels:lab,stack:true,
+      bars:[{name:"Renewals",values:ren,color:"var(--s3)",axis:"right",tip:cnt},{name:"NTV",values:ntv,color:"var(--s5)",axis:"right",tip:cnt}],
+      lines:[{name:"Renewal %",values:M.map((m,i)=>ren[i]!=null&&ntv[i]!=null&&ren[i]+ntv[i]?ren[i]/(ren[i]+ntv[i]):null),color:"var(--accent)"}],
+      refs:[{name:"Last year",value:S.leasing&&S.leasing.prior,color:"var(--ink-3)"},{name:"Budget",value:S.leasing&&S.leasing.budget,color:"var(--s4)"}],
+      left:{fmt:pfmt(0),lfmt:pfmt(0),min:0},right:{fmt:cnt}}):`<div class="empty" style="padding:18px">${noLeasing.replace("prospects and leases","renewals and NTVs")}</div>`);
+  h+=chartCard("Cash-on-cash by month",`Net income × 12 ÷ equity${S.equity?" "+usd(S.equity):""}`,S.equity?comboChart({title:"Cash on cash",labels:lab,bars:[{name:"Net income",values:ni,color:"var(--accent-2)"}],lines:[{name:"CoC (annualized)",values:T.byMonth.map(x=>x.roe),color:"var(--accent)",axis:"right"}],left:{fmt:kfmt},right:{fmt:pfmt(1)}}):`<div class="empty" style="padding:18px">Enter equity in Settings.</div>`);
+  h+=`</div>`;
+  // funnel for the latest month with data
+  const fi=[...M.keys()].reverse().find(i=>pros[i]!=null);
+  if(fi!=null){ const p=pros[fi],a=apps[fi],sg=signed[fi]; const st=(label,v,max)=>`<div class="st"><span>${label}</span><div class="tr"><div class="fl" style="width:${max?Math.max(2,v/max*100):0}%"></div></div><b class="num">${v!=null?v:"—"}</b></div>`;
+    h+=chartCard(`Leasing funnel, ${monthName(M[fi])}`,sg?`1 signed lease for every ${(p/sg).toFixed(1)} prospects`:"",`<div class="funnel">${st("Prospects",p,p)}${a!=null?st("Applicants",a,p)+`<span class="rt">Prospect → applicant ${pct(a/p,1)}</span>`:""}${st("Leases signed",sg,p)}${a?`<span class="rt">Applicant → signed ${pct(sg/a,1)} · overall ${pct(sg/p,2)}</span>`:""}</div>`);
+  }
+  return h;
+}
+function returnsTable(R,compact){
+  const cell=b=>b?`<td class="n">${money(b.m)}</td><td class="n">${money(b.ann)}</td><td class="n">${pct(b.roe)}</td>`:`<td class="n muted">—</td><td class="n muted">—</td><td class="n muted">—</td>`;
+  let h=`<div class="tbl-wrap"><table class="rep"><thead><tr><th></th><th class="n colsep" colspan="3" style="text-align:center">Actual (OPS)</th><th class="n colsep" colspan="3" style="text-align:center">Budget (OPS)</th><th class="n colsep" colspan="3" style="text-align:center">Investor projection (INV)</th></tr>
+  <tr><th></th>${["","",""].map(()=>`<th class="n colsep">Month</th><th class="n">× 12</th><th class="n">CoC</th>`).join("")}</tr></thead><tbody>`;
+  R.rows.forEach(r=>{h+=`<tr><td>${r.label}</td>${cell(r.a).replace('<td class="n','<td class="n colsep')}${cell(r.o).replace('<td class="n','<td class="n colsep')}${cell(r.i).replace('<td class="n','<td class="n colsep')}</tr>`;});
+  h+=`</tbody></table></div><p class="foot">CapEx this month ${usd(R.cx)} (from the Cash Flow tab) · Pref ${R.pref?usd(R.pref,2):"none"} for ${monthName(R.period)}. Budget and investor rows come from the OPS/INV projections in Settings for ${monthName(R.period)}.</p>`;
+  return h;
+}
+function viewBudget({S,B,R,T}){
+  if(!B)return need("Budget Variance report");
+  const bv=state.bv.data;
+  const BP=periodFromLabel(bv.period);
+  const vc=(l,blk,a="")=>{const b=l[blk]; if(!b)return `<td colspan="4"></td>`; return `<td class="n colsep${a?" gl-cell":""}"${a}>${money(b.actual)}</td><td class="n">${money(b.budget)}</td><td class="n ${varClass(l,b.variance)}">${money(b.variance)}</td><td class="n ${varClass(l,b.variance)}">${pct(b.var_pct,1)}</td>`;};
+  let body="",pending=[],shown={};
+  const groupFor=k=>/^[45]/.test(k)?"Income":/^6/.test(k)?"Expense":/^7/.test(k)?"Non-operating expense":null;
+  for(const l of bv.lines){
+    if(!l.isTotal){pending.push(l);continue;}
+    const g=groupFor(l.key); if(g&&!shown[g]){shown[g]=1; body+=`<tr class="group"><td>${g}</td><td colspan="8"></td></tr>`;}
+    if(pending.length){ body+=`<tr class="sec"><td>${esc(sectionName(l))}</td><td colspan="8"></td></tr>`;
+      pending.forEach(d=>{body+=`<tr class="acct"><td class="ind1" title="${esc(d.code+" "+d.name)}"><span class="code">${d.code}</span> ${esc(d.name)}</td>${vc(d,"month",glA([d.code],BP))}${vc(d,"ytd")}</tr>`;});
+      body+=`<tr class="tot"><td>${esc(l.name)}</td>${vc(l,"month")}${vc(l,"ytd")}</tr>`; pending=[];
+    } else body+=`<tr class="grand"><td>${esc(l.name)}</td>${vc(l,"month")}${vc(l,"ytd")}</tr>`;
+  }
+  let h=`<div class="card-head"><div><h2>Budget Variance</h2><span class="muted">${esc(bv.basis)}</span></div><span class="muted">Source: ${esc(state.bv.file)}${state.bv.sheet?" › "+esc(state.bv.sheet):""}</span></div>
+  <div class="tiles">
+   ${tile("Economic occupancy",pct(B.occupancy,1),`Vacancy ${pct(B.vacancy)} of rental income`)}
+   ${tile("Vacancy loss × 12 ÷ equity",pct(B.vacEq),"What vacancy costs the return, annualized")}
+   ${tile("Loss to lease × 12 ÷ equity",pct(B.ltlEq),"Annualized, as a share of equity")}
+   ${tile("Largest variance",B.biggest[0]?usd(B.biggest[0].month.variance):"—",B.biggest[0]?esc(B.biggest[0].name):"")}
+  </div>
+  ${filterBox("budget")}
+  <div class="tbl-wrap"><table class="rep"><thead><tr><th></th><th class="colsep" colspan="4" style="text-align:center">${esc(bv.period)}</th><th class="colsep" colspan="4" style="text-align:center">Year to date</th></tr>
+  <tr><th>Account</th><th class="n colsep">Actual</th><th class="n">Budget</th><th class="n">Variance</th><th class="n">Var %</th><th class="n colsep">Actual</th><th class="n">Budget</th><th class="n">Variance</th><th class="n">Var %</th></tr></thead><tbody>${body}</tbody></table></div>
+  <p class="foot">Green means better than budget: more income or less expense. Red means worse.</p>`;
+  if(R){
+    h+=`<div class="card"><div class="card-head"><h2>Cash-on-cash, ${monthName(R.period)}</h2><span class="muted">Equity ${usd(S.equity)}</span></div>${returnsTable(R)}</div>`;
+    const w=(x)=>x?`<td class="n">${money(x.inc)}</td><td class="n">${money(x.exp)}</td><td class="n">${money(x.ni)}</td><td class="n">${money(x.pr)}</td><td class="n">${money(x.cf)}</td><td class="n">${pct(x.coc)}</td>`:`<td colspan="6" class="muted">—</td>`;
+    h+=`<div class="card"><div class="card-head"><h2>Year to date and ${esc(R.qLabel)}</h2><span class="muted">Expense includes non-operating expense and CapEx</span></div>
+    <div class="tbl-wrap"><table class="rep"><thead><tr><th></th><th class="n">Income</th><th class="n">Expense incl. CapEx</th><th class="n">Net income</th><th class="n">Principal</th><th class="n">Cash flow</th><th class="n">CoC (yearly)</th></tr></thead><tbody>
+    <tr><td>YTD budget</td>${w(R.ytdB)}</tr><tr class="tot"><td>YTD actual</td>${w(R.ytdA)}</tr>
+    <tr><td>${esc(R.qLabel)} actual</td>${w(R.qA)}</tr>
+    <tr class="calc"><td>${esc(R.qLabel)} budget cash flow (OPS)</td><td colspan="4"></td><td class="n">${money(R.qOps)}</td><td class="n">${R.qOps!=null&&S.equity?pct(R.qOps*4/S.equity):"—"}</td></tr>
+    <tr class="calc"><td>${esc(R.qLabel)} investor cash flow (INV)</td><td colspan="4"></td><td class="n">${money(R.qInv)}</td><td class="n">${R.qInv!=null&&S.equity?pct(R.qInv*4/S.equity):"—"}</td></tr>
+    </tbody></table></div></div>`;
+  } else if(!T) h+=`<p class="foot">Upload the T12 as well to see the cash-on-cash and YTD return tables.</p>`;
+  return h;
+}
+function viewCashStatement({S,C,period}){
+  const cf=state.cfs.data, P=periodFromLabel(cf.basis)||period; const GL=state.gl&&state.gl.data;
+  const find=re=>cf.lines.find(l=>re.test(l.label)); const v=(l,f="month")=>l?l[f]:null;
+  const ni=find(/^Net Income$/i), op=find(/^TOTAL OPERATING ACTIVITIES/), inv=find(/^TOTAL INVESTING ACTIVITIES/), fin=find(/^TOTAL FINANCING ACTIVITIES/), net=find(/^NET CASH INCREASE/i), end=find(/^Ending Cash/i), beg=find(/^Beginning Cash/i);
+  const bar=p=>`<span class="bar ${p>1?"over":""}" style="width:${Math.min(60,Math.round((p||0)*40))}px"></span>${pct(p,0)}`;
+  const cat=code=>C.cats.find(c=>c.code===code);
+  const bud=l=>{ if(l.code&&/^1750/.test(l.code)){const c=cat(l.code); return c&&c.yb?`<td class="n colsep">${money(c.yb)}</td><td class="n">${money(c.tr)}</td><td class="n">${bar(c.pctY)}</td>`:`<td class="n colsep muted">—</td><td></td><td class="n muted">no budget</td>`;}
+    if(/^TOTAL INVESTING/i.test(l.label)&&C.total.yb)return `<td class="n colsep">${money(C.total.yb)}</td><td class="n">${money(C.total.tr)}</td><td class="n">${bar(C.total.pctY)}</td>`; return `<td class="colsep"></td><td></td><td></td>`; };
+  const projRows=()=>{ const pr=Object.entries(C.projects||{}); if(!pr.length)return "";
+    return pr.map(([k,v])=>`<tr class="calc"><td class="ind1">Budgeted project ${esc(k)}</td><td></td><td></td><td class="n colsep">${money(v)}</td><td class="n">${money(v/12*C.pm)}</td><td></td><td class="colsep"></td></tr>`).join("")
+      +`<tr class="tot"><td>Total CapEx budget incl. projects</td><td></td><td class="n">${money(-C.total.ytd)}</td><td class="n colsep">${money(C.total.ya)}</td><td class="n">${money(C.total.ta)}</td><td class="n">${bar(C.total.pctYA)}</td><td class="colsep"></td></tr>`; };
+  // Every investing GL account: what the statement shows, plus accounts with a budget or in the chart of accounts but no activity yet.
+  const invLines=cf.lines.filter(l=>l.kind==="line"&&/^INVESTING/i.test(l.section||"")&&l.code);
+  const names={...((capexBook&&capexBook.names)||{}),...(S.capexNames||{})};
+  const allInv=[...new Set([...invLines.map(l=>l.code),...Object.keys(S.capexBudget||{}),...Object.keys(names).filter(c=>/^1750/.test(c))])].sort()
+    .map(code=>invLines.find(l=>l.code===code)||{kind:"line",section:"INVESTING ACTIVITIES",label:code+" "+(names[code]||""),code,name:names[code]||"",key:code,month:0,ytd:0,inactive:true});
+  let body="", invDone=false;
+  for(const l of cf.lines){
+    if(l.kind==="line"&&/^INVESTING/i.test(l.section||"")&&l.code){
+      if(invDone)continue; invDone=true;
+      for(const a of allInv){ const ga=glA([a.code],P); body+=`<tr class="acct${a.inactive?" calc":""}"><td class="ind1" title="${esc(a.label)}"><span class="code">${a.code}</span> ${esc(a.name)}</td><td class="n${ga?" gl-cell":""}"${ga}>${money(a.month)}</td><td class="n">${money(a.ytd)}</td>${bud(a)}${noteCellHtml(S,P,a.key,[a.code])}</tr>`; }
+      continue;
+    }
+    if(l.kind==="section"){body+=`<tr class="group"><td>${esc(l.label.toLowerCase().replace(/^\w/,c=>c.toUpperCase()))}</td><td colspan="6"></td></tr>`;continue;}
+    if(l.kind==="sub"){body+=`<tr class="sec"><td>${esc(l.label)}</td><td colspan="6"></td></tr>`;continue;}
+    const cls=l.kind==="grand"?"grand":l.kind==="total"?"tot":/^(Net Income|Beginning Cash Balance|Ending Cash Balance)$/i.test(l.label)?"tot":"";
+    const label=l.code?`<span class="code">${l.code}</span> ${esc(l.name)}`:esc(l.label);
+    const ga=l.code?glA([l.code],P):""; body+=`<tr class="${cls}${l.code?" acct":""}"><td class="${l.kind==="line"&&l.code?"ind1":""}" title="${esc(l.label)}">${label}</td><td class="n${ga?" gl-cell":""}"${ga}>${money(l.month)}</td><td class="n">${money(l.ytd)}</td>${bud(l)}${noteCellHtml(S,P,l.key,l.code?[l.code]:[])}</tr>`;
+    if(/^TOTAL INVESTING ACTIVITIES/.test(l.label))body+=projRows();
+  }
+  const hist=C.total.months.filter(x=>x!=null).length;
+  let histHtml="";
+  if(hist>1){ const ms=Array.from({length:C.pm},(_,i)=>ym(C.year,i+1));
+    histHtml=`<div class="card"><div class="card-head"><h2>CapEx by month</h2><span class="muted">Built from the Cash Flow Statements you've uploaded for ${C.year}</span></div>
+    <div class="tbl-wrap"><table class="rep"><thead><tr><th>Account</th>${ms.map(m=>`<th class="n">${MON[+m.slice(5)-1]}</th>`).join("")}<th class="n colsep">YTD</th></tr></thead><tbody>
+    ${C.cats.filter(c=>c.ytd||c.months.some(x=>x)).map(c=>`<tr><td><span class="code">${c.code}</span> ${esc(c.name)}</td>${c.months.map(x=>`<td class="n${x==null?" muted":""}">${x==null?"·":money(x)}</td>`).join("")}<td class="n colsep">${money(c.ytd)}</td></tr>`).join("")}
+    <tr class="grand"><td>Total CapEx</td>${C.total.months.map(x=>`<td class="n">${x==null?"·":money(x)}</td>`).join("")}<td class="n colsep">${money(C.total.ytd)}</td></tr></tbody></table></div>
+    <p class="foot">A dot means no statement uploaded for that month yet.</p></div>`; }
+  const warn=[]; const norm=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  if(state.t12&&norm(state.t12.data.property)!==norm(cf.property))warn.push(`The Cash Flow Statement is for <b>${esc(cf.property)}</b>, but the T12 is for <b>${esc(state.t12.data.property)}</b>.`);
+  if(state.t12&&P&&P!==state.t12.data.months.at(-1))warn.push(`The statement covers ${monthName(P)}, the T12 ends ${monthName(state.t12.data.months.at(-1))}.`);
+  if(GL&&norm(GL.property)!==norm(cf.property))warn.push(`The General Ledger used for notes is for <b>${esc(GL.property)}</b>.`);
+  return `<div class="card-head"><div><h2>Cash Flow Statement</h2><span class="muted">${esc(cf.basis)}</span></div><span class="muted">Source: ${esc(state.cfs.file)}${state.cfs.sheet?" › "+esc(state.cfs.sheet):""}</span></div>
+  <div class="tiles">
+   ${tile("Operating cash flow",usd(v(op)),`Net income ${usd(v(ni))} · YTD ${usd(v(op,"ytd"))}`)}
+   ${tile("CapEx this month",usd(C.total.thisMonth),`YTD ${usd(C.total.ytd)}`,C.total.ya?`<span class="chip ${C.total.ytd<=C.total.ta?"good":"bad"}">${pct(C.total.pctTA,0)} of budget to date${C.total.pb?" (incl. projects)":""}</span>`:`<span class="chip warn">Upload the CapEx budget file</span>`)}
+   ${tile("Distributions",usd(v(fin)),`YTD ${usd(v(fin,"ytd"))}`)}
+   ${tile("Net cash change",usd(v(net)),`YTD ${usd(v(net,"ytd"))}`)}
+   ${tile("Ending cash",usd(v(end)),beg?`Started the month at ${usd(v(beg))}`:"")}
+  </div>
+  ${warn.length?`<div class="banner">${warn.join(" ")}</div>`:""}
+  ${filterBox("cash")}
+  <div class="tbl-wrap"><table class="rep"><thead><tr><th>Account</th><th class="n">${esc(cf.monthLabel||monthName(P))}</th><th class="n">Year to date</th><th class="n colsep">Yearly budget</th><th class="n">Budget to date</th><th class="n">% of yearly</th><th class="colsep" style="text-align:left">Notes · ${monthName(P)}</th></tr></thead><tbody>${body}</tbody></table></div>
+  <p class="foot">CapEx lines show the cash spent (negative = money out). Budgets compare spend against the yearly CapEx budget in Settings. Notes work like the T12: Edit to write your own, or upload a General Ledger that includes these accounts to fill them in.</p>
+  ${histHtml}`;
+}
+function viewCash(ctx){
+  if(state.cfs)return viewCashStatement(ctx);
+  const {S,C,period}=ctx;
+  if(!C)return need("Cash Flow Statement");
+  if(!C.has)return need("Cash Flow Statement");
+  const ms=Array.from({length:C.pm},(_,i)=>ym(C.year,i+1));
+  const bar=p=>`<span class="bar ${p>1?"over":""}" style="width:${Math.min(60,Math.round((p||0)*40))}px"></span>${pct(p,0)}`;
+  let body=C.cats.map(c=>`<tr class="acct"><td title="${esc(c.code+" "+c.name)}"><span class="code">${c.code}</span> ${esc(c.name)}</td>${c.months.map(v=>`<td class="n">${money(v)}</td>`).join("")}<td class="n colsep">${money(c.ytd)}</td><td class="n">${money(c.tr)}</td><td class="n">${money(c.yb)}</td><td class="n">${c.yb?bar(c.pctY):'<span class="muted">no budget</span>'}</td></tr>`).join("");
+  body+=`<tr class="grand"><td>Total CapEx</td>${C.total.months.map(v=>`<td class="n">${money(v)}</td>`).join("")}<td class="n colsep">${money(C.total.ytd)}</td><td class="n">${money(C.total.tr)}</td><td class="n">${money(C.total.yb)}</td><td class="n">${bar(C.total.pctY)}</td></tr>`;
+  return `<div class="card-head"><div><h2>Cash Flow — Investing Activities</h2><span class="muted">CapEx by 1750 account, January to ${monthName(period)}</span></div><span class="muted">Source: ${esc(state.capex.file)}${state.capex.sheet?" › "+esc(state.capex.sheet):""}</span></div>
+  <div class="tiles">
+   ${tile("CapEx this month",usd(C.total.thisMonth),monthName(period))}
+   ${tile("Year to date",usd(C.total.ytd),`${C.pm} months`)}
+   ${tile("Budget to date",usd(C.total.tr),`Yearly budget ÷ 12 × ${C.pm}`,`<span class="chip ${C.total.ytd<=C.total.tr?"good":"bad"}">${pct(C.total.pctT,0)} used</span>`)}
+   ${tile("Yearly budget",usd(C.total.yb),`${pct(C.total.pctY,0)} spent so far`)}
+  </div>
+  ${filterBox("cash")}
+  <div class="tbl-wrap"><table class="rep"><thead><tr><th>Account</th>${ms.map(m=>`<th class="n">${MON[+m.slice(5)-1]}</th>`).join("")}<th class="n colsep">YTD</th><th class="n">Budget to date</th><th class="n">Yearly budget</th><th class="n">% of yearly</th></tr></thead><tbody>${body}</tbody></table></div>
+  <p class="foot">Yearly budgets come from the CapEx tab when you upload it, or from Settings.</p>`;
+}
+function viewDQ({D}){
+  if(!D)return need("Delinquency report");
+  const d=state.dq.data; const order=["Current residents","Under eviction","Former residents","Other"];
+  const scls=s=>/Eviction|Evicted/i.test(s)?"ue":/Former/i.test(s)?"fm":"cur";
+  let body="";
+  order.filter(g=>D.groups[g]).forEach(g=>{const G=D.groups[g];
+    body+=`<tr class="sec"><td>${g}</td><td colspan="10" class="muted" style="text-align:left">${G.count} accounts · ${usd(G.total,2)}</td></tr>`;
+    G.rows.forEach(r=>{body+=`<tr class="acct"><td class="ind1">${esc(r.unit)}</td><td style="text-align:left">${esc(r.resident)}</td><td style="text-align:left"><span class="status ${scls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.lease_end)}</td><td>${esc(r.move_out)}</td><td class="n">${money(r.previous_balance,2)}</td><td class="n">${money(r.net_change,2)}</td><td class="n"><b>${money(r.total,2)}</b></td><td class="n">${r.times_late}</td><td class="note">${esc(r.notes)}</td></tr>`;});
+    body+=`<tr class="tot"><td>Total ${g.toLowerCase()}</td><td colspan="4"></td><td class="n">${money(sum(G.rows.map(r=>r.previous_balance)),2)}</td><td class="n">${money(sum(G.rows.map(r=>r.net_change)),2)}</td><td class="n">${money(G.total,2)}</td><td colspan="2"></td></tr>`;});
+  body+=`<tr class="grand"><td>All delinquent accounts (${D.totals.count})</td><td colspan="4"></td><td class="n">${money(D.totals.previous_balance,2)}</td><td class="n">${money(D.totals.net_change,2)}</td><td class="n">${money(D.totals.total,2)}</td><td colspan="2"></td></tr>`;
+  const g=k=>D.groups[k]?usd(D.groups[k].total):"$0";
+  return `<div class="card-head"><div><h2>Delinquency</h2><span class="muted">${esc(d.asOf)}${d.printed?" · "+esc(d.printed):""}</span></div><span class="muted">Source: ${esc(state.dq.file)}${state.dq.sheet?" › "+esc(state.dq.sheet):""}</span></div>
+  <div class="tiles">
+   ${tile("Total delinquent",usd(D.totals.total,2),`${D.totals.count} accounts · average ${usd(D.avg)}`)}
+   ${tile("% of monthly rental income",pct(D.pctRent,1),"Total owed ÷ latest month's total rental income")}
+   ${tile("Current residents",g("Current residents"),"Current, pending renewal and NTV")}
+   ${tile("Under eviction",g("Under eviction"),"")}
+   ${tile("Former residents",g("Former residents"),"Former and evicted")}
+  </div>
+  ${filterBox("dq","Filter by unit, resident, status or note")}
+  <div class="tbl-wrap"><table class="rep"><thead><tr><th>Unit</th><th style="text-align:left">Resident</th><th style="text-align:left">Status</th><th>Lease end</th><th>Move out</th><th class="n">Previous balance</th><th class="n">Net change</th><th class="n">Total</th><th class="n">Times late</th><th style="text-align:left">Notes</th></tr></thead><tbody>${body}</tbody></table></div>
+  <p class="foot">${D.ok?`<span class="chip good">Matches report footer</span>`:`<span class="chip bad">Check</span> Resident rows don't add up to the report's footer totals.`}</p>`;
+}
+function viewSettings({S,name,period}){
+  if(!S)return `<div class="empty"><h2>Settings appear once a report is loaded</h2><p>They are saved per property, in this browser only.</p></div>`;
+  const year=period?period.slice(0,4):String(new Date().getFullYear()); const ms=Array.from({length:12},(_,i)=>ym(year,i+1));
+  const projRows=[["ops","ni","Budget (OPS) net income"],["ops","ni_capex","Budget (OPS) NI − CapEx"],["ops","ni_capex_principal","Budget (OPS) NI − CapEx − principal"],["inv","ni","Investor (INV) net income"],["inv","ni_capex","Investor (INV) NI − CapEx"],["inv","ni_capex_principal","Investor (INV) NI − CapEx − principal"]];
+  const pv=(w,m,f)=>{const o=(S.projections[w]||{})[m]; return o&&o[f]!=null?Math.round(o[f]*100)/100:"";};
+  const codes=[...new Set([...Object.keys(S.capexBudget||{}),...(state.capex?Object.keys(state.capex.data.accounts):[]),...(state.cfs?state.cfs.data.lines.filter(l=>l.code&&/^1750/.test(l.code)).map(l=>l.code):[])])].sort();
+  const cname=c=>(state.capex&&state.capex.data.accounts[c]?state.capex.data.accounts[c].name:(S.capexNames||{})[c]||"");
+  return `<div class="card"><div class="card-head"><h2>${esc(name)}</h2><span class="muted">${S.propBookName?`Equity, units and pref from ${esc(propBook.file)} (row “${esc(S.propBookName)}”).`:propBook?`Not found in ${esc(propBook.file)}; enter the values here.`:"Numbers that aren't in ResMan. Saved in this browser only."}</span></div>
+  <div class="form-grid">
+   <label class="f">Equity ($)<input type="number" id="s-equity" step="1" value="${S.equity||""}"></label>
+   <label class="f">Units<input type="number" id="s-units" step="1" value="${S.units||""}"></label>
+   <label class="f">Pref rate(s), e.g. 0.05 or 0.06 & 0.065<input type="text" id="s-prefRate" value="${esc(prefRates(S).join(" & "))}"></label>
+   <label class="f">Pref amount ($)<input type="number" id="s-prefAmount" step="1" value="${S.prefAmount||""}"></label>
+   <label class="f">Pref interest basis<select id="s-prefBasis" style="font:inherit;padding:6px 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink)"><option value="30/360" ${S.prefBasis!=="actual/360"?"selected":""}>Monthly (÷ 12)</option><option value="actual/360" ${S.prefBasis==="actual/360"?"selected":""}>Days in month ÷ 360</option></select></label>
+   <div class="f" style="font-size:.8rem;color:var(--ink-2)">Pref payment ${period?monthName(period):"per month"}<b style="font-size:1rem;color:var(--ink)" class="num">${prefFor(S,period)?usd(prefFor(S,period),2):"None"}</b></div>
+   <label class="f">Other principal paid in ${period?monthName(period):"the report month"} ($)<input type="number" id="s-principal" step="0.01" value="${period&&S.principal[period]||""}"></label>
+   <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-top:18px"><input type="checkbox" id="s-combine" ${S.combineRent?"checked":""}> Show Rent (4100-0001) inside Gross Potential Rent</label>
+  </div></div>
+  <div class="card"><div class="card-head"><h2>OPS and INV projections, ${year}</h2><span class="muted">Filled automatically when you upload a workbook with a COC tab</span></div>
+  <div class="tbl-wrap"><table class="rep"><thead><tr><th></th>${ms.map(m=>`<th class="n">${MON[+m.slice(5)-1]}</th>`).join("")}</tr></thead><tbody>
+  ${projRows.map(([w,f,l])=>`<tr><td>${l}</td>${ms.map(m=>`<td><input type="number" step="0.01" id="p-${w}-${f}-${m}" data-w="${w}" data-f="${f}" data-m="${m}" class="pin" value="${pv(w,m,f)}"></td>`).join("")}</tr>`).join("")}
+  </tbody></table></div></div>
+  ${leasingSettings(S)}
+  <div class="card"><div class="card-head"><h2>Yearly CapEx budget</h2><span class="muted">${capexBook?`From ${esc(capexBook.file)}. Upload it once; it stays saved in this browser.`:"Upload the CapEx budget file (Summary tab) once and it fills in for every property."}</span></div>
+  ${capexBook?`<label class="f" style="max-width:340px">Budget column for this property<select id="s-capexCol" style="font:inherit;padding:6px 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink)"><option value="">None</option>${Object.keys(capexBook.columns).map(c=>`<option value="${esc(c)}" ${S.capexCol===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>`:""}
+  ${S.capexProjects&&Object.keys(S.capexProjects).length?`<p class="foot">Budgeted projects: ${Object.entries(S.capexProjects).map(([k,v])=>`${esc(k)} ${usd(v)}`).join(" · ")} · total ${usd(sum(Object.values(S.capexProjects)))}</p>`:""}
+  <div class="tbl-wrap"><table class="rep"><thead><tr><th>Account</th><th class="n">Yearly budget</th></tr></thead><tbody>
+  ${codes.length?codes.map(c=>`<tr><td><span class="code">${c}</span> ${esc(cname(c))}</td><td class="n"><input type="number" step="0.01" class="cin" id="c-${c}" data-c="${c}" value="${S.capexBudget[c]!=null?S.capexBudget[c]:""}"></td></tr>`).join(""):`<tr><td colspan="2" class="muted">Upload the CapEx tab to list the 1750 accounts.</td></tr>`}
+  </tbody></table></div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-primary" id="s-save" type="button">Save settings</button><button id="s-reset" type="button">Reset to defaults</button><span class="msg" id="s-msg"></span></div>`;
+}
+function leasingSettings(S){
+  const M=state.t12?state.t12.data.months:[]; if(!M.length)return "";
+  const L=S.leasing||{months:{}}; const F=[["prospects","Prospects"],["applicants","Applicants"],["signed","Leases signed"],["renewals","Renewals"],["ntv","Notices to vacate"],["budgetOcc","Budget occupancy %"]];
+  const val=(m,f)=>{const v=L.months&&L.months[m]&&L.months[m][f]; return v==null?"":(f==="budgetOcc"?Math.round(v*10000)/100:v);};
+  return `<div class="card"><div class="card-head"><h2>Leasing activity</h2><span class="muted">For the Charts tab. Filled automatically from the monthly workbook (General tab)</span></div>
+  <div class="tbl-wrap"><table class="rep"><thead><tr><th></th>${M.map(m=>`<th class="n">${MON[+m.slice(5)-1]} ${m.slice(2,4)}</th>`).join("")}</tr></thead><tbody>
+  ${F.map(([f,l])=>`<tr><td>${l}</td>${M.map(m=>`<td><input type="number" step="${f==="budgetOcc"?"0.01":"1"}" class="lin" id="l-${f}-${m}" data-f="${f}" data-m="${m}" value="${val(m,f)}"></td>`).join("")}</tr>`).join("")}
+  </tbody></table></div>
+  <div class="form-grid"><label class="f">Renewal % last year<input type="number" step="0.1" id="s-renPrior" value="${L.prior!=null?Math.round(L.prior*1000)/10:""}"></label><label class="f">Renewal % budget<input type="number" step="0.1" id="s-renBudget" value="${L.budget!=null?Math.round(L.budget*1000)/10:""}"></label></div></div>`;
+}
+function bindSettings({S,name,period}){
+  $("#s-save").onclick=()=>{
+    const nv=id=>{const v=$(id).value; return v===""?0:+v;};
+    S.equity=nv("#s-equity"); S.units=nv("#s-units"); S.prefRates=parseRates($("#s-prefRate").value); S.prefRate=sum(S.prefRates); S.prefAmount=nv("#s-prefAmount"); S.prefBasis=$("#s-prefBasis").value; S.combineRent=$("#s-combine").checked;
+    if(period)S.principal[period]=nv("#s-principal");
+    document.querySelectorAll(".pin").forEach(i=>{const {w,f,m}=i.dataset; if(i.value===""&&!(S.projections[w]||{})[m])return; S.projections[w]=S.projections[w]||{}; const o=S.projections[w][m]=S.projections[w][m]||{ni:0,ni_capex:0,ni_capex_principal:0}; o[f]=i.value===""?0:+i.value;});
+    document.querySelectorAll(".cin").forEach(i=>{S.capexBudget[i.dataset.c]=i.value===""?0:+i.value;});
+    const sc=$("#s-capexCol"); if(sc&&sc.value!==(S.capexCol||"")){ if(sc.value){S.capexCol=sc.value;S.capexColNone=false;applyCapexBook(name,S);} else {S.capexCol=null;S.capexColNone=true;S.capexBudget={};S.capexProjects={};} }
+    const L=S.leasing=S.leasing||{months:{}}; L.months=L.months||{};
+    document.querySelectorAll(".lin").forEach(i=>{const {f,m}=i.dataset; const o=L.months[m]=L.months[m]||{}; if(i.value==="")delete o[f]; else o[f]=f==="budgetOcc"?+i.value/100:+i.value;});
+    if($("#s-renPrior")){const a=$("#s-renPrior").value,b=$("#s-renBudget").value; L.prior=a===""?null:+a/100; L.budget=b===""?null:+b/100;}
+    saveSettings(); state.msgs=[]; render(); const m=$("#s-msg"); if(m)m.textContent="Saved. All views now use these numbers.";
+  };
+  $("#s-reset").onclick=()=>{delete allSettings[name]; saveSettings(); render(); const m=$("#s-msg"); if(m)m.textContent="Reset to defaults.";};
+}
+
+/* ---------------- export to Excel ---------------- */
+function noteText(S,P,key,codes){
+  const m=((S.notes||{})[P]||{})[key]; if(m!=null)return m;
+  const GL=state.gl&&state.gl.data; if(!GL)return ""; const accs=(codes||[]).map(c=>GL.accounts[c]).filter(Boolean); if(!accs.length)return "";
+  const n=glNote({txns:accs.flatMap(a=>a.txns),net:sum(accs.map(a=>a.net))}); return n.groups.map(g=>`${g.desc}${g.count>1?` x ${g.count}`:""} ($${Math.round(g.net).toLocaleString("en-US")})`).join("; ");
+}
+function buildWorkbook(){
+  const {S,T,B,C,D,R,period,name}=state.ctx; const wb=XLSX.utils.book_new();
+  const MONEY='#,##0;(#,##0);"-"', MONEY2='#,##0.00;(#,##0.00);"-"', PCT='0.0%';
+  const add=(title,aoa,opts={})=>{ const ws=XLSX.utils.aoa_to_sheet(aoa);
+    const rng=XLSX.utils.decode_range(ws["!ref"]);
+    for(let r=rng.s.r;r<=rng.e.r;r++)for(let c=rng.s.c;c<=rng.e.c;c++){ const cell=ws[XLSX.utils.encode_cell({r,c})]; if(!cell||cell.t!=="n")continue;
+      const f=(opts.fmt&&opts.fmt(r,c,aoa[r]))||MONEY; cell.z=f; }
+    ws["!cols"]=opts.cols||[{wch:44}]; if(opts.freeze)ws["!freeze"]=opts.freeze; XLSX.utils.book_append_sheet(wb,ws,title.slice(0,31)); };
+  const head=[[name],[`Period ending ${period?monthName(period):""}`],[`Exported ${new Date().toLocaleString("en-US")} from the Property Report Viewer`],[]];
+  const isPctRow=r=>r&&r.__pct;
+  // Summary
+  if(T){ const m=T.byMonth.at(-1), L=B?B.L:{}; const bud=k=>L[k]?L[k].month.budget:null;
+    const rows=[...head,["Measure",monthName(period),"Budget","Note"],
+      ["Total income",T.row("TOTAL INCOME").at(-1),bud("TOTAL INCOME")],["Total expense",T.row("TOTAL EXPENSE").at(-1),bud("TOTAL EXPENSE")],
+      ["Net operating income",m.noi,bud("NET OPERATING INCOME")],["Net income",m.ni,bud("NET INCOME")],
+      Object.assign(["Economic occupancy",m.occupancy],{__pct:1}),Object.assign(["Vacancy % of rental income",m.vacancy],{__pct:1}),Object.assign(["Bad debt % of rental income",m.badDebt],{__pct:1}),Object.assign(["OpEx % of income",m.opex],{__pct:1}),
+      Object.assign(["Annualized return on equity",m.roe],{__pct:1}),Object.assign([`${T.quarter.label} return on equity`,T.quarter.roe],{__pct:1}),Object.assign(["Trailing 12 return on equity",T.t12.roe],{__pct:1}),
+      [],["Equity",S.equity||null],["Units",S.units||null],["Pref per month",R?R.pref:null]];
+    if(D)rows.push([],["Total delinquent",D.totals.total],["Delinquent accounts",D.totals.count],Object.assign(["Delinquency % of monthly rental income",D.pctRent],{__pct:1}));
+    if(C&&C.has)rows.push([],["CapEx this month",C.total.thisMonth],["CapEx year to date",C.total.ytd],["CapEx budget to date",C.fromStatement?C.total.ta:C.total.tr]);
+    add("Summary",rows,{cols:[{wch:40},{wch:16},{wch:16},{wch:30}],fmt:(r,c,row)=>row&&row[0]==="Units"||row&&row[0]==="Delinquent accounts"?"0":isPctRow(row)?"0.00%":MONEY});
+  }
+  // T12
+  if(T){ const M=T.months, P=M.at(-1), pl=state.t12.data; const rows=[...head,["Account","Name",...M.map(monthName),"12-mo total",`Notes (${monthName(P)})`]];
+    let pending=[];
+    const line=(code,nm,vals,note)=>[code||"",nm,...vals,sum(vals),note??""];
+    for(const l of pl.lines){ if(!(l.key in T.vals))continue; if(!l.isTotal){pending.push(l);continue;}
+      if(pending.length){ rows.push(["",sectionName(l)]); pending.forEach(d=>rows.push(line(d.code,d.name,T.vals[d.key],noteText(S,P,d.key,d.key==="4100-0010"&&S.combineRent?["4100-0010","4100-0001"]:[d.key])))); pending=[]; }
+      rows.push(line("",l.name,T.vals[l.key],noteText(S,P,l.key,[])));
+      const pr=(lab,arr,tot)=>rows.push(Object.assign(["",lab,...arr,tot],{__pct:1}));
+      if(l.key==="4100-9999")pr("Vacancy % of rental income",T.byMonth.map(x=>x.vacancy),T.t12.vacancy);
+      if(l.key==="4200-9999")pr("Bad debt % of rental income",T.byMonth.map(x=>x.badDebt),T.t12.badDebt);
+      if(l.key==="TOTAL EXPENSE")pr("OpEx % of income",T.byMonth.map(x=>x.opex),T.t12.opex); }
+    rows.push([],["","Net income x 12",...T.byMonth.map(x=>x.niAnn),T.t12.ni],Object.assign(["","Annualized return on equity",...T.byMonth.map(x=>x.roe),T.t12.roe],{__pct:1}));
+    add("T12",rows,{cols:[{wch:11},{wch:42},...M.map(()=>({wch:12})),{wch:13},{wch:60}],freeze:{xSplit:2,ySplit:5},fmt:(r,c,row)=>isPctRow(row)?"0.00%":MONEY});
+  }
+  // Budget vs Actual
+  if(B){ const bv=state.bv.data; const rows=[...head,["Account","Name",`${bv.period} actual`,"Budget","Variance","Var %","YTD actual","YTD budget","YTD variance","YTD var %"]];
+    const F=(arr,map)=>Object.assign(arr,{__fmt:map});
+    bv.lines.forEach(l=>rows.push(F([l.code||"",l.name,l.month.actual,l.month.budget,l.month.variance,l.month.var_pct,...(l.ytd?[l.ytd.actual,l.ytd.budget,l.ytd.variance,l.ytd.var_pct]:[])],{5:"0.0%",9:"0.0%"})));
+    if(R){ rows.push([],["","Cash-on-cash","Actual month","x 12","CoC","Budget (OPS) month","x 12","CoC","Investor (INV) month","x 12","CoC"]);
+      R.rows.forEach(x=>rows.push(F(["",x.label,...[x.a,x.o,x.i].flatMap(b=>b?[b.m,b.ann,b.roe]:[null,null,null])],{4:"0.00%",7:"0.00%",10:"0.00%"})));
+      rows.push([],["","Window","Income","Expense incl. CapEx","Net income","Principal","Cash flow","CoC (yearly)"]);
+      const w=(lab,x)=>x&&rows.push(F(["",lab,x.inc,x.exp,x.ni,x.pr,x.cf,x.coc],{7:"0.00%"})); w("YTD budget",R.ytdB); w("YTD actual",R.ytdA); w(`${R.qLabel} actual`,R.qA); }
+    add("Budget vs Actual",rows,{cols:[{wch:11},{wch:42},...Array(10).fill({wch:13})],freeze:{xSplit:2,ySplit:5},
+      fmt:(r,c,row)=>row&&row.__fmt&&row.__fmt[c]||MONEY});
+  }
+  // Cash Flow
+  if(state.cfs&&C){ const cf=state.cfs.data, P=periodFromLabel(cf.basis)||period; const names={...((capexBook&&capexBook.names)||{}),...(S.capexNames||{})};
+    const rows=[...head,["Account","Name",cf.monthLabel||monthName(P),"Year to date","Yearly budget","Budget to date","% of yearly budget",`Notes (${monthName(P)})`]];
+    const invLines=cf.lines.filter(l=>l.kind==="line"&&/^INVESTING/i.test(l.section||"")&&l.code); let invDone=false;
+    for(const l of cf.lines){
+      if(l.kind==="line"&&/^INVESTING/i.test(l.section||"")&&l.code){ if(invDone)continue; invDone=true;
+        for(const c of C.cats){ const s0=invLines.find(x=>x.code===c.code); rows.push([c.code,c.name||names[c.code]||"",s0?s0.month:0,s0?s0.ytd:0,c.yb||null,c.yb?c.tr:null,c.yb?c.pctY:null,noteText(S,P,c.code,[c.code])]); } continue; }
+      if(l.kind==="section"||l.kind==="sub"){rows.push(["",l.label]);continue;}
+      const isInv=/^TOTAL INVESTING ACTIVITIES/.test(l.label);
+      rows.push([l.code||"",l.code?l.name:l.label,l.month,l.ytd,isInv&&C.total.yb?C.total.yb:null,isInv&&C.total.yb?C.total.tr:null,isInv&&C.total.yb?C.total.pctY:null,noteText(S,P,l.key,l.code?[l.code]:[])]);
+      if(isInv&&C.projects){ Object.entries(C.projects).forEach(([k,v])=>rows.push(["",`Budgeted project ${k}`,null,null,v,v/12*C.pm,null])); if(C.total.pb)rows.push(["","Total CapEx budget incl. projects",null,-C.total.ytd,C.total.ya,C.total.ta,C.total.pctYA]); }
+    }
+    add("Cash Flow",rows,{cols:[{wch:11},{wch:42},{wch:14},{wch:14},{wch:14},{wch:14},{wch:12},{wch:60}],freeze:{xSplit:2,ySplit:5},fmt:(r,c)=>c===6?"0%":MONEY});
+  } else if(C&&C.has){ const ms=Array.from({length:C.pm},(_,i)=>monthName(ym(C.year,i+1)));
+    const rows=[...head,["Account","Name",...ms,"YTD","Budget to date","Yearly budget","% of yearly"]];
+    C.cats.forEach(c=>rows.push([c.code,c.name,...c.months,c.ytd,c.tr,c.yb,c.yb?c.pctY:null])); rows.push(["","Total CapEx",...C.total.months,C.total.ytd,C.total.tr,C.total.yb,C.total.pctY]);
+    add("Cash Flow",rows,{cols:[{wch:11},{wch:36}],fmt:(r,c)=>c===C.pm+5?"0%":MONEY}); }
+  // Delinquency
+  if(D){ const d=state.dq.data; const rows=[...head,["Group","Unit","Resident","Phone","Status","Lease start","Lease end","Move out","Previous balance","Net change","Total","Times late","Notes"]];
+    ["Current residents","Under eviction","Former residents","Other"].filter(g=>D.groups[g]).forEach(g=>{ D.groups[g].rows.forEach(r=>rows.push([g,r.unit,r.resident,r.phone,r.status,r.lease_start,r.lease_end,r.move_out,r.previous_balance,r.net_change,r.total,r.times_late,r.notes]));
+      const G=D.groups[g]; rows.push([`Total ${g.toLowerCase()}`,"","","","","","","",sum(G.rows.map(r=>r.previous_balance)),sum(G.rows.map(r=>r.net_change)),G.total]); });
+    rows.push(["All delinquent accounts",D.totals.count,"","","","","","",D.totals.previous_balance,D.totals.net_change,D.totals.total]);
+    add("Delinquency",rows,{cols:[{wch:22},{wch:10},{wch:24},{wch:15},{wch:16},{wch:11},{wch:11},{wch:11},{wch:14},{wch:12},{wch:12},{wch:10},{wch:70}],freeze:{ySplit:5},fmt:(r,c)=>c===11||c===1?"0":MONEY2}); }
+  // Chart data
+  if(T){ const M=T.months, LS=(S.leasing&&S.leasing.months)||{}, g=(m,f)=>LS[m]&&LS[m][f]!=null?LS[m][f]:null;
+    const rows=[...head,["Month","Total income","Total expense","NOI","Net income","Economic occupancy","Budget occupancy","Vacancy loss","Vacancy %","OpEx %","Expense per unit / yr","CoC (annualized)","Prospects","Applicants","Leases signed","Conversion %","Renewals","NTV","Renewal %"]];
+    M.forEach((m,i)=>{ const x=T.byMonth[i], p=g(m,"prospects"), sg=g(m,"signed"), rn=g(m,"renewals"), nt=g(m,"ntv");
+      rows.push([monthName(m),T.row("TOTAL INCOME")[i],T.row("TOTAL EXPENSE")[i],x.noi,x.ni,x.occupancy,g(m,"budgetOcc"),-T.row("4200-0010")[i],x.vacancy,x.opex,S.units?T.row("TOTAL EXPENSE")[i]/S.units*12:null,x.roe,p,g(m,"applicants"),sg,p&&sg!=null?sg/p:null,rn,nt,rn!=null&&nt!=null&&rn+nt?rn/(rn+nt):null]); });
+    add("Chart data",rows,{cols:[{wch:12},...Array(18).fill({wch:13})],freeze:{ySplit:5},fmt:(r,c)=>[5,6,8,9,11,15,18].includes(c)?"0.0%":[12,13,14,16,17].includes(c)?"0":MONEY}); }
+  return wb;
+}
+async function exportExcel(){
+  const btn=$("#exportBtn"), msg=$("#loadMsg");
+  try{
+    const dl=await getSaver(); if(!dl){msg.className="msg err";msg.textContent="Saving files isn't available in this view.";return;}
+    btn.disabled=true; btn.textContent="Preparing…";
+    const wb=buildWorkbook(); const buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+    const P=state.ctx.period||""; const fname=`${String(state.ctx.name).replace(/[^\w &-]+/g,"").trim()} - Report ${P}.xlsx`;
+    const r=await dl.save({filename:fname,data:buf}); msg.className="msg"; msg.textContent=r.status==="saved"?`Exported ${fname}.`:"Export sent.";
+  }catch(e){ msg.className="msg"+(e&&e.code==="declined"?"":" err");
+    msg.textContent=e&&e.code==="declined"?"Export cancelled.":e&&e.code==="rate_limited"?"A save is already waiting for your answer.":`Export didn't work (${e&&(e.code||e.message)}).`; }
+  finally{ btn.disabled=false; btn.textContent="Export to Excel"; }
+}
+$("#exportBtn").addEventListener("click",exportExcel);
+
+/* ---------------- export to PDF: every tab rendered in the light theme, captured and laid out on letter pages ---------------- */
+function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>rej(new Error("could not load "+src)); document.head.appendChild(s); }); }
+async function exportPdf(){
+  const btn=$("#pdfBtn"), msg=$("#loadMsg"); let box=null, wait=null; const root=document.documentElement, prevTheme=root.getAttribute("data-theme");
+  try{
+    const dl=await getSaver(); if(!dl){msg.className="msg err";msg.textContent="Saving files isn't available in this view.";return;}
+    btn.disabled=true;
+    wait=document.createElement("div"); wait.id="pdfwait"; wait.innerHTML=`<span>Preparing PDF…</span><span class="muted" id="pdfstep"></span>`; document.body.appendChild(wait);
+    if(!window.html2canvas)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    root.setAttribute("data-theme","light");
+    const ctx=state.ctx, {name,period}=ctx; const saveEdit=state.editing; state.editing=null;
+    const SECTIONS=[["Summary",viewSummary],["T12",viewT12],["Budget vs. Actual",viewBudget],["Cash Flow",viewCash],["Delinquency",viewDQ],["Charts",viewCharts]];
+    const secs=SECTIONS.map(([t,f])=>[t,f(ctx)]).filter(([,h])=>!/^\s*<div class="empty">/.test(h)); state.editing=saveEdit;
+    const {jsPDF}=window.jspdf; const pdf=new jsPDF({orientation:"landscape",unit:"pt",format:"letter",compress:true});
+    const PW=pdf.internal.pageSize.getWidth(), PH=pdf.internal.pageSize.getHeight(), M=28, HEAD=26, FOOT=18; let first=true;
+    window.scrollTo(0,0);
+    for(let si=0;si<secs.length;si++){
+      const [title,html]=secs[si]; $("#pdfstep").textContent=`${title} (${si+1} of ${secs.length})`;
+      box=document.createElement("div"); box.className="pdfbox"; box.innerHTML=`<div class="pdf-sec">${html}</div>`; document.body.appendChild(box);
+      box.querySelectorAll("details").forEach(d=>d.removeAttribute("open"));
+      box.querySelectorAll("svg, svg *").forEach(el=>{ const cs=getComputedStyle(el); if(el.tagName.toLowerCase()!=="svg"){ el.style.fill=cs.fill; el.style.stroke=cs.stroke; } if(el.tagName.toLowerCase()==="text"){el.style.fontFamily=cs.fontFamily;} });
+      box.querySelectorAll("svg").forEach(sv=>{ const r=sv.getBoundingClientRect(); sv.setAttribute("width",r.width); sv.setAttribute("height",r.height); });
+      await new Promise(r=>setTimeout(r,60));
+      const sec=box.firstElementChild, W=Math.max(sec.scrollWidth,1500); box.style.width=(W+40)+"px";
+      const top0=sec.getBoundingClientRect().top;
+      const cuts=[...sec.querySelectorAll("tr, .card, .tiles, .foot, .banner, .grid2")].map(e=>e.getBoundingClientRect().bottom-top0).filter(y=>y>0).sort((a,b)=>a-b);
+      const scale=1.4; const canvas=await html2canvas(sec,{scale,backgroundColor:getComputedStyle(document.body).backgroundColor,useCORS:true,logging:false,windowWidth:W+80,scrollX:0,scrollY:0});
+      const cssW=canvas.width/scale, cssH=canvas.height/scale, k=(PW-2*M)/cssW, avail=(PH-2*M-HEAD-FOOT)/k;
+      let start=0;
+      while(start<cssH-2){
+        let end=Math.min(cssH,start+avail);
+        if(end<cssH){ const rem=cssH-start;
+          // avoid a near-empty last page: when what's left is just over one page, split it about evenly
+          const target=rem<avail*1.3?start+rem/2+avail*0.08:start+avail;
+          const ok=cuts.filter(y=>y>start+avail*0.35&&y<=Math.min(target,start+avail)); if(ok.length)end=ok[ok.length-1]; }
+        const part=document.createElement("canvas"); part.width=canvas.width; part.height=Math.ceil((end-start)*scale);
+        part.getContext("2d").drawImage(canvas,0,Math.floor(start*scale),canvas.width,part.height,0,0,canvas.width,part.height);
+        if(!first)pdf.addPage(); first=false;
+        pdf.setFont("helvetica","bold"); pdf.setFontSize(11); pdf.setTextColor(22,32,47); pdf.text(`${name}`,M,M+10);
+        pdf.setFont("helvetica","normal"); pdf.setFontSize(9); pdf.setTextColor(100,110,125); pdf.text(`${title} · ${period?monthName(period):""}${start>0?" (continued)":""}`,M,M+22);
+        pdf.addImage(part.toDataURL("image/jpeg",0.86),"JPEG",M,M+HEAD,PW-2*M,(end-start)*k,undefined,"FAST");
+        start=end;
+      }
+      box.remove(); box=null;
+    }
+    const n=pdf.getNumberOfPages(); for(let i=1;i<=n;i++){ pdf.setPage(i); pdf.setFont("helvetica","normal"); pdf.setFontSize(8); pdf.setTextColor(120,128,140);
+      pdf.text(`Roi-Cap · Property Report Viewer · exported ${new Date().toLocaleDateString("en-US")}`,M,PH-M+6); pdf.text(`Page ${i} of ${n}`,PW-M,PH-M+6,{align:"right"}); }
+    restoreTheme(); wait.remove(); wait=null;
+    const fname=`${String(name).replace(/[^\w &-]+/g,"").trim()} - Report ${period||""}.pdf`;
+    const r=await dl.save({filename:fname,data:pdf.output("arraybuffer")}); msg.className="msg"; msg.textContent=r.status==="saved"?`Exported ${fname} (${n} pages).`:"Export sent.";
+  }catch(e){ msg.className="msg"+(e&&e.code==="declined"?"":" err");
+    msg.textContent=e&&e.code==="declined"?"Export cancelled.":e&&e.code==="rate_limited"?"A save is already waiting for your answer.":`PDF export didn't work (${e&&(e.code||e.message)}).`; }
+  finally{ if(box)box.remove(); if(wait)wait.remove(); restoreTheme(); btn.disabled=false; }
+  function restoreTheme(){ if(prevTheme==null)root.removeAttribute("data-theme"); else root.setAttribute("data-theme",prevTheme); }
+}
+$("#pdfBtn").addEventListener("click",exportPdf);
+/* Inside Claude, files are saved through Claude's download prompt. Opened as a plain HTML file in a browser,
+   the page saves files the normal browser way instead. */
+const standalone=(()=>{ try{ return window.top===window.self&&!(window.claude&&window.claude.use); }catch(_){ return false; } })();
+function browserSaver(){ return {save:async({filename,data})=>{ const blob=data instanceof Blob?data:new Blob([data]); const url=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); return {status:"saved"}; }}; }
+async function getSaver(){
+  if(standalone)return browserSaver();
+  try{ if(window.claude&&claude.use){ const d=await claude.use("downloads"); if(d)return d; } }catch(_){}
+  return null;
+}
+(async()=>{ const d=await getSaver(); if(d){state.canDownload=true; render();} })();
+
+/* ---------------- events ---------------- */
+$("#fileIn").addEventListener("change",e=>{if(e.target.files.length)handleFiles([...e.target.files]); e.target.value="";});
+const drop=$("#drop");
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>{if(e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]);});
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest(".tab"); if(!b)return; state.tab=b.dataset.tab; state.editing=null; state.msgs=state.tab==="settings"?state.msgs:[]; try{localStorage.setItem("roicap-tab",state.tab);}catch(_){} render();});
+$("#view").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b)return; const name=propertyName(); if(!name||!(state.t12||state.cfs))return;
+  const S=settingsFor(name), P=state.tab==="cash"&&state.cfs?periodFromLabel(state.cfs.data.basis):state.t12.data.months.at(-1);
+  if(b.classList.contains("note-edit")){state.editing=b.dataset.code; render(); return;}
+  if(b.classList.contains("note-cancel")){state.editing=null; render(); return;}
+  if(b.classList.contains("note-save")||b.classList.contains("note-reset")){
+    const code=b.dataset.code; S.notes=S.notes||{}; const N=S.notes[P]=S.notes[P]||{};
+    if(b.classList.contains("note-reset"))delete N[code]; else { const t=document.getElementById(noteId(code)).value.trim(); if(t)N[code]=t; else delete N[code]; }
+    saveSettings(); state.editing=null; render();
+  }
+});
+$("#view").addEventListener("keydown",e=>{ if(e.target.tagName==="TEXTAREA"&&e.key==="Enter"&&(e.metaKey||e.ctrlKey)){const b=e.target.closest(".note-ed").querySelector(".note-save"); if(b)b.click();} if(e.target.tagName==="TEXTAREA"&&e.key==="Escape"){state.editing=null;render();} });
+$("#demoBtn").onclick=loadDemo;
+$("#missing").addEventListener("click",e=>{ if(e.target.closest('[data-act="hide-missing"]')){state.missingHidden=state.cur; render();} });
+$("#view").addEventListener("input",e=>{ if(e.target.classList.contains("tbl-filter"))applyFilter(e.target); });
+document.addEventListener("mouseover",e=>{ const c=e.target.closest&&e.target.closest(".gl-cell"); if(c&&c!==state.tipCell)showGlTip(c); else if(!c&&state.tipCell&&!state.tipPinned)hideGlTip(); });
+document.addEventListener("focusin",e=>{ const c=e.target.closest&&e.target.closest(".gl-cell"); if(c)showGlTip(c); });
+document.addEventListener("focusout",e=>{ if(e.target.closest&&e.target.closest(".gl-cell")&&!state.tipPinned)hideGlTip(); });
+document.addEventListener("click",e=>{ const c=e.target.closest&&e.target.closest(".gl-cell"); if(c){ if(state.tipCell===c&&state.tipPinned){state.tipPinned=false;hideGlTip();} else {showGlTip(c);state.tipPinned=true;} } else if(state.tipPinned){state.tipPinned=false;hideGlTip();} });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){state.tipPinned=false;hideGlTip();} });
+window.addEventListener("scroll",()=>{ $("header.top").classList.toggle("stuck",window.scrollY>70); if(state.tipCell){state.tipPinned=false;hideGlTip();} },{passive:true});
+function setCompact(on){ document.body.classList.toggle("compact",on); $("#compactBtn").setAttribute("aria-pressed",on?"true":"false"); try{localStorage.setItem("roicap-compact",on?"1":"0");}catch(_){} }
+$("#compactBtn").onclick=()=>setCompact(!document.body.classList.contains("compact"));
+try{ if(localStorage.getItem("roicap-compact")==="1")setCompact(true); }catch(_){}
+$("#clearBtn").onclick=async()=>{
+  if(state.cur&&!state.demo){ if(!state.confirmRemove){state.confirmRemove=true; render(); setTimeout(()=>{if(state.confirmRemove){state.confirmRemove=false;render();}},4000); return;}
+    state.confirmRemove=false; const [n,pp]=splitKey(state.cur); delete state.sets[state.cur]; await IDB.del(state.cur);
+    $("#loadMsg").className="msg"; $("#loadMsg").textContent=`Removed ${n}, ${monthName(pp)} from this browser.`;
+    const next=Object.keys(state.sets).filter(k=>splitKey(k)[0]===n).sort().reverse()[0]||Object.keys(state.sets)[0];
+    if(next){selectSet(next);return;} }
+  state.cur=null; KINDS.forEach(k=>state[k]=null); state.demo=false; state.msgs=[]; render(); };
+$("#propSel").addEventListener("change",e=>{ const n=e.target.value; if(!n)return; const k=Object.keys(state.sets).filter(k=>splitKey(k)[0]===n).sort().reverse()[0]; if(k){state.msgs=[];selectSet(k);} });
+$("#monSel").addEventListener("change",e=>{ if(!state.cur||!e.target.value)return; const n=splitKey(state.cur)[0]; const k=n+"|"+e.target.value; if(state.sets[k]){state.msgs=[];selectSet(k);} });
+try{const t=localStorage.getItem("roicap-tab"); if(t)state.tab=t;}catch(_){}
+async function init(){
+  const emb=document.getElementById("embedded-data");
+  if(emb&&emb.textContent.trim()&&emb.textContent.trim()!=="null"){
+    try{ const data=JSON.parse(emb.textContent); state.sets={}; if(data.reset){ propBook=null; capexBook=null; }
+      await processWorkbooks(data.workbooks.map(wbFromEmbedded),[]);
+      if(data.generated)$("#loadMsg").textContent+=` Built ${data.generated} by build_report.py.`; return; }
+    catch(e){ $("#loadMsg").className="msg err"; $("#loadMsg").textContent="The embedded report data could not be read ("+e.message+")."; }
+  }
+  loadDemo();
+  const saved=await IDB.all(); if(!Object.keys(saved).length)return;
+  state.sets=saved; let last=null; try{last=localStorage.getItem("roicap-last-set");}catch(_){}
+  const k=saved[last]?last:Object.keys(saved).sort((a,b)=>splitKey(b)[1].localeCompare(splitKey(a)[1]))[0]; selectSet(k);
+}
+if(typeof XLSX==="undefined"){ $("#loadMsg").className="msg err"; $("#loadMsg").textContent="The spreadsheet reader didn't load, so uploads won't work. Reload the page to try again."; }
+init();
+</script>

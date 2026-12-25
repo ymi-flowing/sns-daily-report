@@ -869,6 +869,11 @@
             .app-tab { padding: 7px 14px; font-size: 12.5px; gap: 5px; }
             .app-tab svg { width: 14px; height: 14px; }
         }
+        /* six items: two rows of three where one row does not fit */
+        @media (max-width: 720px) {
+            .app-tabs .app-tabs-inner { display: grid; grid-template-columns: repeat(3, auto); }
+            .app-tab { justify-content: center; }
+        }
 
         /* Sort indicators */
         th.sortable { cursor: pointer; user-select: none; }
@@ -1026,6 +1031,10 @@
             <a href="Audit.html" class="app-tab" title="Audit Dashboard">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                 Audit
+            </a>
+            <a href="monthly.html" class="app-tab" title="Monthly Reports">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                Monthly
             </a>
         </div>
     </nav>

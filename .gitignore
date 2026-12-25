@@ -40,3 +40,13 @@ games/
 n8n/
 .vercel
 .env*
+
+# Monthly reports: real exports and built reports stay off this public repo
+/input/
+/report.html
+/figures.json
+/monthly-work/
+monthly/**/*.xlsx
+monthly/**/*.xls
+monthly/**/*.xlsm
+monthly/**/*.csv

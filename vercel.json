@@ -2,10 +2,12 @@
   "buildCommand": "",
   "outputDirectory": ".",
   "framework": null,
+  "git": { "deploymentEnabled": { "monthly-data": false } },
   "rewrites": [
     { "source": "/", "destination": "/dashboard_live.html" },
     { "source": "/renewals", "destination": "/renewals.html" },
-    { "source": "/audit", "destination": "/Audit.html" }
+    { "source": "/audit", "destination": "/Audit.html" },
+    { "source": "/monthly", "destination": "/monthly.html" }
   ],
   "headers": [
     {

@@ -159,6 +159,12 @@ class DevHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._handle()
 
+    def do_DELETE(self):
+        if self.path.startswith("/api/"):
+            self._handle()
+        else:
+            self.send_error(405)
+
     def do_OPTIONS(self):
         # Preflight for API calls.
         if self.path.startswith("/api/"):

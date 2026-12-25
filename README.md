@@ -35,6 +35,35 @@ This dashboard provides a unified view of:
 - **`/api/record_snapshot`** — daily snapshot endpoint. See the [Supabase Daily Snapshot section](#supabase-daily-snapshot) below.
 - **`/api/skill`** — read-only skill markdown for sharing with any AI. See [Supabase Daily Snapshot section](#supabase-daily-snapshot) below.
 
+## Monthly Reports page
+
+`/monthly` (`monthly.html`) makes one property's monthly report from ResMan on request: T12, Budget vs.
+Actual, Cash Flow, Delinquency and Charts, with notes, final versions and Excel and PDF export. The code is
+in `monthly/` and `api/monthly_*.py`; a GitHub workflow (`monthly-report.yml`) fetches the files. See
+`monthly/CLAUDE.md` before changing it.
+
+**Data** lives on the branch `monthly-data`: notes, settings, setup files and final reports. The app writes
+it, Vercel does not deploy it, and like the rest of this repo it is public.
+
+**Environment variables (Vercel):**
+- `MONTHLY_PASSWORD`: the team password, any length; the longer, the harder to guess
+- `MONTHLY_SIGNING_KEY`: at least 32 characters
+- `GITHUB_TOKEN`: read and write access to Actions and Contents
+
+**GitHub secrets (Actions):** `RESMAN_USER` and `RESMAN_PASS`.
+
+**Tests** need Node and Python with Playwright's Chromium:
+
+```bash
+pip install -r requirements.txt
+pip install playwright
+playwright install chromium
+python -m unittest discover -s monthly/tests -v
+node --test "monthly/tests/*.test.mjs"
+```
+
+**To undo the release:** revert the merge commit on `main`. Saved finals stay on `monthly-data`.
+
 ## Files
 
 | File | Description |
