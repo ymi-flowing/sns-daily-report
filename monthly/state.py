@@ -1,13 +1,20 @@
-"""The state a report carries inside its own HTML: notes, settings, CapEx history and the two setup files."""
+"""The state a report carries inside its own HTML: notes, settings, CapEx history and the two setup files.
+
+It is read from the data branch when a report is opened; store is a github_store.DataStore. Standard
+library only, and build_report.py also imports this file when it is run as a script.
+"""
 from __future__ import annotations
 
 import hashlib
 import json
 import re
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from .properties import Property
+if __package__:
+    from .github_store import StorageError
+    from .properties import Property, load_properties
+else:  # build_report.py run as a script
+    from github_store import StorageError
+    from properties import Property, load_properties
 
 OPEN = '<script id="report-state" type="application/json">'
 CLOSE = "</script>"
@@ -28,7 +35,8 @@ def script_json(data) -> str:
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     for char in ("<", "\u2028", "\u2029"):
         text = text.replace(char, f"\\u{ord(char):04x}")
-    return text
+    # half an emoji can be typed or pasted, and has no UTF-8 form: it is written as JSON's \\udxxx
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def set_state(html: str, state: dict) -> str:
@@ -55,9 +63,94 @@ def state_rev(state: dict) -> str:
     """A fingerprint of what people can change in a report, whatever the order of the keys."""
     kept = {k: _plain(state.get(k)) for k in REV_KEYS}
     text = json.dumps(kept, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hashlib.sha256(text.encode("utf-8", "backslashreplace")).hexdigest()
 
 
+# ------------------------------------------------------------------------------------ on the data branch
+def notes_path(code: str, month: str) -> str:
+    return f"notes/{code}/{month}.json"
+
+
+def _settings_path(code: str) -> str:
+    return f"settings/{code}.json"
+
+
+def file_bytes(data) -> bytes:
+    """JSON as it is kept on the data branch."""
+    return json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8", "backslashreplace")
+
+
+def _stored(read, path: str, default):
+    data = read(path)
+    if data is None:
+        return default
+    try:
+        return json.loads(data)
+    except ValueError:  # "from None": the cause quotes the file
+        raise StorageError() from None
+
+
+def read_parts(read, prop: Property, month: str) -> dict:
+    """What people can change in the report of a property and month, as its state carries it (REV_KEYS).
+
+    read(path) gives a file of the data branch or None. The setup files are cut to this property.
+    """
+    kept = _stored(read, _settings_path(prop.code), {})
+    year = int(month[:4])
+    eq = _stored(read, "setup/eq-unit.json", None)
+    capex = _stored(read, f"setup/capex-budget-{year}.json", None)
+    return {"notes": _stored(read, notes_path(prop.code, month), {}),
+            "settings": kept.get("settings") or {},
+            "capexHistory": {m: entry["amounts"] for m, entry in (kept.get("capexHistory") or {}).items()},
+            "eq": eq and {"at": eq["at"], "workbook": only_property(eq["workbook"], "eq", prop)},
+            "capex": capex and {"year": year, "at": capex["at"],
+                                "workbook": only_property(capex["workbook"], "capex", prop)}}
+
+
+def load_state(store, meta: dict, mode: str) -> dict:
+    """The state of the report a run built, as things are stored now. meta is the run's meta.json."""
+    prop = load_properties()[meta["code"]]
+    state = {"mode": mode,
+             "property": {"code": prop.code, "name": prop.name, "region": prop.region, "eqName": prop.eq_name,
+                          "capexColumn": prop.capex_column},
+             "month": meta["month"], "run": str(meta["run"]), "version": None, "finalBy": None, "finalAt": None,
+             "warnings": list(meta.get("warnings") or []), **read_parts(store.read, prop, meta["month"])}
+    state["rev"] = state_rev(state)
+    return state
+
+
+def capex_runs(store, code: str) -> dict[str, int]:
+    """month -> the run whose CapEx is recorded for it."""
+    kept = _stored(store.read, _settings_path(code), {})
+    return {month: int(entry["run"]) for month, entry in (kept.get("capexHistory") or {}).items()}
+
+
+def record_capex(store, code: str, metas: list[dict]) -> None:
+    """Keep what these runs spent in settings/<code>.json, the newest run of each month.
+
+    metas are meta.json files of finished runs of this property. Nothing new means no commit.
+    """
+    path = _settings_path(code)
+
+    def with_newer(read):
+        """The settings file with what is new in it, or None."""
+        kept = _stored(read, path, {})
+        history, changed = kept.get("capexHistory") or {}, False
+        for meta in metas:
+            month, run, amounts = meta["month"], str(meta["run"]), dict(meta["capex"])
+            if month not in history or int(run) > int(history[month]["run"]):
+                history[month], changed = {"run": run, "amounts": amounts}, True
+        return {**kept, "capexHistory": history} if changed else None
+
+    def change(read):
+        data = with_newer(read)
+        return {} if data is None else {path: file_bytes(data)}
+
+    if with_newer(store.read) is not None:
+        store.commit(f"CapEx by month for {code}", change)
+
+
+# -------------------------------------------------------------------------------------- the setup files
 def only_property(workbook: dict, kind: str, prop: Property) -> dict:
     """A copy of the EQ file ("eq") or CapEx budget file ("capex") holding nothing about other properties.
 
@@ -144,7 +237,7 @@ def _cut_capex(rows, prop: Property) -> list[list] | None:
         heading = not projects and text.casefold().startswith("project")
         projects = projects or heading
         # Other text, such as a project's name, can say which property it is about:
-        # it stays only next to this property's own amount.
-        if _ACCOUNT.match(text) or text.casefold() in _TOTALS or heading or isinstance(value, (int, float)):
+        # it stays only next to an amount of this property's own.
+        if _ACCOUNT.match(text) or text.casefold() in _TOTALS or heading or (isinstance(value, (int, float)) and value):
             out[r] = _keep(row, {label, column})
     return out

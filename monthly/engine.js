@@ -222,6 +222,8 @@ function cfsCapex(cfs,S,period){
   const proj=S.capexProjects||{}, pb=sum(Object.values(proj)), ya=yb+pb, ta=ya/12*pm;
   return {year,pm,cats,projects:proj,total:{months:tm,ytd,yb,tr,pctY:div(ytd,yb),pctT:div(ytd,tr),thisMonth:tm[pm-1]||0,pb,ya,ta,pctYA:div(ytd,ya),pctTA:div(ytd,ta)},monthOf:i=>tm[i]||0,has:true,fromStatement:true,known:tm.filter(v=>v!=null).length};
 }
+/* state.py's only_property cuts both setup files to one property before they reach a report, and finds the
+   table, the row and the column by the same rules as parseCapexBudget and parsePropertyBook. Change them together. */
 function parseCapexBudget(rows){
   let lc=-1,first=-1;
   rows.some((r,i)=>r&&r.some((v,c)=>{ if(typeof v==="string"&&/^\s*1750-\d{4}/.test(v)){lc=c;first=i;return true;} return false; }));
@@ -244,7 +246,8 @@ function prefRates(S){ if(Array.isArray(S.prefRates))return S.prefRates; return 
 function prefFor(S,m){ const r=sum(prefRates(S)), a=+S.prefAmount||0; if(!r||!a)return 0;
   if(S.prefBasis==="actual/360"&&m){const days=new Date(+m.slice(0,4),+m.slice(5),0).getDate(); return a*r*days/360;} return a*r/12; }
 function parseRates(v){ if(typeof v==="number")return [v>1?v/100:v]; return (String(v||"").match(/\d*\.?\d+/g)||[]).map(Number).filter(x=>x>0).map(x=>x>1?x/100:x); }
-/* Property list: Name | Equity | Units | Pref rate | Pref amount | Principal paid monthly | (30 days) | (31 days) */
+/* Property list: Name | Equity | Units | Pref rate | Pref amount | Principal paid monthly | (30 days) | (31 days)
+   state.py follows these rules too: see the note at parseCapexBudget. */
 function parsePropertyBook(rows){
   const h=rows.findIndex(r=>r&&r.some(v=>/^name$/i.test(str(v)))&&r.some(v=>/^equity$/i.test(str(v)))&&r.some(v=>/^units$/i.test(str(v))));
   if(h<0)return null; const hdr=rows[h].map(str); const col=re=>hdr.findIndex(t=>re.test(t));

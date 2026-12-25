@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import make_sample_data  # noqa: E402
 from monthly.build_report import build, read_xlsx  # noqa: E402
 from monthly.properties import load_properties  # noqa: E402
-from monthly.state import only_property, set_state, state_rev  # noqa: E402
+from monthly.state import only_property, script_json, set_state, state_rev  # noqa: E402
 
 ENGINE = Path(__file__).resolve().parents[1] / "engine.js"
 PROPS = load_properties()
@@ -254,6 +254,53 @@ class StateTest(unittest.TestCase):
         for figure in OTHER_FIGURES + SUMS + [EQ_ROWS[0][1]]:
             for form in forms(figure):
                 self.assertNotIn(form, carried)
+
+    def test_the_cut_files_hold_no_figure_of_another_property(self):
+        # short figures such as units turn up in any page by chance, so the cells themselves are compared
+        for kind, book, own in (("eq", self.eq, EQ_ROWS[0]), ("capex", self.capex, [r[2] for r in CAPEX_ROWS])):
+            cells = [v for row in only_property(book, kind, TV)["sheets"][0]["rows"] for v in row]
+            numbers = {v for v in cells if isinstance(v, (int, float))}
+            self.assertTrue(numbers, kind)
+            self.assertLessEqual(numbers, set(own), kind)
+        units = [row[2] for row in EQ_ROWS[1:] if row[2]]
+        cells = [v for row in only_property(self.eq, "eq", TV)["sheets"][0]["rows"] for v in row]
+        self.assertFalse(set(units) & set(cells))
+
+    def test_a_project_with_nothing_for_this_property_keeps_no_name(self):
+        rows = [[None, "49th", "TV"], ["1750-0030 Appliances", 10, 0], ["Project", None, None],
+                ["Roof for 49th St", 500, 0], ["Gate", 0, 700], ["Total Capex", 510, 700]]
+        book = {"file": "c.xlsx", "sheets": [{"name": "Summary", "hidden": False, "rows": rows}]}
+        cut = only_property(book, "capex", TV)["sheets"][0]["rows"]
+        self.assertNotIn("Roof for", json.dumps(cut))
+        self.assertIn(["Gate", None, 700], cut)
+        self.assertIn(["1750-0030 Appliances", None, 0], cut)
+
+    def test_half_an_emoji_can_be_carried(self):
+        state = {"notes": {"k": "half \ud83d and \\ud83d typed"}}
+        text = script_json(state)
+        self.assertEqual(json.loads(text.encode("utf-8")), state)
+        self.assertRegex(state_rev(state), r"^[0-9a-f]{64}$")
+        self.assertNotEqual(state_rev(state), state_rev({"notes": {"k": "half \ufffd and \\ud83d typed"}}))
+
+    def test_every_property_finds_its_own_row_and_column(self):
+        props = list(PROPS.values())
+        eq_rows = [["Name", "Equity", "Units", "Pref rate", "Pref amount"]]
+        eq_rows += [[p.eq_name, 1_000_000 + i, 101 + i, 0.05, 2000 + i] for i, p in enumerate(props)]
+        capex_rows = [[None, *[p.capex_column for p in props]],
+                      ["1750-0030 Appliances", *[3000 + i for i in range(len(props))]],
+                      ["Total Capex", *[3000 + i for i in range(len(props))]]]
+        eq = {"file": "eq.xlsx", "sheets": [{"name": "Sheet1", "hidden": False, "rows": eq_rows}]}
+        capex = {"file": "c.xlsx", "sheets": [{"name": "Summary", "hidden": False, "rows": capex_rows}]}
+        self.assertEqual(len(props), 9)
+        for i, prop in enumerate(props):
+            with self.subTest(code=prop.code):
+                cut_eq, cut_capex = only_property(eq, "eq", prop), only_property(capex, "capex", prop)
+                got = engine(base_state(prop, cut_eq, cut_capex))
+                self.assertEqual((got["S"]["equity"], got["S"]["units"], got["S"]["prefAmount"]), (1_000_000 + i, 101 + i, 2000 + i))
+                self.assertEqual((got["S"]["capexBudget"], got["w"]), ({"1750-0030": 3000 + i}, []))
+                numbers = [v for book in (cut_eq, cut_capex) for row in book["sheets"][0]["rows"] for v in row
+                           if isinstance(v, (int, float))]
+                self.assertEqual(sorted(numbers), sorted([1_000_000 + i, 101 + i, 0.05, 2000 + i, 3000 + i, 3000 + i]))
 
     def test_only_property_refuses_an_unknown_kind(self):
         with self.assertRaises(ValueError):
