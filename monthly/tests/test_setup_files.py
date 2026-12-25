@@ -362,6 +362,8 @@ class Importing(SetupTest):
                 ({"C7": 10.5}, f"Cell C7 (units of {VISTA}) must be a whole number."),
                 ({"D7": 1.5}, f"Cell D7 (pref rate 1 of {VISTA}) {percent}"),
                 ({"D7": "6"}, f"Cell D7 (pref rate 1 of {VISTA}) {percent}"),
+                ({"D7": 1}, f"Cell D7 (pref rate 1 of {VISTA}) holds 1. Do you mean 1% or 100%? For 1%, type 1%."),
+                ({"E7": " 1 "}, f"Cell E7 (pref rate 2 of {VISTA}) holds 1. Do you mean 1% or 100%? For 1%, type 1%."),
                 ({"E7": "$5"}, f"Cell E7 (pref rate 2 of {VISTA}) {percent}"),
                 ({"E7": -0.01}, f"Cell E7 (pref rate 2 of {VISTA}) {percent}"),
                 ({"D7": None}, f"{VISTA} has a pref amount but no pref rate. Fill in cell D7 or empty cell F7."),
@@ -423,6 +425,10 @@ class Importing(SetupTest):
         self.assert_refused("capex", capex_file(2026, None), "This file has no numbers yet. Fill it in and import it again.", 2026)
         # two projects of the same name are fine while one of them has no amount
         self.rows("capex", with_cells(good, A35="Roof"), 2026)
+
+    def test_a_rate_written_as_100_percent_is_clear(self):
+        rows, _ = self.rows("eq", with_cells(eq_file(ROWS), D7="100%"))
+        self.assertEqual(rows[2][3], 1)
 
     def test_the_other_of_the_two_files_is_named(self):
         self.assert_refused("eq", capex_file(2026, DATA_2026), "This looks like a CapEx budget file. An EQ Unit file was expected.")

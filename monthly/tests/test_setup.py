@@ -12,6 +12,7 @@ import re
 import shutil
 import tempfile
 import time
+import tracemalloc
 import unittest
 import urllib.parse
 import zipfile
@@ -37,6 +38,7 @@ DATA = "monthly-data"
 CODE = "49thStr"
 CODES = list(load_properties())
 ACCOUNT = "1750-0030"
+CANNOT_OPEN = "This file could not be opened."
 
 
 def book(sheets) -> bytes:
@@ -75,6 +77,24 @@ def rewritten(content: bytes, member: str, change) -> bytes:
 def with_rows(rows: str) -> bytes:
     """An EQ file whose sheet holds this XML after its own rows."""
     return rewritten(eq_bytes(), "xl/worksheets/sheet1.xml", lambda xml: xml.replace("</sheetData>", rows + "</sheetData>"))
+
+
+def many_sheets(xml: str, count: int) -> str:
+    """workbook.xml with count entries that all point at the first sheet's part."""
+    one = re.search(r"<sheet [^>]*/>", xml)[0]
+    more = "".join(one.replace('name="Sheet1"', f'name="S{i}"').replace('sheetId="1"', f'sheetId="{i}"')
+                   for i in range(2, count + 1))
+    return xml.replace(one, one + more)
+
+
+def reencoded(content: bytes, member: str, change) -> bytes:
+    """The file with the bytes of one part changed by change(bytes); a new part is made from b""."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
+        for name in [*old.namelist(), *([] if member in old.namelist() else [member])]:
+            data = old.read(name) if name in old.namelist() else b""
+            new.writestr(name, change(data) if name == member else data)
+    return out.getvalue()
 
 
 def with_member(content: bytes, name: str, data: bytes, method=zipfile.ZIP_DEFLATED) -> bytes:
@@ -165,7 +185,7 @@ class Uploading(SetupTest):
         kept = self.stored("setup/eq-unit.json")
         self.assertEqual(sorted(kept), ["at", "file", "workbook"])
         self.assertEqual(kept["at"], "2026-06-01T00:01:00.000Z")
-        self.assertEqual(kept["file"], ("EQ Unit" + "x" * 200)[:120])
+        self.assertEqual(kept["file"], ("EQ Unit" + "x" * 200)[:115] + ".xlsx")
         self.assertEqual(kept["workbook"], answer["workbook"])
         commit = self.fake.commits[self.head()]
         self.assertEqual((commit["message"], commit["parents"]), ("Setup: EQ file", [before]))
@@ -261,14 +281,8 @@ class Uploading(SetupTest):
         status, answer = self.upload("eq", merged)  # merged ranges are not built at all
         self.assertEqual((status, answer["found"][CODE]), (200, True))
 
-        def many_sheets(xml):
-            one = re.search(r"<sheet [^>]*/>", xml)[0]
-            more = "".join(one.replace('name="Sheet1"', f'name="S{i}"').replace('sheetId="1"', f'sheetId="{i}"')
-                           for i in range(2, 2001))
-            return xml.replace(one, one + more)
-
         small = "<row>" + "<c/>" * 3200 + "</row>"
-        for content, word in ((rewritten(eq_bytes(), "xl/workbook.xml", many_sheets), "too many sheets"),
+        for content, word in ((rewritten(eq_bytes(), "xl/workbook.xml", lambda xml: many_sheets(xml, 2000)), "too many sheets"),
                               (with_rows(small * 1000), "once unpacked"),  # 3.2 million cells
                               (with_rows("<row>" + "<c/>" * 1_000_000 + "</row>"), "empty rows")):
             started = time.monotonic()
@@ -276,6 +290,77 @@ class Uploading(SetupTest):
             self.assertEqual(status, 400, answer)
             self.assertIn(word, answer["error"])
             self.assertLess(time.monotonic() - started, 5)
+
+    def assert_refused_before_anything_is_built(self, content, sentence):
+        """Whatever the speed of the computer: nothing is read by openpyxl, and memory stays small."""
+        body = {"kind": "eq", "file": "a.xlsx", "data": base64.b64encode(content).decode()}
+        with mock.patch.object(setup_data, "read_upload", side_effect=AssertionError("it was read")):
+            tracemalloc.start()
+            try:
+                status, answer = self.post(body)
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+        self.assertEqual((status, answer.get("error")), (400, sentence))
+        self.assertLess(peak, 100 * 1024 * 1024)
+
+    def test_parts_that_would_fill_the_memory_when_built(self):
+        sheet, good = "xl/worksheets/sheet1.xml", eq_bytes()
+
+        def entity(data):
+            row = b"<row>" + b"&a;" * 2000 + b"</row>"
+            return (b'<!DOCTYPE worksheet [<!ENTITY a "' + b"<c/>" * 1000 + b'">]>'
+                    + data.replace(b"</sheetData>", row + b"</sheetData>"))
+
+        styles = reencoded(good, "xl/styles.xml",
+                           lambda data: data.replace(b"</cellXfs>", b"<xf/>" * 1_800_000 + b"</cellXfs>"))
+        one_part = rewritten(reencoded(good, sheet, lambda d: d.replace(b"</worksheet>", b"<a/>" * 100_000 + b"</worksheet>")),
+                             "xl/workbook.xml", lambda xml: many_sheets(xml, 60))
+        many_tags = reencoded(good, sheet, lambda d: d.replace(b"</worksheet>", b"<a/>" * 700_000 + b"</worksheet>"))
+        too_much = "This file holds too much to be used. Remove the sheets that are not needed and try again."
+        for content, sentence in (
+                (reencoded(good, sheet, entity), CANNOT_OPEN),
+                (reencoded(good, "docProps/core.xml", lambda d: b"<!DOCTYPE x>" + d), CANNOT_OPEN),
+                (reencoded(good, "xl/other.xml", lambda d: b'<!ENTITY a "b">'), CANNOT_OPEN),
+                (reencoded(good, sheet, lambda d: d.decode().encode("utf-16")), CANNOT_OPEN),
+                (reencoded(good, sheet, lambda d: d.decode().encode("utf-16-le")), CANNOT_OPEN),
+                (reencoded(good, sheet, lambda d: (" " + d.decode()).encode("utf-16-be")), CANNOT_OPEN),
+                (styles, too_much), (many_tags, too_much),
+                (one_part, "This file has two tabs that point to the same sheet. Save it again in Excel and try again.")):
+            with self.subTest(sentence=sentence, size=len(content)):
+                self.assert_refused_before_anything_is_built(content, sentence)
+
+    def test_the_binary_parts_excel_adds_are_not_taken_for_utf16(self):
+        printer = "Printer".encode("utf-16-le") + bytes(200)  # how a printer settings part starts
+        status, answer = self.upload("eq", reencoded(eq_bytes(), "xl/printerSettings/printerSettings1.bin",
+                                                     lambda data: printer))
+        self.assertEqual(status, 200, answer)
+
+    def test_a_long_pref_rate_text_is_refused_at_once(self):
+        for text in ("1" * 30000 + "x", "1 " * 15000):
+            content = book({"Sheet1": [["Name", "Equity", "Units", "Pref rate"], ["49th", 1, 1, text]]})
+            started = time.monotonic()
+            status, answer = self.upload("eq", content)
+            self.assertEqual((status, answer.get("error")),
+                             (400, "The pref rate of 49th St Apartments in this file is not right."))
+            self.assertLess(time.monotonic() - started, 8)  # it took over 20 seconds
+
+    def test_a_long_file_name_keeps_its_ending(self):
+        self.saved("eq", eq_bytes(), file="x" * 200 + ".XLSX")
+        self.assertEqual(self.stored("setup/eq-unit.json")["file"], "x" * 115 + ".XLSX")
+
+    def test_two_visible_eq_tabs_are_refused(self):
+        rows = [["Name", "Equity", "Units"], ["49th", 1, 1]]
+        status, answer = self.upload("eq", book({"One": rows, "Two": rows}))
+        self.assertEqual((status, answer["error"]),
+                         (400, "This file has several EQ Unit tabs. Delete all but one and try again."))
+
+    def test_an_upload_of_the_file_in_use_says_so(self):
+        self.assertNotIn("same", self.saved("eq", eq_bytes()))
+        status, preview = self.upload("eq", eq_bytes())
+        self.assertIs(preview["same"], True)
+        self.assertIs(self.upload("eq", eq_bytes(), confirm=True, seen=preview["seen"])[1]["same"], True)
+        self.assertNotIn("same", self.upload("eq", eq_bytes(2))[1])
 
     def test_an_upload_is_read_as_the_tool_reads_a_file(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -384,6 +469,38 @@ class Numbers(SetupTest):
             self.assertEqual((status, answer.get("error")), (400, sentence))
         self.assertEqual(self.upload("capex", budget(0, 7), year=2026)[0], 200)
 
+    def test_a_pref_rate_of_1_is_asked_about(self):
+        sentence = ("The pref rate of The Morgan At Ocala Apartments in this file is 1. "
+                    "Do you mean 1% or 100%? For 1%, type 0.01.")
+        for rate in (1, "1", 1.0, "6% & 1"):
+            with self.subTest(rate=rate):
+                status, answer = self.upload("eq", self.eq(5, 10, rate))
+                self.assertEqual((status, answer.get("error")), (400, sentence))
+        for rate in (0.01, "100%", 100):
+            self.assertEqual(self.upload("eq", self.eq(5, 10, rate))[0], 200, rate)
+
+    def test_an_amount_the_report_would_not_read_is_refused_and_its_row_named(self):
+        def budget(*rows):
+            return book({"Summary": [[None, "49th"], *rows]})
+
+        account, end = [f"{ACCOUNT} Appliances", 5], ["Total Capex", 5]
+        named = 'has an amount for 49th St Apartments, but "{}" is not an account, a project or a total.'
+        for content, sentence in (
+                (budget(account, ["1750-0200", 7], end), "Row 3 of the budget " + named.format("1750-0200")),
+                (budget(["1750\u20130175 Flooring", 7], account, end),
+                 "Row 2 of the budget " + named.format("1750\u20130175 Flooring")),
+                (budget(account, ["Project B", 7], end), "Row 3 of the budget " + named.format("Project B")),
+                (budget(account, ["Total"], ["Docks", "1,200"], end), "Row 4 of the budget " + named.format("Docks")),
+                (budget(account, end, ["1750-0250 Lights", 7]),
+                 "Row 4 of the budget " + named.format("1750-0250 Lights")),
+                (budget(account, [None, 7], end), "Row 3 of the budget has an amount for 49th St Apartments but no label.")):
+            with self.subTest(sentence=sentence):
+                status, answer = self.upload("capex", content, year=2026)
+                self.assertEqual((status, answer.get("error")), (400, sentence))
+        fine = budget(account, ["A note"], [None, 0], ["Total", 5], ["Project"], ["Roof", 7], ["Total Projects", 7],
+                      ["Total Capex", 12])
+        self.assertEqual(self.upload("capex", fine, year=2026)[0], 200)
+
 
 class Replacing(SetupTest):
     TYPED = {"equity": {"value": 5}, "units": {"value": 6}, "prefRates": {"value": [0.07]},
@@ -446,6 +563,17 @@ class Replacing(SetupTest):
         preview = self.upload("eq", eq_bytes())[1]
         self.saved("eq", eq_bytes(7))
         self.assert_refused_with_a_fresh_preview("eq", eq_bytes(), preview)
+
+    def test_a_preview_confirms_only_what_it_showed(self):
+        preview = self.upload("eq", eq_bytes())[1]
+        before = self.head()
+        status, answer = self.upload("eq", eq_bytes(2), confirm=True, seen=preview["seen"])
+        self.assertEqual((status, self.head()), (409, before))
+        self.assertEqual(self.upload("eq", eq_bytes(2), confirm=True, seen=answer["seen"])[0], 200)
+        preview = self.upload("capex", capex_bytes(), year=2026)[1]
+        before = self.head()
+        self.assertEqual(self.upload("capex", capex_bytes(), confirm=True, seen=preview["seen"], year=2027)[0], 409)
+        self.assertEqual(self.head(), before)
 
     def test_the_branch_moving_during_confirm(self):
         content = eq_bytes()  # made again a second later, its bytes would differ
