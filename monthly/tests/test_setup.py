@@ -448,9 +448,10 @@ class Replacing(SetupTest):
         self.assert_refused_with_a_fresh_preview("eq", eq_bytes(), preview)
 
     def test_the_branch_moving_during_confirm(self):
-        preview = self.upload("eq", eq_bytes())[1]
+        content = eq_bytes()  # made again a second later, its bytes would differ
+        preview = self.upload("eq", content)[1]
         self.fake.on_next("PATCH", "/git/refs/", lambda: self.fake.push({"other.txt": b"x"}, DATA))
-        status, answer = self.upload("eq", eq_bytes(), confirm=True, seen=preview["seen"])
+        status, answer = self.upload("eq", content, confirm=True, seen=preview["seen"])
         self.assertEqual(status, 200, answer)
         self.assertIn("other.txt", self.fake.files(DATA))
 
@@ -460,7 +461,7 @@ class Replacing(SetupTest):
         status, answer = self.upload("eq", eq_bytes(2), confirm=True, seen=preview["seen"])
         self.assertEqual((status, answer["replaces"]), (409, [{"code": CODE, "field": "units", "value": 4}]))
         self.assertEqual(self.stored(f"settings/{CODE}.json"), theirs)
-        self.assertEqual(self.fake.files(DATA)["setup/eq-unit.xlsx"], eq_bytes())
+        self.assertEqual(self.fake.files(DATA)["setup/eq-unit.xlsx"], content)
 
 
 class Saving(SetupTest):

@@ -31,7 +31,7 @@ const viewBusy=busy=>h`<p><strong>${busy.name}, ${longMonth(busy.month)}</strong
 function runSentence(run){
   if(run.status==="draft")return "The report is ready.";
   if(run.status==="failed")return sentence(run.error?.message||"The run stopped unexpectedly");
-  if(run.status==="lost")return "This report has not started. Create it again.";
+  if(run.status==="lost")return "This report did not show up here. Check the table below before you create it again.";
   return `${run.steps.every(s=>s.state==="waiting")?"Getting ready.":"Getting the reports from ResMan."} This takes about 3 minutes, and you can leave this page. ${ONE_AT_A_TIME}`;
 }
 const askedAndGot=error=>error&&(error.asked||error.got)?h`<dl class="facts">${error.asked?h`<div><dt>Asked for</dt><dd>${error.asked}</dd></div>`:""}${error.got?h`<div><dt>Got</dt><dd>${error.got}</dd></div>`:""}</dl>`:"";

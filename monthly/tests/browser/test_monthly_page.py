@@ -340,7 +340,7 @@ class CreateTest(PageTest):
             self.tick(page)
             self.assertFalse(page.is_enabled("#create"), look)
         self.tick(page, 11)
-        page.wait_for_selector("#run :text('This report has not started. Create it again.')")
+        page.wait_for_selector("#run :text('This report did not show up here. Check the table below before you create it again.')")
         self.assertTrue(page.is_enabled("#create"))
         self.fake.run_delay = 0
         self.start(page, "#run-again", runs=2)
@@ -362,7 +362,7 @@ class CreateTest(PageTest):
             self.tick(page)
             self.settle(page)
             self.assertEqual(page.locator("#open-run").count(), 0)
-        page.wait_for_selector("#run :text('This report has not started. Create it again.')")
+        page.wait_for_selector("#run :text('This report did not show up here. Check the table below before you create it again.')")
         self.assertTrue(page.is_enabled("#run-again"))
         self.assertIn(f"run={old}", page.get_attribute("#open-49thStr", "href"))  # the old one stays what it is, in the table
 
