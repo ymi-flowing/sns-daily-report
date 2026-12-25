@@ -4,6 +4,8 @@ Vercel Serverless Function - the Setup page: the EQ file, the CapEx budgets and 
 Endpoint: /api/monthly_setup
   GET                                  -> {files, settings, workbooks}
   GET ?file=eq, ?file=capex&year=YYYY  -> the .xlsx in use, as it was uploaded
+  GET ?download=eq&numbers=current|blank, ?download=capex&year=YYYY&numbers=current|blank
+                                       -> the app's own Excel file, with the numbers in use or empty
   POST {kind, year, file, data}        -> {workbook, found, lost, replaces, seen}; nothing is saved
   POST the same, {confirm: true, seen} -> the same and saved: true; 409 with a new preview if something
                                           changed since

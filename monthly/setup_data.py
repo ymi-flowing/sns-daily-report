@@ -21,6 +21,9 @@ from . import runs, web
 from .build_report import TooManyCells, TooMuchText, detect, read_upload
 from .github_store import DataStore, StorageError, json_file
 from .reports import MONTH, WORKERS, XLSX
+from .setup_files import YEARS, capex_file, eq_file
+from .setup_import import is_own_file, to_known_layout
+from .setup_numbers import budget_cells, budget_now, cell_number, eq_cells, eq_now
 from .state import _same, _text, file_bytes, only_property, read_object, script_json, settings_path
 from .web import HttpError
 
@@ -31,7 +34,6 @@ MAX_SHEETS = 60
 MAX_WORKBOOK = 1_500_000  # bytes of the JSON copy: every answer must stay under Vercel's 4.5 MB
 MAX_SETTINGS = 200_000    # bytes of one property's settings
 MAX_NAME = 120            # characters of a file name
-YEARS = range(2020, 2101)
 # kind -> what detect() calls the file, and what people call it
 KINDS = {"eq": ("propbook", "an EQ Unit file"), "capex": ("capexbudget", "a CapEx budget file")}
 EQ_FIELDS = ("equity", "units", "prefRates", "prefAmount", "prefBasis")
@@ -163,6 +165,7 @@ def _workbook(content: bytes, name: str) -> dict:
 
 def _check_kind(workbook: dict, kind: str) -> None:
     found = {detect(sheet["rows"]) for sheet in workbook["sheets"] if not sheet["hidden"]}
+    found |= {detected for own, (detected, _) in KINDS.items() if is_own_file(workbook, own)}
     wanted, label = KINDS[kind]
     if wanted in found:
         return
@@ -190,20 +193,7 @@ def _check_tabs(workbook: dict) -> None:
 
 
 # ------------------------------------------------------------------------------- the figures in a file
-# The cells are found as parsePropertyBook and parseCapexBudget of engine.js find them. The engine
-# reads what it can of a cell and takes the rest for 0 or leaves it out; here that is refused.
-def _cell_number(v) -> float | None:
-    """The number in a cell, or in text that is wholly a number such as "$1,200" or "(5)"; else None."""
-    if type(v) in (int, float):
-        return v
-    if not isinstance(v, str):
-        return None
-    text = re.sub(r"[$,\s]", "", v)
-    if re.fullmatch(r"\(.*\)", text):
-        text = "-" + text[1:-1]
-    return float(text) if re.fullmatch(r"-?([0-9]+(\.[0-9]*)?|\.[0-9]+)", text) else None
-
-
+# The engine reads what it can of a cell and takes the rest for 0 or leaves it out; here that is refused.
 def _rates_fine(v) -> bool:
     """A blank cell (no pref), or up to four rates from 0 to 1, written as 0.06 or 6%."""
     if type(v) in (int, float):
@@ -221,63 +211,32 @@ def _rates_fine(v) -> bool:
 
 def _check_eq(workbook: dict) -> None:
     for prop in runs.PROPERTIES.values():
-        sheets = only_property(workbook, "eq", prop)["sheets"]
-        rows = [row for row in sheets[0]["rows"] if row] if sheets else []
-        if len(rows) < 2:  # the headings and nothing for this property
+        cells = eq_cells(workbook, prop)
+        if cells is None:
             continue
-        heads, row = [_text(v).casefold() for v in rows[0]], rows[1]
-
-        def cell(words: str):
-            column = next((c for c, head in enumerate(heads) if re.search(words, head)), None)
-            return row[column] if column is not None and column < len(row) else None
-
         for field, high in (("equity", 1e10), ("units", 10_000)):
-            value = cell(f"^{field}$")
-            if _text(value) == "":
+            if _text(cells[field]) == "":
                 raise _bad(f"{prop.name} has no {field} in this file.")
-            number = _cell_number(value)
+            number = cell_number(cells[field])
             if number is None or not 0 <= number <= high or (field == "units" and number != int(number)):
                 raise _bad(f"The {field} of {prop.name} in this file {'are' if field == 'units' else 'is'} not right.")
-        if not _rates_fine(cell("pref rate")):
+        if not _rates_fine(cells["rate"]):
             raise _bad(f"The pref rate of {prop.name} in this file is not right.")
-        amount = cell("pref amount")
-        number = _cell_number(amount)
-        if _text(amount) and (number is None or not 0 <= number <= 1e10):
+        number = cell_number(cells["amount"])
+        if _text(cells["amount"]) and (number is None or not 0 <= number <= 1e10):
             raise _bad(f"The pref amount of {prop.name} in this file is not right.")
 
 
 def _check_budget(workbook: dict) -> None:
     for prop in runs.PROPERTIES.values():
-        cut = only_property(workbook, "capex", prop)["sheets"]
-        if not cut:
+        cells = budget_cells(workbook, prop)
+        if cells is None:
             continue
-        rows = next(s["rows"] for s in workbook["sheets"] if s["name"] == cut[0]["name"])
-        first, label = next((r, c) for r, row in enumerate(rows) for c, v in enumerate(row)
-                            if isinstance(v, str) and re.match(r"\s*1750-[0-9]{4}", v))
-        head = next((r for r in range(first - 1, -1, -1)
-                     if any(isinstance(v, str) and v.strip() for v in rows[r][label + 1:])), None)
-        columns = [c for c, v in enumerate(rows[head] if head is not None else [])
-                   if c > label and isinstance(v, str) and _same(v, prop.capex_column)]
-        if not columns:
-            continue
-        mode, amounts = "account", 0
-        for r in range(first, len(rows)):
-            text = _text(rows[r][label]) if label < len(rows[r]) else ""
-            word = text.casefold()
-            if word in ("total projects", "total capex"):
-                break
-            if word == "total":
-                mode = None
-            elif word.startswith("project"):
-                mode = "project"
-            elif mode == "project" and text or mode == "account" and re.match(r"[0-9]{4}-[0-9]{4}\s", text):
-                for value in (rows[r][c] for c in columns if c < len(rows[r])):
-                    if _text(value) == "":
-                        continue
-                    if type(value) not in (int, float) or not -1e10 <= value <= 1e10:
-                        raise _bad(f"The budget of {prop.name} in this file is not a number in row {r + 1}.")
-                    amounts += mode == "account"
-        if not amounts:
+        amounts = [(row, kind, value) for row, kind, _, value in cells if _text(value)]
+        for row, _, value in amounts:
+            if type(value) not in (int, float) or not -1e10 <= value <= 1e10:
+                raise _bad(f"The budget of {prop.name} in this file is not a number in row {row}.")
+        if not any(kind == "account" for _, kind, _ in amounts):
             raise _bad(f"{prop.name} has no budget amount in this file.")
 
 
@@ -335,7 +294,7 @@ def _upload(store: DataStore, body: dict) -> dict:
     if confirm and not isinstance(seen, str):
         raise _bad(UNREADABLE)
     name, content = _file_name(body.get("file")), _content(body.get("data"))
-    workbook = _workbook(content, name)
+    workbook = to_known_layout(_workbook(content, name), kind, year)
     _check_kind(workbook, kind)
     if kind == "capex":
         _check_tabs(workbook)
@@ -565,11 +524,38 @@ def _download(store: DataStore, query: dict):
     content = read(f"{stem}.xlsx")
     if content is None:  # the copy is there, so the file should be
         raise StorageError()
-    return 200, content, {"Content-Type": XLSX, "Content-Disposition": web.attachment(kept["file"])}
+    return _excel(content, kept["file"])
+
+
+def _excel(content: bytes, name: str):
+    return 200, content, {"Content-Type": XLSX, "Content-Disposition": web.attachment(name)}
+
+
+def _own_file(store: DataStore, query: dict):
+    """The app's own Excel file, blank or with the numbers the reports use now."""
+    kind, numbers, year = query["download"], query.get("numbers"), None
+    if kind == "capex" and set(query) == {"download", "year", "numbers"} and YEAR.fullmatch(query["year"]):
+        year = int(query["year"])
+    elif not (kind == "eq" and set(query) == {"download", "numbers"}):
+        raise _bad(UNREADABLE)
+    title = "EQ and pref" if kind == "eq" else f"CapEx budget {year}"
+    if numbers == "blank":
+        return _excel(eq_file() if kind == "eq" else capex_file(year), f"{title} - blank.xlsx")
+    if numbers != "current":
+        raise _bad(UNREADABLE)
+    read = store.reader()
+    kept = _saved(read, _stem(kind, year))
+    with ThreadPoolExecutor(WORKERS) as pool:
+        settings = pool.map(lambda code: _settings(read, code)[1], runs.PROPERTIES)
+        typed = {code: _typed(own) for code, own in zip(runs.PROPERTIES, settings)}
+    content = eq_file(eq_now(kept, typed)) if kind == "eq" else capex_file(year, budget_now(kept, typed, year))
+    return _excel(content, f"{title} - current - {runs.today().isoformat()}.xlsx")
 
 
 def answer_get(store: DataStore, query: dict, accept: str):
-    """A GET: one file to download, or with no parameters what the page shows, compressed if accepted."""
+    """A GET: a file to download, or with no parameters what the page shows, compressed if accepted."""
+    if "download" in query:
+        return _own_file(store, query)
     if query:
         return _download(store, query)
     body, headers = read_setup(store), {"Vary": "Accept-Encoding"}
