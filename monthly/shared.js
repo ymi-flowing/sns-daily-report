@@ -55,6 +55,8 @@ const section=(title,sub,body,tools)=>h`<section class="card clip"><div class="h
 const scroller=(label,table)=>h`<div class="scroll" tabindex="0" role="region" aria-label="${label}">${table}</div>`;
 const col=(text,cls="")=>h`<th scope="col" class="${cls}">${text}</th>`;
 const cell=(text,cls="")=>h`<td class="${cls}">${text}</td>`;
+/* The message box of the page; its Close button runs the action "hush". */
+function say(text,bad){ const box=$("#message"); box.hidden=!text; box.classList.toggle("bad",!!bad); put(box,h`${bad?icon("alert"):""}<div class="grow">${text}</div><button type="button" class="link" data-do="hush">Close</button>`); }
 
 /* ---------- requests ---------- */
 /* A problem the person can read. status and body are what the server answered, if it did. */

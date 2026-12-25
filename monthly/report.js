@@ -114,7 +114,6 @@ function selectTab(tab){
 }
 /* The address remembers the tab, so a reload comes back to it. */
 function keepTab(tab){ try{ history.replaceState(null,"","#"+tab); }catch(_){ /* not possible for some local files */ } if(!REPORT)store("roicap-tab",tab); }
-function say(text,bad){ const box=$("#message"); box.hidden=!text; box.classList.toggle("bad",!!bad); put(box,h`${bad?icon("alert"):""}<div class="grow">${text}</div><button type="button" class="link" data-do="hush">Close</button>`); }
 
 /* ---------- shared pieces ---------- */
 /* Figures in a row: label, value, one line that says how it compares, one line of background. */
