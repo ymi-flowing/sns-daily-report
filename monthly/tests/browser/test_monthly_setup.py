@@ -65,19 +65,22 @@ class SetupTest(SiteTest):
     def at(self, page, path):
         return page.locator(f'[data-path="{path}"]')
 
+    def rows(self, page, table):
+        return [[re.sub(r"\s+", " ", t).strip() for t in row.locator("th,td").all_inner_texts()] for row in page.locator(f"{table} tbody tr").all()]
+
     # ---- the first page
     def test_what_each_property_has(self):
         self.store({"typed": {"equity": {"value": 5000000, "at": LATER}}}, "MOC")
         page = self.open("#setup", "#setup table")
         self.assertEqual([re.sub(r"\s+", " ", c).strip() for c in page.locator("#setup .two .card").all_inner_texts()],
                          ["EQ Unit file EQ Unit.xlsx, updated Apr 30, 2026", f"CapEx budget {YEAR} Capex Budget.xlsx, updated Apr 30, 2026"])
-        rows = [[re.sub(r"\s+", " ", t).strip() for t in row.locator("th,td").all_inner_texts()] for row in page.locator("#setup tbody tr").all()]
+        rows = self.rows(page, "#setup table.big")
         budget = sum(v for _, _, v in samples.CAPEX_BUDGET) + sum(v for _, v in samples.PROJECTS)
         self.assertEqual([r[0] for r in rows], [p.name for p in PROPERTIES.values()])
-        self.assertEqual(rows[0], [PROP.name, "Tampa", "$9,600,000", "260", "$750", f"${budget:,}"])
-        self.assertEqual(rows[1][2:], ["$7,000,000", "150", "None", "Missing"])
-        self.assertEqual(rows[2][2:], ["$5,000,000", "Missing", "Missing", "Missing"])
-        self.assertEqual(page.locator("#setup input").count(), 0)
+        self.assertEqual(rows[0], [PROP.name, "Tampa", "$9,600,000", "260", "5%", "$180,000", "Monthly", "$750.00", f"${budget:,}"])
+        self.assertEqual(rows[1][2:], ["$7,000,000", "150", "None", "None", "–", "–", "Missing"])
+        self.assertEqual(rows[2][2:], ["Typed $5,000,000", "Missing", "Missing", "Missing", "–", "–", "Missing"])
+        self.assertEqual(page.locator("#setup input, #setup select").count(), 0)  # nothing to change here, and one year only
         page.click(f"#setup a:text-is('{PROP.name}')")
         page.wait_for_selector("#s-equity")
         self.assertEqual((page.evaluate("location.hash"), self.text(page, "h1")), (f"#setup/{PROP.code}", PROP.name))
@@ -85,11 +88,35 @@ class SetupTest(SiteTest):
         page.click("#back")
         page.wait_for_selector("#setup table")
 
+    def test_the_capex_budget_by_account(self):
+        other = str(int(YEAR) - 1)
+        typed = {YEAR: {"value": {"1750-0030": 5000}, "at": LATER}, other: {"value": {"1750-0030": 700}, "at": LATER}}
+        self.store({"typed": {"capexBudget": typed}}, "TV")
+        self.fake.push({f"setup/capex-budget-{YEAR}.json": self.setups[f"setup/capex-budget-{YEAR}.json"].replace(b"Roof Repairs\", 15000", b"Roof Repairs\", 0")}, DATA)
+        page = self.open("#setup", "#setup .by-property")
+        heads = [re.sub(r"\s+", " ", t).strip() for t in page.locator(".by-property thead th").all_inner_texts()]
+        names = [p.name for p in PROPERTIES.values()]
+        self.assertEqual(heads, ["Account", names[0], f"{names[1]} Typed", *names[2:]])
+        rows = {row[0]: row[1:] for row in self.rows(page, ".by-property")}
+        accounts = [f"{code}{name}" for code, name, _ in samples.CAPEX_BUDGET]
+        self.assertEqual(list(rows), [*accounts, "Total accounts", "Project A", "Project B", "Total with projects"])
+        self.assertEqual(rows["1750-0030Appliances"][:3], ["22,000", "5,000", "–"])
+        self.assertEqual(rows["1750-0010Carpet Replacement"][:2], ["24,000", "–"])
+        total = sum(v for _, _, v in samples.CAPEX_BUDGET) - 15000
+        self.assertEqual([rows[r][:3] for r in ("Total accounts", "Project A", "Total with projects")],
+                         [[f"{total:,}", "5,000", "–"], ["30,000", "–", "–"], [f"{total + 42000:,}", "5,000", "–"]])
+        grey = page.locator(".by-property tr.mut th").all_inner_texts()
+        self.assertEqual([re.sub(r"\s+", " ", t).strip() for t in grey], ["1750-0190Roof Repairs"])
+        page.select_option("#budget-year", other)
+        self.assertEqual({row[0]: row[1:4] for row in self.rows(page, ".by-property")}, {"1750-0030": ["–", "700", "–"], "Total accounts": ["–", "700", "–"], "Total with projects": ["–", "700", "–"]})
+        self.assertIn(f"CapEx budget {other}", self.text(page, "#setup table.big thead"))
+
     def test_no_files_yet_and_storage_down(self):
         self.fake.push({path: None for path in self.setups}, DATA)
         page = self.open("#setup", "#setup table")
         self.assertEqual(page.locator("#setup .meta").all_inner_texts(), ["No file yet", "No file yet"])
-        self.assertEqual(page.locator("#setup .chip.warn").count(), 9 * 4)
+        self.assertEqual(page.locator("#setup .chip.warn").count(), 9 * 5)
+        self.assertIn("There is no CapEx budget for", self.text(page, "#setup"))
         self.fake.fail_next(40, 500)
         page.reload()
         page.wait_for_selector(f"#setup:has-text('{STORAGE}')")
@@ -164,7 +191,7 @@ class SetupTest(SiteTest):
         self.save(page)
         self.assertEqual({k: v["value"] for k, v in self.stored("SJ")["typed"].items()}, {"equity": 4500000, "units": 90})
         page.click("[data-to=setup]")
-        page.wait_for_selector("#setup tr:has-text('$4,500,000')")
+        page.wait_for_selector("#setup tr:has-text('Typed $4,500,000')")
 
     def test_months_budget_and_rent(self):
         page = self.open()
@@ -277,7 +304,7 @@ class SetupTest(SiteTest):
         page.wait_for_selector("#clash-card")
         self.assertIn("Someone else changed these settings. Check them and save again.", self.text(page, "#clash-card"))
         self.assertEqual(self.stored(), theirs)  # nothing was written over
-        rows = [[re.sub(r"\s+", " ", t).strip() for t in row.locator("th,td").all_inner_texts()] for row in page.locator("#clash-card tbody tr").all()]
+        rows = self.rows(page, "#clash-card")
         self.assertEqual(rows, [["Units", "280", "270", "Saved now Yours"],
                                 [f"CapEx budget {YEAR}, 1750-0010 Carpet Replacement", "1", "Not changed by you", "Saved now"],
                                 [f"Other principal paid, January {YEAR}", "200", "Not changed by you", "Saved now"]])

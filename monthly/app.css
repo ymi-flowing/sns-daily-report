@@ -47,8 +47,13 @@ tr.older>*{background:var(--sub)}
 .why td>div{position:sticky;left:28px;display:inline-block;padding-block:10px;font-size:13px;color:var(--ink3);max-width:min(720px,calc(100vw - 80px));white-space:normal;overflow-wrap:anywhere}
 .big .why td{height:auto;padding-left:28px;border-right:0}
 .head+.notice{border-bottom:1px solid var(--line)}
-.key a{color:inherit;text-decoration:none}
+.key a{color:inherit;text-decoration:underline dotted var(--line2);text-underline-offset:4px}
 .key a:hover{color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+
+/* nine properties side by side: their names take two or three lines */
+.by-property thead th{white-space:normal;height:auto;padding-block:8px;vertical-align:bottom;min-width:100px}
+.by-property thead th:first-child{min-width:230px}
+.head .sel select{height:36px;border-width:1px;border-radius:10px}
 
 /* ---------- history and settings ---------- */
 .filters{padding:16px}
@@ -80,6 +85,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .clash .btn[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:#fff}
 
 @media(max-width:640px){
+  .by-property thead th:first-child{min-width:150px}
   .nav>div{margin:0 auto}
   .wrap{padding-bottom:110px}
   .pick{grid-template-columns:minmax(0,1fr)}
