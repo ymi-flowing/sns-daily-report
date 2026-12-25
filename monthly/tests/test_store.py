@@ -126,6 +126,69 @@ class ReadTest(Case):
         self.assertEqual(self.store.read("setup/big.bin"), big)
 
 
+class FalseMissingTest(Case):
+    """A 404 for a file that is there must never let a change start from nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake.push({"notes/a.json": b'{"n": 1}'}, BRANCH)
+
+    def lose_the_next_read(self):
+        self.fake.on_next("GET", "/contents/", lambda: self.fake.fail_next(1, 404))
+
+    def test_the_change_is_stopped_and_nothing_is_written(self):
+        head = self.fake.head(BRANCH)
+        self.lose_the_next_read()
+        with self.assertRaises(StorageError) as caught:
+            self.store.commit("No", lambda read: {"notes/a.json": read("notes/a.json") or b"{}"})
+        self.assertIsNone(caught.exception.status)
+        self.assertEqual(self.fake.head(BRANCH), head)
+
+    def test_a_deletion_is_not_skipped_either(self):
+        self.lose_the_next_read()
+        with self.assertRaises(StorageError):
+            self.store.commit("No", lambda read: {"notes/a.json": None})
+        self.assertIn("notes/a.json", self.fake.files(BRANCH))
+
+    def test_files_that_really_are_missing_cost_one_tree_read(self):
+        def change(read):
+            self.assertEqual((read("new/a"), read("new/b"), read("new/c")), (None, None, None))
+            return {"new/a": b"a", "gone": None}
+
+        self.store.commit("New", change)
+        self.assertEqual(self.fake.files(BRANCH)["new/a"], b"a")
+        self.assertEqual(len(self.sent("GET", "/git/trees/")), 1)
+
+    def test_no_tree_read_when_every_file_is_found(self):
+        self.store.commit("Same", lambda read: {"notes/a.json": read("notes/a.json") + b" "})
+        self.assertEqual(self.sent("GET", "/git/trees/"), [])
+
+    def test_a_shortened_tree_cannot_say_a_file_is_missing(self):
+        self.fake.truncate_trees = True
+        with self.assertRaises(StorageError):
+            self.store.commit("No", lambda read: {"new": read("new") or b"x"})
+        self.assertNotIn("new", self.fake.files(BRANCH))
+
+
+class OddAnswerTest(Case):
+    def assert_plain(self, call):
+        with self.assertRaises(StorageError) as caught:
+            call()
+        self.assertEqual(str(caught.exception), "Could not reach storage")
+        self.assertTrue(caught.exception.__suppress_context__)
+
+    def test_a_damaged_json_file(self):
+        self.fake.push({"a.json": b'{"made up', "b.json": b"\xff\xfe\x00"}, BRANCH)
+        self.assert_plain(lambda: self.store.read_json("a.json", {}))
+        self.assert_plain(lambda: self.store.read_json("b.json", {}))
+
+    def test_an_answer_of_another_shape(self):
+        for answer in (None, {}, [], "text", {"object": None}, {"object": {"sha": 5}}):
+            with patch.object(self.gh, "request", return_value=answer):
+                self.assert_plain(lambda: DataStore(self.gh).read("a"))
+                self.assert_plain(lambda: DataStore(self.gh).commit("No", lambda read: {"a": b"a"}))
+
+
 class BranchTest(Case):
     def test_ensure_branch_starts_a_branch_of_its_own_once(self):
         self.store.ensure_branch()
@@ -205,6 +268,23 @@ class AddressTest(Case):
         self.assertTrue(self.fake.requests[-1].auth)
 
 
+class FakeGitTest(Case):
+    def test_paths_github_refuses(self):
+        def tree(*paths, base=None):
+            body = {"tree": [{"path": p, "mode": "100644", "type": "blob", "content": "x"} for p in paths]}
+            if base:
+                body["base_tree"] = base
+            return self.gh.request("POST", f"/repos/{REPO}/git/trees", body)["sha"]
+
+        for paths in (["/a"], ["a/../b"], ["./a"], ["a//b"], ["a/"], [""], ["a", "a/b"]):
+            with self.assertRaises(StorageError, msg=paths) as caught:
+                tree(*paths)
+            self.assertEqual(caught.exception.status, 422)
+        with self.assertRaises(StorageError):
+            tree("a/b", base=tree("a"))
+        tree("a.b/..c", "a-b")
+
+
 class FakeRunsTest(Case):
     """What later tests lean on: a run from its start to its files."""
 
@@ -213,6 +293,27 @@ class FakeRunsTest(Case):
     def test_its_steps_are_those_of_the_workflow(self):
         text = (ROOT / ".github" / "workflows" / WORKFLOW).read_text(encoding="utf-8")
         self.assertEqual(STEPS, tuple(re.findall(r"^      - name: (.+)$", text, re.M)))
+
+    def test_the_list_of_runs_is_filtered_and_paged(self):
+        old = self.fake.add_run("TV", "2026-08", created_at="2026-11-01T10:00:00Z")
+        new = self.fake.add_run("TV", "2026-09", created_at="2026-12-02T10:00:00Z")
+        self.fake.finish(old)
+
+        def ids(query):
+            return [r["id"] for r in self.gh.request("GET", f"{self.RUNS}?{query}")["workflow_runs"]]
+
+        for query, expected in (("status=completed", [old]), ("status=success", [old]), ("status=queued", [new]),
+                                ("event=workflow_dispatch&branch=main", [new, old]), ("event=push", []),
+                                ("branch=other", []), ("created=>=2026-12-01", [new]), ("created=<2026-12-01", [old]),
+                                ("created=2026-11-01..2026-12-02", [new, old]), ("created=2026-11-01", [old])):
+            self.assertEqual(ids(query), expected, query)
+        for query in ("actor=someone", "created=last-week", "head_sha=abc"):
+            with self.assertRaises(StorageError, msg=query) as caught:
+                ids(query)
+            self.assertEqual(caught.exception.status, 422)
+        for _ in range(101):
+            self.fake.add_run("TV", "2026-09")
+        self.assertEqual(len(ids("per_page=500")), 100)
 
     def test_a_started_run_appears_later_and_moves_through_its_steps(self):
         self.fake.run_delay = 0.2
@@ -223,6 +324,13 @@ class FakeRunsTest(Case):
         time.sleep(0.25)
         run = self.gh.request("GET", self.RUNS)["workflow_runs"][0]
         self.assertEqual((run["display_title"], run["status"], run["conclusion"]), ("monthly TV 2026-09 r1", "queued", None))
+        self.assertEqual((run["run_attempt"], run["run_started_at"]), (1, run["created_at"]))
+        no_jobs = {"total_count": 0, "jobs": []}
+        jobs_path = f"/repos/{REPO}/actions/runs/{run['id']}/jobs"
+        self.assertEqual(self.gh.request("GET", jobs_path), no_jobs)
+        self.fake.hold(run["id"])
+        self.assertEqual(self.gh.request("GET", self.RUNS)["workflow_runs"][0]["status"], "pending")
+        self.assertEqual(self.gh.request("GET", jobs_path), no_jobs)
 
         def steps():
             jobs = self.gh.request("GET", f"/repos/{REPO}/actions/runs/{run['id']}/jobs")["jobs"]

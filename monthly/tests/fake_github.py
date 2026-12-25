@@ -9,10 +9,12 @@ head(branch), files(branch), commits[sha]. Only "main" exists at the start.
 Workflow runs: a dispatch shows up in the list of runs after run_delay seconds; add_run() makes one
 that is there at once. step(run, name), finish(run), fail(run, name) move it along.
 attach_draft(run, files), attach_failure(run, error) and attach(run, name, files, days) give it
-artifacts; expire(artifact) ends one.
+artifacts; expire(artifact) ends one. A run that has not started is "queued", or "pending" after
+hold(run) (kept back by its concurrency group); neither has a job yet, as on GitHub.
 
 Trouble: fail_next(n, status), delay (seconds before each answer), on_next(method, part, action)
-runs action just before the next such call is handled, moved[path] redirects on the same host.
+runs action just before the next such call is handled, moved[path] redirects on the same host,
+truncate_trees = True makes a tree listing come back empty and marked as cut short.
 
 requests lists every call: method, path (with query), body, auth (was a token sent), port.
 Every name is GitHub's documented one. All data in the tests is made up.
@@ -60,6 +62,19 @@ def object_id(kind: str, data: bytes) -> str:
     return hashlib.sha1(f"{kind} {len(data)}\0".encode() + data).hexdigest()
 
 
+def _in_range(at: str, wanted: str) -> bool:
+    """GitHub's date search: X, >X, >=X, <X, <=X or X..Y, with X a day or a time ending in Z."""
+    day = r"\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\dZ)?"
+    found = re.fullmatch(rf"({day})\.\.({day})", wanted)
+    if found:
+        return found[1] <= at[:len(found[1])] and at[:len(found[2])] <= found[2]
+    found = re.fullmatch(rf"(>=|<=|>|<|)({day})", wanted)
+    if not found:
+        raise Refused(422, "The fake cannot read this date filter")
+    mine, other = at[:len(found[2])], found[2]
+    return {">=": mine >= other, "<=": mine <= other, ">": mine > other, "<": mine < other, "": mine == other}[found[1]]
+
+
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -82,6 +97,7 @@ class FakeGitHub:
         self.moved: dict[str, str] = {}
         self.delay = 0.0
         self.run_delay = 0.0
+        self.truncate_trees = False
         self._failures: list[int] = []
         self._hooks: list[tuple] = []
         self._ids = itertools.count(17000000001)
@@ -131,9 +147,14 @@ class FakeGitHub:
                 "json": {"id": run_id, "name": "Monthly Report", "display_title": f"monthly {code} {month} {request_id}",
                          "event": "workflow_dispatch", "head_branch": "main", "path": f".github/workflows/{WORKFLOW}",
                          "status": "queued", "conclusion": None, "created_at": at, "updated_at": at,
+                         "run_started_at": at, "run_attempt": 1,
                          "html_url": f"https://github.com/{REPO}/actions/runs/{run_id}"},
             }
             return run_id
+
+    def hold(self, run_id: int) -> None:
+        """Keep a run that has not started back, as its concurrency group does."""
+        self._end(run_id, "pending", None)
 
     def step(self, run_id: int, name: str) -> None:
         """The run is now at this step: the ones before it succeeded, the rest wait."""
@@ -240,7 +261,9 @@ class FakeGitHub:
     # ---- the API: each route returns (status, JSON or None) or (status, bytes, headers) ----
 
     def _ref(self, branch: str) -> dict:
-        return {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": self.refs[branch]}}
+        sha = self.refs[branch]
+        return {"ref": f"refs/heads/{branch}",
+                "object": {"type": "commit", "sha": sha, "url": f"{self.url}/repos/{REPO}/git/commits/{sha}"}}
 
     def get_ref(self, query, body, branch):
         if branch not in self.refs:
@@ -265,6 +288,24 @@ class FakeGitHub:
             raise Refused(422, "Update is not a fast forward")
         self.refs[branch] = body["sha"]
         return 200, self._ref(branch)
+
+    def get_tree(self, query, body, sha):
+        if sha not in self.trees:
+            raise Refused(404, "Not Found")
+        if self.truncate_trees:
+            return 200, {"sha": sha, "tree": [], "truncated": True}
+        entries = {}
+        for path, blob in self.trees[sha].items():
+            parts = path.split("/")
+            for i in range(1, len(parts)):
+                folder = "/".join(parts[:i])
+                entries[folder] = {"path": folder, "mode": "040000", "type": "tree",
+                                   "sha": object_id("tree", folder.encode())}
+            entries[path] = {"path": path, "mode": "100644", "type": "blob", "sha": blob,
+                             "size": len(self.blobs[blob])}
+        if not query.get("recursive"):
+            entries = {p: e for p, e in entries.items() if "/" not in p}
+        return 200, {"sha": sha, "tree": [entries[p] for p in sorted(entries)], "truncated": False}
 
     def get_commit(self, query, body, sha):
         if sha not in self.commits:
@@ -292,6 +333,8 @@ class FakeGitHub:
         tree = dict(self.trees[base]) if base else {}
         for entry in body["tree"]:
             path = entry["path"]
+            if any(part in ("", ".", "..") for part in path.split("/")):
+                raise Refused(422, "tree.path contains a malformed path component")
             if "content" in entry:
                 tree[path] = self._blob(entry["content"].encode("utf-8"))
             elif entry["sha"] is None:
@@ -302,6 +345,10 @@ class FakeGitHub:
                 tree[path] = entry["sha"]
             else:
                 raise Refused(422, "tree.sha is not a valid object")
+        for path in tree:
+            parts = path.split("/")
+            if any("/".join(parts[:i]) in tree for i in range(1, len(parts))):
+                raise Refused(422, "A path cannot be both a file and a folder")
         return 201, {"sha": self._tree(tree)}
 
     def get_contents(self, query, body, path, raw):
@@ -338,10 +385,21 @@ class FakeGitHub:
         return 204, None
 
     def get_runs(self, query, body):
-        """Newest first, paged with per_page (30) and page."""
+        """Newest first. Filters: event, status (or conclusion), branch, created; per_page (30, at most 100), page."""
+        unknown = set(query) - {"event", "status", "branch", "created", "per_page", "page"}
+        if unknown:
+            raise Refused(422, f"The fake does not filter by {', '.join(sorted(unknown))}")
         shown = [r["json"] for r in self.runs.values() if r["visible_from"] <= time.monotonic()]
+        if "event" in query:
+            shown = [r for r in shown if r["event"] == query["event"]]
+        if "branch" in query:
+            shown = [r for r in shown if r["head_branch"] == query["branch"]]
+        if "status" in query:
+            shown = [r for r in shown if query["status"] in (r["status"], r["conclusion"])]
+        if "created" in query:
+            shown = [r for r in shown if _in_range(r["created_at"], query["created"])]
         shown.sort(key=lambda r: (r["created_at"], r["id"]), reverse=True)
-        size, page = int(query.get("per_page", 30)), int(query.get("page", 1))
+        size, page = min(int(query.get("per_page", 30)), 100), int(query.get("page", 1))
         return 200, {"total_count": len(shown), "workflow_runs": shown[(page - 1) * size:page * size]}
 
     def get_run(self, query, body, run_id):
@@ -350,15 +408,19 @@ class FakeGitHub:
     def get_jobs(self, query, body, run_id):
         run = self._run(run_id)
         status, conclusion = run["json"]["status"], run["json"]["conclusion"]
-        steps = []
-        if status != "queued":  # a waiting job has no steps yet
-            own = [{"name": n, "status": "completed", "conclusion": "success"}
-                   for n in ("Set up job", "Initialize containers")]
-            last = {"name": "Complete job", "status": "completed" if conclusion else "queued",
-                    "conclusion": "success" if conclusion else None}
-            steps = [dict(s, number=i) for i, s in enumerate(own + run["steps"] + [last], 1)]
+        if status in ("queued", "pending"):  # GitHub has not made the job yet
+            return 200, {"total_count": 0, "jobs": []}
+        started, updated = run["json"]["run_started_at"], run["json"]["updated_at"]
+        own = [{"name": n, "status": "completed", "conclusion": "success"}
+               for n in ("Set up job", "Initialize containers")]
+        last = {"name": "Complete job", "status": "completed" if conclusion else "queued",
+                "conclusion": "success" if conclusion else None}
+        steps = [dict(s, number=i, started_at=None if s["status"] == "queued" else started,
+                      completed_at=updated if s["status"] == "completed" else None)
+                 for i, s in enumerate(own + run["steps"] + [last], 1)]
         job = {"id": int(run_id) + 1, "run_id": int(run_id), "name": "report", "status": status,
-               "conclusion": conclusion, "steps": steps}
+               "conclusion": conclusion, "started_at": started, "completed_at": updated if conclusion else None,
+               "steps": steps}
         return 200, {"total_count": 1, "jobs": [job]}
 
     def get_run_artifacts(self, query, body, run_id):
@@ -382,6 +444,7 @@ class FakeGitHub:
         ("POST", r"/git/refs", post_ref),
         ("PATCH", r"/git/refs/heads/(.+)", patch_ref),
         ("GET", r"/git/commits/(\w+)", get_commit),
+        ("GET", r"/git/trees/(\w+)", get_tree),
         ("POST", r"/git/commits", post_commit),
         ("POST", r"/git/blobs", post_blob),
         ("POST", r"/git/trees", post_tree),
@@ -442,7 +505,9 @@ class FakeGitHub:
                             raise Refused(fake._failures.pop(0), "Made-up failure")
                         status, content, *extra = handle(self.command, url.path, query, body, self.headers)
                     except Refused as e:
-                        status, content, extra = e.status, {"message": e.message}, []
+                        error = {"message": e.message, "documentation_url": "https://docs.github.com/rest",
+                                 "status": str(e.status)}
+                        status, content, extra = e.status, error, []
                 sent = extra[0] if extra else {}
                 if not isinstance(content, bytes):
                     content = b"" if content is None else json.dumps(content).encode("utf-8")
