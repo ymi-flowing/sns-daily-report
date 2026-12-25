@@ -5,20 +5,25 @@ The steps that need ResMan's imitation are in browser/test_run_commands.py. All 
 from __future__ import annotations
 
 import contextlib
+import datetime
 import io
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
+
+import openpyxl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from monthly import run  # noqa: E402
+from monthly import build_report, run  # noqa: E402
 from monthly.build_report import key_figures, read_xlsx  # noqa: E402
 from monthly.properties import load_properties  # noqa: E402
 from monthly.tests.browser import samples  # noqa: E402
@@ -26,6 +31,81 @@ from monthly.tests.browser import samples  # noqa: E402
 PROP = load_properties()["49thStr"]
 ROOT = Path(__file__).resolve().parents[2]
 ADDRESS = "https://sns.myresman.com/Documents/DownloadFolder?objectID=made-up"
+
+
+def hide_a_sheet(path: Path) -> None:
+    wb = openpyxl.load_workbook(path)
+    wb.create_sheet("Old").sheet_state = "hidden"
+    wb.save(path)
+
+
+class StoppedTest(unittest.TestCase):
+    """The command for a run that stopped without saying why. It must work when the install failed."""
+
+    BLOCKED = ("import runpy, sys; sys.modules.update(dict.fromkeys(['playwright', 'openpyxl', 'tzdata'])); "
+               "runpy.run_module('monthly.stopped', run_name='__main__')")
+
+    def setUp(self):
+        self.work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.work)
+
+    def stopped(self, *outcomes):
+        env = {**os.environ, "MONTHLY_WORK": str(self.work)}
+        env.update(zip(("OUTCOME_SIGNIN", "OUTCOME_BATCH", "OUTCOME_DOWNLOAD", "OUTCOME_CHECK", "OUTCOME_BUILD"), outcomes))
+        done = subprocess.run([sys.executable, "-c", self.BLOCKED], cwd=ROOT, env=env, capture_output=True,
+                              encoding="utf-8", timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads((self.work / "failure" / "error.json").read_text(encoding="utf-8"))
+
+    def test_the_step_that_did_not_succeed_is_named(self):
+        ok = "success"
+        cases = [(["skipped"] * 5, "Sign in"), ([""] * 5, "Sign in"),
+                 ([ok, "failure", "skipped", "skipped", "skipped"], "Run reports in ResMan"),
+                 ([ok, ok, "cancelled", "skipped", "skipped"], "Download"),
+                 ([ok, ok, ok, "skipped", "skipped"], "Check files"),
+                 ([ok] * 5, "Build report")]
+        for outcomes, step in cases:
+            with self.subTest(outcomes=outcomes):
+                self.assertEqual(self.stopped(*outcomes), {
+                    "step": step, "message": "The run stopped before it finished", "asked": None, "got": None})
+                shutil.rmtree(self.work / "failure")
+
+    def test_a_reason_already_written_is_kept(self):
+        (self.work / "failure").mkdir()
+        (self.work / "failure" / "error.json").write_text('{"step": "Download"}', encoding="utf-8")
+        self.assertEqual(self.stopped("failure"), {"step": "Download"})
+
+
+class RequirementsTest(unittest.TestCase):
+    """What is installed next to the ResMan password is pinned to the exact file."""
+
+    def test_every_package_has_a_version_and_a_hash(self):
+        text = (ROOT / "monthly" / "requirements-run.txt").read_text(encoding="utf-8")
+        entries = [line for line in text.replace("\\\n", " ").splitlines() if line and not line.startswith(("#", "--"))]
+        names = []
+        for entry in entries:
+            self.assertRegex(entry, r"^[a-z_-]+==[0-9.]+( +--hash=sha256:[0-9a-f]{64})+$")
+            names.append(entry.split("==")[0])
+        self.assertEqual(sorted(names), ["et-xmlfile", "greenlet", "openpyxl", "playwright", "pyee",
+                                         "typing-extensions", "tzdata"])
+        self.assertIn("\n--only-binary :all:\n", text)
+
+
+class GeneratedTimeTest(unittest.TestCase):
+    def test_the_time_a_report_was_made_is_new_york_time(self):
+        class Noon(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                noon = datetime.datetime(2026, 1, 15, 12, tzinfo=datetime.timezone.utc)
+                return noon.astimezone(tz) if tz else noon.replace(tzinfo=None)
+
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        files = samples.make_reports(folder, PROP.name)
+        fake = SimpleNamespace(datetime=Noon, date=datetime.date, time=datetime.time)
+        with patch.object(build_report, "dt", fake):
+            build_report.build([str(files["bv"])], str(folder / "r.html"), quiet=True)
+        self.assertIn('"generated":"2026-01-15 07:00"', (folder / "r.html").read_text(encoding="utf-8"))
 
 
 class CommandTest(unittest.TestCase):
@@ -92,8 +172,6 @@ class CommandTest(unittest.TestCase):
                          "capexColumn": PROP.capex_column},
             "month": samples.MONTH, "run": "4242", "warnings": [], "notes": {}, "settings": {}, "capexHistory": {},
             "eq": None, "capex": None})
-        self.assertFalse((self.work / "auth.json").exists())
-        self.assertNotIn("address", self.json("run.json"))
         self.assertFalse((self.work / "failure").exists())
 
     def test_a_missing_general_ledger_is_a_warning(self):
@@ -128,6 +206,7 @@ class CommandTest(unittest.TestCase):
             "Budget Variance could not be opened": lambda files: files["bv"].write_bytes(b"not a workbook"),
             "Budget Variance is for another property": lambda files: samples.budget(files["bv"], "Somewhere Else"),
             "Budget Variance is not the right report": lambda files: shutil.copy(files["t12"], files["bv"]),
+            "Budget Variance has a hidden sheet": lambda files: hide_a_sheet(files["bv"]),
         }
         for message, break_it in cases.items():
             with self.subTest(message):
@@ -144,13 +223,11 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.said.splitlines()[1:], ["Something went wrong in this step (ValueError)"])
         self.assert_quiet()
 
-    def test_a_failed_build_still_removes_the_session_and_the_address(self):
+    def test_a_build_that_exits_is_a_failure_like_any_other(self):
         self.downloaded()
         with patch.object(run, "build", side_effect=SystemExit("123456")):
             self.assertEqual(self.command("build"), 1)
         self.assertEqual(self.json("failure/error.json")["step"], "Build report")
-        self.assertFalse((self.work / "auth.json").exists())
-        self.assertNotIn("address", self.json("run.json"))
         self.assert_quiet()
 
     def test_wrong_input_stops_before_any_browser(self):
@@ -208,7 +285,8 @@ class WorkflowTest(unittest.TestCase):
         for line in ('name: Monthly Report', 'run-name: monthly ${{ inputs.code }} ${{ inputs.month }} ${{ inputs.request_id }}',
                      "  workflow_dispatch:", "permissions:\n  contents: read\n",
                      "  group: monthly-${{ inputs.code }}-${{ inputs.month }}\n  cancel-in-progress: false",
-                     "container: mcr.microsoft.com/playwright/python:v1.62.0-noble", "timeout-minutes: 20",
+                     "container: mcr.microsoft.com/playwright/python:v1.62.0-noble@sha256:aa81288e738725378becba5b3e06cb0f3a7f012a610e87e8d767a090ea3f740d\n",
+                     "    timeout-minutes: 30",
                      "MONTHLY_RUN: ${{ github.run_id }}"):
             self.assertIn(line, self.text)
         for trigger in ("push:", "schedule:", "pull_request"):
@@ -216,7 +294,8 @@ class WorkflowTest(unittest.TestCase):
         for name in ("code", "month", "request_id"):
             self.assertRegex(self.text, rf"\n      {name}:\n")
         self.assertIn("persist-credentials: false", self.text)
-        self.assertIn("pip install -r requirements.txt playwright==1.62.0", self.text)
+        self.assertIn("run: pip install --require-hashes -r monthly/requirements-run.txt\n", self.text)
+        self.assertEqual(self.text.count("pip install"), 1)
 
     def test_the_sign_in_reaches_only_the_sign_in_step(self):
         self.assertNotIn("secrets.", self.head)
@@ -230,6 +309,19 @@ class WorkflowTest(unittest.TestCase):
                 self.assertNotIn("${{", line.split("\n      ")[0])
         self.assertNotIn("run: |", self.text)
 
+    def test_actions_are_pinned_to_a_commit(self):
+        used = re.findall(r"uses: (\S+)( +# v\S+)?", self.text)
+        self.assertEqual(len(used), 3)
+        for action, version in used:
+            self.assertRegex(action, r"^actions/[a-z-]+@[0-9a-f]{40}$")
+            self.assertTrue(version)
+
+    def test_the_resman_steps_stop_before_the_job_does(self):
+        limit = lambda block: int(re.search(r"\n        timeout-minutes: (\d+)", block)[1])
+        limits = {name: limit(self.steps[name]) for name in ("Sign in", "Run reports in ResMan", "Download")}
+        self.assertGreaterEqual(limits["Run reports in ResMan"], 14)  # two tries of 6 minutes and the form
+        self.assertLess(sum(limits.values()), int(re.search(r"\n    timeout-minutes: (\d+)", self.head)[1]))
+
     def test_only_the_draft_and_the_failure_are_uploaded(self):
         uploads = [block for block in self.steps.values() if "upload-artifact" in block]
         self.assertEqual(len(uploads), 2)
@@ -237,12 +329,27 @@ class WorkflowTest(unittest.TestCase):
         for line in ("name: draft-${{ inputs.code }}-${{ inputs.month }}-${{ github.run_id }}",
                      "path: monthly-work/draft/", "retention-days: 30", "if-no-files-found: error"):
             self.assertIn(line, draft)
-        for line in ("if: failure()", "name: failure-${{ github.run_id }}", "path: monthly-work/failure/",
+        self.assertNotIn("if: ", draft)
+        for line in ("if: failure() || cancelled()", "name: failure-${{ github.run_id }}", "path: monthly-work/failure/",
                      "retention-days: 7", "if-no-files-found: error"):
             self.assertIn(line, failure)
-        clean = list(self.steps.values())[-1]
+
+    def test_a_run_that_stops_says_why_and_the_session_goes_first(self):
+        names = list(self.steps)
+        order = ["Build report", "Remove the session", "Keep the draft", "Note why it stopped", "Keep what went wrong"]
+        self.assertEqual(names[names.index("Build report"):], order)
+        clean = self.steps["Remove the session"]
         self.assertIn("if: always()", clean)
         self.assertIn("run: rm -f monthly-work/auth.json monthly-work/run.json", clean)
+        note = self.steps["Note why it stopped"]
+        self.assertIn("if: failure() || cancelled()", note)
+        self.assertIn("run: python -m monthly.stopped\n", note)
+        for command in ("signin", "batch", "download", "check", "build"):
+            self.assertIn(f"\n        id: {command}\n", self.steps[run.STEPS[command][0]])
+            self.assertIn(f"OUTCOME_{command.upper()}: ${{{{ steps.{command}.outcome }}}}", note)
+
+    def test_a_run_by_hand_leaves_nothing_to_commit(self):
+        self.assertIn("\n/monthly-work/\n", (ROOT / ".gitignore").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

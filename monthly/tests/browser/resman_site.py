@@ -299,8 +299,10 @@ class _Handler(BaseHTTPRequestHandler):
                 return None
         if url.path == "/Documents/DownloadFolder":
             site.downloads.append(self.path)
+            if not self._signed_in():
+                return self._redirect(f"{site.auth}/Account/Login")
             body = site.files.pop(0) if len(site.files) > 1 else site.files[0]
-            if body is None or not self._signed_in():
+            if body is None:
                 return self._send(500)
             return self._send(body=body, kind="application/zip")
         if url.path == "/":

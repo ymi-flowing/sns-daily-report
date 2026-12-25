@@ -2,6 +2,7 @@
 
 Each step is its own process and finds what the earlier ones left in the folder MONTHLY_WORK:
 run.json (what is being made), auth.json (the signed-in ResMan session) and source/ (the files).
+The session and the download address are removed when the download step ends.
 The result goes to draft/, or failure/ says what went wrong. Only those two are ever uploaded.
 
 Read from the environment: MONTHLY_CODE, MONTHLY_MONTH (YYYY-MM), MONTHLY_WORK, MONTHLY_RUN and,
@@ -20,14 +21,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import sync_playwright
 
 from . import download_reports as dl
-from .build_report import LABELS, build, detect, read_xlsx
-from .checks import SEVERAL, CheckError, capex_by_account, check_files
+from .build_report import KINDS, build, detect, read_xlsx
+from .checks import (HIDDEN, MISSING, NOT_THIS_REPORT, OTHER_MONTH, OTHER_PROPERTY, SEVERAL, UNREADABLE, CheckError,
+                     capex_by_account, check_files)
 from .properties import Property, load_properties
+from .stopped import NAMES as STEP_NAMES
+from .stopped import write_error
 
-KINDS = ("t12", "bv", "cfs", "dq", "gl")
 NAMES = {"t12": "T12", "bv": "Budget Variance", "cfs": "Cash Flow Statement", "dq": "Delinquency",
          "gl": "General Ledger"}
 UNEXPECTED = "Something went wrong in this step"
@@ -161,9 +164,16 @@ def _batch(job: Job) -> None:
 
 
 def _download(job: Job) -> None:
-    address = job.read()["address"]
-    with _browser_page(job) as page:
-        dl.download_batch(page, address, job.work / "source")
+    try:
+        address = job.read()["address"]
+        with _browser_page(job) as page:
+            dl.download_batch(page, address, job.work / "source")
+    finally:  # ResMan is not needed any more, whatever happened
+        (job.work / "auth.json").unlink(missing_ok=True)
+        with contextlib.suppress(FileNotFoundError):
+            state = job.read()
+            state.pop("address", None)
+            job.write(state)
 
 
 def _check(job: Job) -> None:
@@ -177,19 +187,7 @@ def _check(job: Job) -> None:
 
 
 def _build(job: Job) -> None:
-    try:
-        print("Building the report")
-        _write_draft(job)
-        print("The report is ready")
-    finally:  # the session and the download address are not needed any more, whatever happened
-        (job.work / "auth.json").unlink(missing_ok=True)
-        with contextlib.suppress(FileNotFoundError):
-            state = job.read()
-            state.pop("address", None)
-            job.write(state)
-
-
-def _write_draft(job: Job) -> None:
+    print("Building the report")
     prop, warnings = job.prop, job.read()["warnings"]
     files = job.sources()
     draft = job.work / "draft"
@@ -212,28 +210,24 @@ def _write_draft(job: Job) -> None:
         "figures": {"noi": figures["t12"].get("net_operating_income"), "net_income": figures["t12"].get("net_income"),
                     "occupancy": figures["t12"].get("occupancy"), "delinquency": figures["dq"].get("total")},
         "capex": capex_by_account(cash)})
+    print("The report is ready")
 
 
-# the command -> the name of its step in the workflow (the app shows these as progress), and what it does
-STEPS = {"signin": ("Sign in", _signin), "batch": ("Run reports in ResMan", _batch),
-         "download": ("Download", _download), "check": ("Check files", _check), "build": ("Build report", _build)}
+# the command -> the name of its step in the workflow, and what it does
+_DOES = {"signin": _signin, "batch": _batch, "download": _download, "check": _check, "build": _build}
+STEPS = {command: (name, _DOES[command]) for command, name in STEP_NAMES.items()}
 
 
 # ------------------------------------------------------------------------------------------- main
-def _sentence(e: CheckError, job: Job) -> str:
+_SENTENCES = {MISSING: "was not in the ResMan download", UNREADABLE: "could not be opened",
+              SEVERAL: "holds more than one report", HIDDEN: "has a hidden sheet",
+              OTHER_PROPERTY: "is for another property", OTHER_MONTH: "is for another month",
+              NOT_THIS_REPORT: "is not the right report"}
+
+
+def _sentence(e: CheckError) -> str:
     """Which report is wrong and how, without any value from the file."""
-    name = NAMES[e.kind]
-    if e.got == "nothing":
-        return f"{name} was not in the ResMan download"
-    if e.got == "a file that could not be opened":
-        return f"{name} could not be opened"
-    if e.got == SEVERAL:
-        return f"{name} holds more than one report"
-    if e.asked == job.prop.name:
-        return f"{name} is for another property"
-    if e.asked != LABELS[e.kind]:
-        return f"{name} is for another month"
-    return f"{name} is not the right report"
+    return f"{NAMES[e.kind]} {_SENTENCES[e.why]}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -246,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         print("MONTHLY_WORK is not set")
         return 1
     step, function = STEPS[args[0]]
-    asked = got = job = None
+    asked = got = None
     try:
         _use_test_site()
         job = _job()
@@ -254,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     except (RunError, dl.DownloadError) as e:
         message = str(e)
     except CheckError as e:
-        message, asked, got = _sentence(e, job), e.asked, e.got
+        message, asked, got = _sentence(e), e.asked, e.got
     except (Exception, SystemExit) as e:  # noqa: BLE001  (its text can quote a file, so only its type is shown)
         message = UNEXPECTED
         print(f"{UNEXPECTED} ({type(e).__name__})", flush=True)
@@ -262,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if message != UNEXPECTED:
         print(message, flush=True)
-    _write_json(Path(work) / "failure" / "error.json", {"step": step, "message": message, "asked": asked, "got": got})
+    write_error(Path(work), step, message, asked, got)
     return 1
 
 

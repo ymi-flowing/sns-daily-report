@@ -127,13 +127,26 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(warnings, ["The General Ledger holds more than one report, so it was left out."])
         self.assertNotIn("gl", files)
 
-    def test_a_hidden_second_report_is_not_counted(self):
-        files = self.files()
-        self.add_sheet(files["bv"], files["t12"])
-        wb = openpyxl.load_workbook(files["bv"])
+    def hide_a_sheet(self, path, source):
+        self.add_sheet(path, source)
+        wb = openpyxl.load_workbook(path)
         wb["Second"].sheet_state = "hidden"
-        wb.save(files["bv"])
-        self.assertEqual(check_files(files, PROP, "2026-09", self.dq), [])
+        wb.save(path)
+
+    def test_a_hidden_sheet_in_a_required_file_is_refused(self):
+        """Hidden sheets would be stored and put into the report without anyone seeing them."""
+        files = self.files()
+        self.hide_a_sheet(files["bv"], files["t12"])
+        with self.assertRaises(CheckError) as cm:
+            check_files(files, PROP, "2026-09", self.dq)
+        self.assertEqual((cm.exception.kind, cm.exception.got), ("bv", "a file with a hidden sheet"))
+
+    def test_a_hidden_sheet_in_the_general_ledger_is_a_warning(self):
+        files = self.files()
+        self.hide_a_sheet(files["gl"], files["t12"])
+        self.assertEqual(check_files(files, PROP, "2026-09", self.dq),
+                         ["The General Ledger has a hidden sheet, so it was left out."])
+        self.assertNotIn("gl", files)
 
     def test_missing_general_ledger_is_a_warning(self):
         self.assertEqual(len(self.check(without="gl")), 1)

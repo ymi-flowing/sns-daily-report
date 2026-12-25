@@ -12,6 +12,8 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from playwright.sync_api import Page
+
 from monthly import download_reports as dl
 from monthly import run
 from monthly.tests.browser import samples
@@ -54,6 +56,9 @@ class WholeRunTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, f"{command}: {done.stdout}{done.stderr}")
             if command == "batch":
                 self.assertTrue((work / "auth.json").is_file())
+            if command == "download":  # ResMan is not needed any more
+                self.assertFalse((work / "auth.json").exists())
+                self.assertNotIn("address", json.loads((work / "run.json").read_text(encoding="utf-8")))
 
         self.assertEqual(len(site.sign_in_posts), 1)
         self.assertEqual(site.runs[0]["period"], "September 2026")
@@ -100,12 +105,12 @@ class FailedStepTest(SiteTest):
         patcher = patch.object(run, "open_browser", shared)
         patcher.start()
         self.addCleanup(patcher.stop)
-        take = run.Page.screenshot
+        take = Page.screenshot
 
         def screenshot(page, **how):
             self.masked.append([locator.count() for locator in how["mask"]])
             return take(page, **how)
-        patcher = patch.object(run.Page, "screenshot", screenshot)
+        patcher = patch.object(Page, "screenshot", screenshot)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -128,6 +133,17 @@ class FailedStepTest(SiteTest):
                                         "asked": None, "got": None})
         self.assertTrue(self.screenshot_taken())
         self.assertEqual(self.masked[0][0], 2)  # From and Send to
+
+    def test_a_failed_download_still_removes_the_session_and_the_address(self):
+        self.assertEqual(self.command("signin"), 0, self.said.getvalue())
+        path = self.work / "run.json"
+        state = json.loads(path.read_text(encoding="utf-8"))
+        path.write_text(json.dumps({**state, "address": self.site.app + NEW_LINK}), encoding="utf-8")
+        self.site.files = [None]
+        self.assertEqual(self.command("download"), 1)
+        self.assertEqual(self.error()["step"], "Download")
+        self.assertFalse((self.work / "auth.json").exists())
+        self.assertNotIn("address", json.loads(path.read_text(encoding="utf-8")))
 
     def test_a_failed_sign_in_takes_no_picture(self):
         self.env["RESMAN_PASS"] = "not-it"
@@ -162,7 +178,7 @@ class FailedStepTest(SiteTest):
     def test_a_screenshot_that_fails_does_not_hide_the_error(self):
         self.assertEqual(self.command("signin"), 0, self.said.getvalue())
         self.site.answers = [("error",)]
-        with patch.object(run.Page, "screenshot", side_effect=RuntimeError("no picture")):
+        with patch.object(Page, "screenshot", side_effect=RuntimeError("no picture")):
             self.assertEqual(self.command("batch"), 1)
         self.assertEqual(self.error()["message"], "ResMan did not finish the reports")
 

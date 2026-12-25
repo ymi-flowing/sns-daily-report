@@ -31,6 +31,7 @@ import re
 import sys
 import warnings
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 warnings.filterwarnings("ignore", module="openpyxl")  # e.g. "Sparkline Group extension is not supported"
 
@@ -180,6 +181,7 @@ LABELS = {
     "conversion": "Conversion rates (Vac+Inc+COC tab)", "renew": "Renewal targets (Renew.NTV tab)",
 }
 REQUIRED = ["t12", "bv", "cfs", "dq"]
+KINDS = (*REQUIRED, "gl")  # the reports of one monthly run
 SETUP = ("propbook", "capexbudget")  # one file each for all properties
 
 
@@ -303,7 +305,7 @@ def build(inputs: list[str], output: str, quiet=False, state: dict | None = None
 
     html = _page()
     payload = {"workbooks": workbooks, "reset": True,
-               "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
+               "generated": dt.datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M")}
     page = html.replace(PLACEHOLDER, f'<script id="embedded-data" type="application/json">{script_json(payload)}</script>')
     doc = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'

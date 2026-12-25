@@ -169,6 +169,13 @@ class RunBatchTest(RunTest):
             self.assertEqual(dl._is_download_address(urljoin(dl.APP_URL, address)), good, address)
 
 
+class SignedOutTest(RunTest):
+    def test_a_lost_session_is_said_as_such_not_as_a_form_problem(self):
+        self.context.clear_cookies()
+        self.assert_fails("batch", "ResMan asked to sign in again", self.run_batch)
+        self.assert_nothing_sent()
+
+
 class DownloadBatchTest(SiteTest):
     @classmethod
     def setUpClass(cls):
@@ -235,6 +242,11 @@ class DownloadBatchTest(SiteTest):
     def test_the_second_try_can_succeed(self):
         files = self.get(None, self.zipped(self.full_set()))
         self.assertEqual((len(files), len(self.site.downloads)), (5, 2))
+
+    def test_a_lost_session_is_not_tried_again(self):
+        self.context.clear_cookies()
+        self.assert_fails("download", "ResMan asked to sign in again", self.get, self.zipped(self.full_set()))
+        self.assertEqual((len(self.site.downloads), self.written()), (1, []))
 
     def test_an_address_elsewhere_is_not_asked(self):
         self.assert_fails("download", "Could not download the reports from ResMan",

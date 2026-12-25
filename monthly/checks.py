@@ -11,15 +11,17 @@ _MONTHS = ("january", "february", "march", "april", "may", "june",
            "july", "august", "september", "october", "november", "december")
 _NUMBER_OF = {word: i for i, name in enumerate(_MONTHS, 1) for word in (name, name[:3])}
 _WORD_OR_YEAR = re.compile(r"\b(?:[A-Za-z]+|\d{4})\b")
-SEVERAL = "more than one report"  # CheckError.got for a file with several report sheets
+# why a file was refused (CheckError.why)
+MISSING, UNREADABLE, NOT_THIS_REPORT = "missing", "unreadable", "not this report"
+SEVERAL, HIDDEN, OTHER_PROPERTY, OTHER_MONTH = "several", "hidden", "other property", "other month"
 
 
 class CheckError(Exception):
-    """A required file is not what was asked for. All three fields can be shown to a person."""
+    """A required file is not what was asked for. kind, asked and got can be shown to a person."""
 
-    def __init__(self, kind: str, asked: str, got: str):
+    def __init__(self, kind: str, asked: str, got: str, why: str):
         super().__init__(f"{kind}: asked for {asked}, got {got}")
-        self.kind, self.asked, self.got = kind, asked, got
+        self.kind, self.asked, self.got, self.why = kind, asked, got, why
 
 
 def _text(v) -> str:
@@ -90,25 +92,28 @@ def capex_by_account(rows) -> dict[str, float]:
 def _checked_rows(kind: str, path: Path | None, prop: Property, month: str):
     """The rows of the report in path; CheckError if it is not this report, property and month."""
     if path is None or not Path(path).is_file():
-        raise CheckError(kind, LABELS[kind], "nothing")
+        raise CheckError(kind, LABELS[kind], "nothing", MISSING)
     try:
-        sheets = [s["rows"] for s in read_xlsx(Path(path))["sheets"] if not s["hidden"]]
+        every = read_xlsx(Path(path))["sheets"]
+        sheets = [s["rows"] for s in every if not s["hidden"]]
         kinds = [detect(rows) for rows in sheets]
     except Exception as e:  # noqa: BLE001  (openpyxl raises many types on a bad file)
-        raise CheckError(kind, LABELS[kind], "a file that could not be opened") from e
+        raise CheckError(kind, LABELS[kind], "a file that could not be opened", UNREADABLE) from e
+    if len(sheets) != len(every):  # it would be stored and put into the report without being seen
+        raise CheckError(kind, LABELS[kind], "a file with a hidden sheet", HIDDEN)
     if kind not in kinds:
         other = next((LABELS[k] for k in kinds if k), "an unknown file")
-        raise CheckError(kind, LABELS[kind], other)
+        raise CheckError(kind, LABELS[kind], other, NOT_THIS_REPORT)
     if sum(k is not None for k in kinds) > 1:  # the report page would read them all
-        raise CheckError(kind, LABELS[kind], SEVERAL)
+        raise CheckError(kind, LABELS[kind], "more than one report", SEVERAL)
     rows = sheets[kinds.index(kind)]
     name = _text(rows[0][0]) if rows and rows[0] else ""
     if not matches_name(prop, name):
-        raise CheckError(kind, prop.name, name or "no property name")
+        raise CheckError(kind, prop.name, name or "no property name", OTHER_PROPERTY)
     got = report_month(kind, rows)
     if got != month:
         named = _months_in(_period_text(kind, rows))
-        raise CheckError(kind, month, got or " and ".join(named) or "no month")
+        raise CheckError(kind, month, got or " and ".join(named) or "no month", OTHER_MONTH)
     return rows
 
 
@@ -117,16 +122,11 @@ def _ledger_warning(path: Path | None, prop: Property, month: str) -> str | None
     try:
         _checked_rows("gl", path, prop, month)
     except CheckError as e:
-        if e.got == "nothing":
+        if e.why == MISSING:
             return "The General Ledger was not downloaded, so the report has no ledger notes."
-        if e.got == SEVERAL:
-            problem = "holds more than one report"
-        elif e.asked == prop.name:
-            problem = "is for a different property"
-        elif e.asked == month:
-            problem = "is for a different month"
-        else:
-            problem = "could not be read as a General Ledger"
+        problem = {OTHER_PROPERTY: "is for a different property", OTHER_MONTH: "is for a different month",
+                   SEVERAL: "holds more than one report", HIDDEN: "has a hidden sheet"}.get(
+                       e.why, "could not be read as a General Ledger")
         return f"The General Ledger {problem}, so it was left out."
     return None
 

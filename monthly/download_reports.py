@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 from playwright.sync_api import Error as PlaywrightError
 
-from .build_report import detect, read_xlsx
+from .build_report import KINDS, detect, read_xlsx
 from .properties import Property
 
 APP_URL = "https://sns.myresman.com"
@@ -40,8 +40,8 @@ QUIET = 1  # how long the form must stay as asked before it is believed
 _RUN_PATH = "/AsyncReports/RunReportBatch"
 _PERIODS_PATH = "/Reports/GetDisplayablePropertyAccountingPeriods"
 _DOWNLOAD_PATH = "/Documents/DownloadFolder"
+SIGNED_OUT = "ResMan asked to sign in again"
 _FORM_BATCH = '#ReportBatchForm [id="ReportBatchID"]'  # the run page's own batch list
-_KINDS = ("t12", "bv", "cfs", "dq", "gl")
 # the batch's reports and the type of each as the form states it (compared without spaces and case)
 _TYPES = {"Budget Variance": "period", "Cash Flow Statement": "periodrange", "Trailing Profit and Loss": "period",
           "Delinquency": "period", "General Ledger By Property": "periodrange"}
@@ -95,6 +95,17 @@ def _only_download_errors(kind: str, message: str):
                 raise DownloadError(kind, message) from None
         return run
     return wrap
+
+
+@contextlib.contextmanager
+def _while_signed_in(page, kind: str):
+    """A failure that leaves the page on the sign-in host is a lost session, not what was being done."""
+    try:
+        yield
+    except Exception:
+        if _same_host(page.url, AUTH_URL):
+            raise DownloadError(kind, SIGNED_OUT) from None
+        raise
 
 
 def _say(text: str) -> None:
@@ -162,21 +173,22 @@ def run_batch(page, prop: Property, month: str, dq_month: str) -> str:
     """
     first = date.fromisoformat(f"{month}-01")
     dq_label = f"{date.fromisoformat(f'{dq_month}-01'):%B %Y}"
-    for attempt in (1, 2):
-        _say("Filling in the report form")
-        with _PeriodRequests(page) as periods:
-            batch = _open_form(page)
-            rows = _fill_form(page, periods, prop, first, dq_label)
-            expected = _expected(page, batch, prop, first, dq_label, rows)
-            _check_form(page, batch, prop, first, dq_label, rows)
-            periods.check()
-        _say("Waiting for ResMan to make the reports")
-        address = _press_ok(page, expected)
-        if address:
-            return address
-        if attempt == 1:
-            _say("ResMan did not finish the reports, trying once more")
-    raise DownloadError("batch", "ResMan did not finish the reports")
+    with _while_signed_in(page, "batch"):
+        for attempt in (1, 2):
+            _say("Filling in the report form")
+            with _PeriodRequests(page) as periods:
+                batch = _open_form(page)
+                rows = _fill_form(page, periods, prop, first, dq_label)
+                expected = _expected(page, batch, prop, first, dq_label, rows)
+                _check_form(page, batch, prop, first, dq_label, rows)
+                periods.check()
+            _say("Waiting for ResMan to make the reports")
+            address = _press_ok(page, expected)
+            if address:
+                return address
+            if attempt == 1:
+                _say("ResMan did not finish the reports, trying once more")
+        raise DownloadError("batch", "ResMan did not finish the reports")
 
 
 def _field(page, field_id: str):
@@ -615,7 +627,7 @@ def _kind_of(data: bytes) -> str | None:
         except Exception:  # noqa: BLE001  (openpyxl raises many types on a bad file)
             return None
     kinds = (detect(sheet["rows"]) for sheet in sheets if not sheet["hidden"])
-    return next((kind for kind in kinds if kind in _KINDS), None)
+    return next((kind for kind in kinds if kind in KINDS), None)
 
 
 def _reports_in(data: bytes) -> dict[str, bytes]:
@@ -644,13 +656,15 @@ def download_batch(page, address: str, out_dir: Path) -> dict[str, Path]:
     if not _is_download_address(address):
         raise failed
     out_dir = Path(out_dir)
-    for kind in _KINDS:  # what an earlier download left must not be taken for this one
+    for kind in KINDS:  # what an earlier download left must not be taken for this one
         (out_dir / f"{kind}.xlsx").unlink(missing_ok=True)
     _say("Downloading the reports")
     reports = None
     for attempt in (1, 2):
         try:
             response = page.context.request.get(address, timeout=_ms(DOWNLOAD_TIMEOUT))
+            if response.status == 401 or _same_host(response.url, AUTH_URL):
+                raise DownloadError("download", SIGNED_OUT)
             if response.ok:
                 reports = _reports_in(response.body())
                 break
