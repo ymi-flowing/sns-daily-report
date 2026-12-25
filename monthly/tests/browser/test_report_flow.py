@@ -132,6 +132,10 @@ class ReportFlowTest(BrowserTest, WebTest):
         self.assertTrue(self.download(page, "Report (PDF)")[1].startswith(b"%PDF"))
         self.assertEqual([line for line in said if "Content Security Policy" in line], [])
 
+        # only the three libraries themselves may be loaded from cdnjs
+        self.assertEqual(page.evaluate("""new Promise(done=>{ const s=document.createElement('script');
+            s.src='https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js';
+            s.onload=()=>done('loaded'); s.onerror=()=>done('refused'); document.head.append(s); })"""), "refused")
         # the policy is in force: the page cannot call an address of another site
         self.assertEqual(page.evaluate("fetch('https://example.com/').then(()=>'sent',()=>'refused')"), "refused")
         self.assertIn("Content Security Policy", " ".join(said))

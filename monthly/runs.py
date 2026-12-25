@@ -412,10 +412,13 @@ def month_page(gh: GitHub, month: str | None = None) -> dict:
 
 
 # ------------------------------------------------------------------------------------------- drafts
-def read_draft(gh: GitHub, run_id) -> dict[str, bytes]:
-    """report.html, meta.json and the source files a run saved. DraftExpired if it is gone."""
+def read_draft(gh: GitHub, run_id, listed: Run | None = None) -> dict[str, bytes]:
+    """report.html, meta.json and the source files a run saved. DraftExpired if it is gone.
+
+    listed is the run as list_runs gave it, which saves asking for it again.
+    """
     try:
-        run = _run(gh, run_id)
+        run = listed or _run(gh, run_id)
     except HttpError as e:
         if e.status != 404:
             raise

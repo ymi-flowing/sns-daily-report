@@ -11,10 +11,12 @@ import json
 import re
 import urllib.parse
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 from . import runs, web
 from .github_store import DataStore, GitHub, StorageError
-from .state import capex_runs, file_bytes, load_state, notes_path, read_parts, record_capex, set_state, state_rev
+from .state import (capex_runs, data_paths, file_bytes, load_state, notes_path, read_parts, record_capex, set_state,
+                    state_rev)
 from .web import HttpError
 
 KINDS = {"t12": "T12", "bv": "Budget Variance", "cfs": "Cash Flow Statement", "dq": "Delinquency",
@@ -27,10 +29,15 @@ NOTE_KEY = re.compile(r"[0-9]{4}-[0-9]{4}|cf:[^\x00-\x1f\x7f-\x9f]{1,80}")
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # all but tab and line breaks
 MAX_NOTE = 4000  # characters
 EARLIER = 3  # earlier runs read at most when a draft is opened, to record their CapEx
+WORKERS = 4  # calls to GitHub made side by side
 HTML = "text/html; charset=utf-8"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-# What a report page may load and reach: itself, and the three libraries of the PDF and Excel exports.
-POLICY = ("default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; "
+# The libraries of the PDF and Excel exports, as report-export.js loads them (a test compares the two).
+CDN = "https://cdnjs.cloudflare.com/ajax/libs/"
+LIBRARIES = ("xlsx/0.18.5/xlsx.full.min.js", "html2canvas/1.4.1/html2canvas.min.js", "jspdf/2.5.1/jspdf.umd.min.js")
+# What a report page may load and reach: itself and those three files.
+POLICY = (f"default-src 'none'; script-src 'unsafe-inline' {' '.join(CDN + name for name in LIBRARIES)}; "
+          "style-src 'unsafe-inline'; "
           "img-src data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 TOO_LARGE = "Too large to send together. Download the files one by one."
 NO_FINAL = "There is no such final report"
@@ -81,8 +88,12 @@ def _download(what: str, stem: str, report, source, accept: str):
         return _answer(report(), HTML, accept, f"{stem} - Report.html")
     if what == "zip":
         files = {f"{stem} - Report.html": report()}
-        files.update({f"{stem} - {label}.xlsx": data for kind, label in KINDS.items()
-                      if (data := source(kind)) is not None})
+        for kind, label in KINDS.items():
+            data = source(kind)
+            if data is not None:
+                files[f"{stem} - {label}.xlsx"] = data
+            elif kind != "gl":  # only the ledger may be missing: a zip without the others would mislead
+                raise StorageError()
         return _answer(_zipped(files), "application/zip", accept, f"{stem}.zip")
     data = source(what)
     if data is None:
@@ -91,39 +102,45 @@ def _download(what: str, stem: str, report, source, accept: str):
 
 
 # --------------------------------------------------------------------------------------------- drafts
-def _record_capex(gh: GitHub, store: DataStore, meta: dict) -> bool:
+def _record_capex(gh: GitHub, store: DataStore, meta: dict, listing, pool: ThreadPoolExecutor) -> bool:
     """Record the CapEx of this run and of earlier ones that are not recorded yet. False if something failed.
 
     A draft is kept for 30 days only, so this is when its figures are saved for later months.
+    listing is the future of runs.list_runs.
     """
-    complete, metas = True, [meta]
+    complete, metas, code = True, [meta], meta["code"]
     try:
-        have = capex_runs(store, meta["code"])
+        have = capex_runs(store, code)
         have[meta["month"]] = max(have.get(meta["month"], 0), int(meta["run"]))
-        newest: dict[str, int] = {}
-        for run in runs.list_runs(gh):
-            if run.code == meta["code"] and run.result == "draft":
-                newest[run.month] = max(newest.get(run.month, 0), run.id)
-        missing = sorted((run for month, run in newest.items() if run > have.get(month, 0)), reverse=True)
-        for run_id in missing[:EARLIER]:
+        newest = {}
+        for run in listing.result():
+            if run.code == code and run.result == "draft" and (run.month not in newest or run.id > newest[run.month].id):
+                newest[run.month] = run
+        missing = sorted((run for run in newest.values() if run.id > have.get(run.month, 0)),
+                         key=lambda run: run.id, reverse=True)
+        for reading in [pool.submit(runs.read_draft, gh, run.id, run) for run in missing[:EARLIER]]:
             try:
-                metas.append(json.loads(runs.read_draft(gh, run_id)["meta.json"]))
+                metas.append(json.loads(reading.result()["meta.json"]))
             except runs.DraftExpired:
                 pass  # its figures are gone, and there is nothing anyone can do about it
             except StorageError:
                 complete = False
-        record_capex(store, meta["code"], metas)
-    except (StorageError, HttpError, KeyError, TypeError, ValueError):
+        return record_capex(store, code, metas) and complete
+    except (StorageError, HttpError):
         return False
-    return complete
 
 
 def _draft(gh: GitHub, run_id: str, what: str | None, accept: str):
     """The draft of a run: its page, or with what a file to download."""
-    files = runs.read_draft(gh, run_id)
-    meta = json.loads(files["meta.json"])
-    store = DataStore(gh)
-    recorded = what is not None or _record_capex(gh, store, meta)  # only opening the page writes anything
+    store, recorded = DataStore(gh), True
+    with ThreadPoolExecutor(WORKERS) as pool:
+        if what is None:  # opening the page: what needs nothing from the draft is asked for meanwhile
+            listing, ahead = pool.submit(runs.list_runs, gh), pool.submit(store.reader)
+        files = runs.read_draft(gh, run_id)
+        meta = json.loads(files["meta.json"])
+        if what is None:  # only this writes anything
+            list(pool.map(ahead.result(), data_paths(meta["code"], meta["month"])))  # the store keeps them
+            recorded = _record_capex(gh, store, meta, listing, pool)
 
     def report() -> bytes:
         state = load_state(store, meta, "draft" if what is None else "view")
@@ -147,14 +164,14 @@ def _final(gh: GitHub, final: str, what: str | None, accept: str):
             and VERSION.fullmatch(parts[2])):
         raise _bad(NO_FINAL)
     code, month, version = parts
-    store, folder = DataStore(gh), f"finals/{month}/{code}/{version}"
-    page = store.read(f"{folder}/report.html")
+    read, folder = DataStore(gh).reader(), f"finals/{month}/{code}/{version}"
+    page = read(f"{folder}/report.html")
     if page is None:
         raise HttpError(404, NO_FINAL)
     if what is None:
         return _answer(page, HTML, accept)
     stem = f"{runs.PROPERTIES[code].name} - {month} {version}"
-    return _download(what, stem, lambda: page, lambda kind: store.read(f"{folder}/source/{kind}.xlsx"), accept)
+    return _download(what, stem, lambda: page, lambda kind: read(f"{folder}/source/{kind}.xlsx"), accept)
 
 
 def open_report(gh: GitHub, query: dict, accept: str):

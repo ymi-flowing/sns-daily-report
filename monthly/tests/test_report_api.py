@@ -2,17 +2,18 @@
 
 All data is made up.
 """
-import contextlib
 import gzip
 import io
 import json
 import os
 import random
 import re
+import threading
 import time
 import unittest
 import urllib.parse
 import zipfile
+from pathlib import Path
 from unittest import mock
 
 from monthly import runs
@@ -179,12 +180,62 @@ class Opening(ReportTest):
                 self.assertTrue(body["error"])
 
     def test_the_page_may_load_only_what_it_needs(self):
+        code = (Path(__file__).resolve().parents[1] / "report-export.js").read_text(encoding="utf-8")
+        cdn = re.search(r'const CDN="([^"]+)"', code)[1]
+        libraries = [cdn + src for src in re.findall(r'src:"([^"]+)"', code)]
+        self.assertEqual(len(libraries), 3)
         for query in (f"run={self.draft()}", f"final={self.final()}"):
             policy = self.get(query)[1]["Content-Security-Policy"]
             self.assertEqual(dict(part.strip().split(" ", 1) for part in policy.split(";")), {
-                "default-src": "'none'", "script-src": "'unsafe-inline' https://cdnjs.cloudflare.com",
+                "default-src": "'none'", "script-src": " ".join(["'unsafe-inline'", *libraries]),
                 "style-src": "'unsafe-inline'", "img-src": "data: blob:", "connect-src": "'self'",
                 "frame-ancestors": "'none'", "base-uri": "'none'", "form-action": "'self'"})
+
+
+class StrayAnswers(ReportTest):
+    """GitHub can answer 404 for a file that is there. That must never pass for a report without it."""
+
+    def lose(self, part):
+        self.fake.on_next("GET", part, lambda: self.fake.fail_next(1, 404))
+
+    def test_a_data_file_that_does_not_come_is_503_right_after_the_commit_too(self):
+        self.setups()
+        self.put({f"notes/{CODE}/{self.month}.json": {"6500-0150": "Kept"},
+                  f"settings/{CODE}.json": {"settings": {"combineRent": False}}})
+        run = self.draft()
+        for part in ("/contents/notes/", "/contents/settings/", "/contents/setup/eq-unit.json",
+                     "/contents/setup/capex-budget", "/git/trees/", "/git/ref/"):
+            with self.subTest(part=part):
+                self.lose(part)
+                status, _, body = self.get(f"run={run}")
+                self.assertEqual(status, 503, body if status != 200 else state_of(body))
+        state = self.opened(run)
+        self.assertEqual((state["notes"], state["settings"]), ({"6500-0150": "Kept"}, {"combineRent": False}))
+        self.assertTrue(state["eq"] and state["capex"])
+
+    def test_a_download_is_never_without_the_notes(self):
+        self.put({f"notes/{CODE}/{self.month}.json": {"6500-0150": "Kept"}})
+        run = self.draft()
+        self.lose("/contents/notes/")
+        self.assertEqual(self.get(f"run={run}&file=report&download=1")[0], 503)
+
+    def test_a_final_is_never_missing_or_cut_short(self):
+        final = self.final()
+        for part, query in (("report.html", f"final={final}"), ("report.html", f"final={final}&file=zip&download=1"),
+                            ("source/t12.xlsx", f"final={final}&file=zip&download=1"),
+                            ("source/t12.xlsx", f"final={final}&file=t12&download=1"),
+                            ("source/gl.xlsx", f"final={final}&file=zip&download=1")):
+            with self.subTest(part=part, query=query):
+                self.lose(part)
+                self.assertEqual(self.get(query)[0], 503)
+
+    def test_a_zip_is_made_without_the_ledger_only(self):
+        for kind in ("t12", "bv", "cfs", "dq"):
+            files = sources()
+            del files[kind]
+            final = self.final(f"v{len(files)}{list(KINDS).index(kind)}", files=files)
+            status, _, _ = self.get(f"final={final}&file=zip&download=1")
+            self.assertEqual(status, 503, kind)
 
 
 class CapexByMonth(ReportTest):
@@ -206,6 +257,39 @@ class CapexByMonth(ReportTest):
         self.assertEqual(state["capexHistory"], {self.earlier[0]: {"a": 2}, self.earlier[1]: {"a": 3}, self.month: {"a": 4}})
         self.assertEqual(state["warnings"], [])
         self.assertIsNone(self.stored("settings/TV.json"))
+
+    def test_a_report_carries_no_later_month(self):
+        last_year = f"{self.year - 1}-{self.month[5:]}"
+        later = runs.month_choices(runs.today())[0]
+        self.put({f"settings/{CODE}.json": {"capexHistory": {
+            last_year: {"run": "1", "amounts": {"a": 1}}, later: {"run": "2", "amounts": {"a": 98765}}}}})
+        state = self.opened(self.draft(capex={"a": 3}))
+        self.assertEqual(state["capexHistory"], {last_year: {"a": 1}, self.month: {"a": 3}})
+        earlier = self.opened(self.draft(self.earlier[0], capex={"a": 4}))
+        self.assertEqual(sorted(earlier["capexHistory"]), sorted([self.earlier[0], last_year]))
+        # and the note's answer counts the same months
+        status, body = self.note(month=self.earlier[0], rev=earlier["rev"])
+        self.assertEqual((status, body["changed"]), (200, False))
+
+    def test_one_bad_earlier_draft_does_not_block_the_others(self):
+        good = self.draft(self.earlier[0], capex={"a": 1})
+        for month, capex in zip(self.earlier[1:3], ("lots", {"a": "1"})):
+            self.draft(month, capex=capex)
+        opened = self.draft(capex={"a": 2})
+        state = self.opened(opened)
+        self.assertEqual(self.history(), {self.earlier[0]: (str(good), {"a": 1}), self.month: (str(opened), {"a": 2})})
+        self.assertEqual(state["warnings"], [CAPEX_WARNING])
+
+    def test_a_stored_file_of_the_wrong_shape_is_503(self):
+        run = self.draft()
+        for path, data in ((f"settings/{CODE}.json", [1]), (f"settings/{CODE}.json", {"capexHistory": [1]}),
+                           (f"settings/{CODE}.json", {"capexHistory": {self.month: 5}}),
+                           (f"notes/{CODE}/{self.month}.json", "text"), ("setup/eq-unit.json", [1])):
+            with self.subTest(data=data):
+                self.put({path: data})
+                status, _, body = self.get(f"run={run}")
+                self.assertEqual((status, body), (503, {"error": "Could not reach storage"}))
+                self.put({path: None})
 
     def test_an_older_run_never_replaces_a_newer_one_and_nothing_new_is_no_commit(self):
         older = self.draft(capex={"a": 1})
@@ -265,6 +349,33 @@ class CapexByMonth(ReportTest):
         self.assertEqual(self.get(f"run={run}&download=1")[0], 200)
         self.assertEqual(self.get(f"final={final}")[0], 200)
         self.assertEqual(self.head(), head)
+
+
+class Speed(ReportTest):
+    """Every call to GitHub takes a while, so those that need nothing from each other are made side by side."""
+    DELAY = 0.1  # seconds; one after another, the 31 calls of a first opening took over 3 s
+
+    def timed(self, run):
+        self.fake.delay, asked = self.DELAY, len(self.fake.requests)
+        start = time.perf_counter()
+        self.opened(run)
+        took = time.perf_counter() - start
+        self.fake.delay = 0.0
+        return took, self.fake.requests[asked:]
+
+    def test_the_time_to_open_a_draft(self):
+        self.setups()
+        self.put({f"notes/{CODE}/{self.month}.json": {"6500-0150": "Kept"}})
+        for month in self.earlier[:3]:
+            self.draft(month)
+        run = self.draft()
+        took, asked = self.timed(run)
+        self.assertLess(took, 20 * self.DELAY)  # 13 calls deep
+        self.assertEqual(len([r for r in asked if "/contents/settings/" in r.path]), 0)  # there was none yet
+        took, asked = self.timed(run)
+        self.assertLess(took, 9 * self.DELAY)  # 5 calls deep
+        self.assertEqual(len([r for r in asked if "/contents/settings/" in r.path]), 1)
+        self.assertEqual([r for r in asked if r.method != "GET"], [])
 
 
 class Downloads(ReportTest):
@@ -451,6 +562,44 @@ class Notes(ReportTest):
         self.assertEqual(self.opened(run)["notes"]["cf:ODD \udc00"], "x")
         self.assertEqual(self.download(f"run={run}", "report")[1], "text/html; charset=utf-8")
 
+    def together(self, *notes):
+        """These saves, sent at the same moment."""
+        start, answers = threading.Barrier(len(notes)), [None] * len(notes)
+
+        def save(i, note):
+            start.wait()
+            answers[i] = self.note(**note)
+
+        self.fake.delay = 0.05  # so that both read before either writes
+        threads = [threading.Thread(target=save, args=(i, note)) for i, note in enumerate(notes)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+        self.fake.delay = 0.0
+        self.assertEqual(len([r for r in self.fake.requests if r.method == "PATCH"]), 3 if answers[0][0] == answers[1][0] else 2)
+        return answers
+
+    def test_two_saves_at_the_same_moment_both_last(self):
+        answers = self.together({"key": "6500-0150", "text": "One"}, {"key": "6500-0180", "text": "Two"})
+        self.assertEqual([status for status, _ in answers], [200, 200])
+        self.assertEqual(self.notes(), {"6500-0150": "One", "6500-0180": "Two"})
+
+    def test_of_two_saves_of_one_note_at_the_same_moment_one_wins_and_the_other_hears_of_it(self):
+        answers = self.together({"text": "One"}, {"text": "Two"})
+        lost, won = sorted(answers, key=lambda answer: -answer[0])
+        self.assertEqual((won[0], lost[0]), (200, 409))
+        self.assertEqual(self.notes(), {"6500-0150": lost[1]["text"]})
+
+    def test_a_note_that_looks_like_the_end_of_the_page_stays_a_note(self):
+        nasty = '</script><script>alert(1)</script><!--'
+        self.assertEqual(self.note(text=nasty)[0], 200)
+        status, _, body = self.get(f"run={self.draft()}")
+        self.assertEqual(status, 200)
+        self.assertNotIn(b"alert(1)</script>", body)
+        self.assertEqual(state_of(body)["notes"], {"6500-0150": nasty})
+        self.assertEqual(STATE_RE.sub(b"", body), STATE_RE.sub(b"", PAGE))
+
     def test_what_is_refused(self):
         next_month = f"{runs.today().year + 1}-01"
         head = self.head()
@@ -474,8 +623,7 @@ class Notes(ReportTest):
         del self.fake.refs[DATA]
         status, body = self.note()
         self.assertEqual(status, 503, body)
-        with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(self.opened(self.draft())["warnings"], [CAPEX_WARNING])
+        self.assertEqual(self.get(f"run={self.draft()}")[0], 503)
 
 
 if __name__ == "__main__":

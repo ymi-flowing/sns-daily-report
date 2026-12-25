@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 
 if __package__:
-    from .github_store import StorageError
+    from .github_store import StorageError, json_file
     from .properties import Property, load_properties
 else:  # build_report.py run as a script
-    from github_store import StorageError
+    from github_store import StorageError, json_file
     from properties import Property, load_properties
 
 OPEN = '<script id="report-state" type="application/json">'
@@ -80,31 +81,54 @@ def file_bytes(data) -> bytes:
     return json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8", "backslashreplace")
 
 
-def _stored(read, path: str, default):
-    data = read(path)
-    if data is None:
-        return default
+def _object(read, path: str) -> dict:
+    """The JSON object in a file, {} if there is none. StorageError if it holds anything else."""
+    value = json_file(read, path, {})
+    if not isinstance(value, dict):
+        raise StorageError()
+    return value
+
+
+def _history(kept: dict) -> dict:
+    """capexHistory of a settings file: month -> {run, amounts}."""
+    history = kept.get("capexHistory") or {}
+    if not (isinstance(history, dict) and all(isinstance(e, dict) and str(e.get("run")).isdecimal()
+                                              and isinstance(e.get("amounts"), dict) for e in history.values())):
+        raise StorageError()
+    return history
+
+
+def _setup(read, path: str, kind: str, prop: Property) -> dict | None:
+    """A setup file cut to this property, with the time it was saved."""
+    kept = json_file(read, path, None)
+    if kept is None:
+        return None
     try:
-        return json.loads(data)
-    except ValueError:  # "from None": the cause quotes the file
+        return {"at": kept["at"], "workbook": only_property(kept["workbook"], kind, prop)}
+    except (KeyError, TypeError, AttributeError, IndexError):
         raise StorageError() from None
+
+
+def data_paths(code: str, month: str) -> tuple[str, ...]:
+    """The files of the data branch the report of a property and month is read from."""
+    return (notes_path(code, month), _settings_path(code), "setup/eq-unit.json",
+            f"setup/capex-budget-{month[:4]}.json")
 
 
 def read_parts(read, prop: Property, month: str) -> dict:
     """What people can change in the report of a property and month, as its state carries it (REV_KEYS).
 
-    read(path) gives a file of the data branch or None. The setup files are cut to this property.
+    read(path) gives a file of the data branch or None. The setup files are cut to this property,
+    and the CapEx history ends with the report's month.
     """
-    kept = _stored(read, _settings_path(prop.code), {})
-    year = int(month[:4])
-    eq = _stored(read, "setup/eq-unit.json", None)
-    capex = _stored(read, f"setup/capex-budget-{year}.json", None)
-    return {"notes": _stored(read, notes_path(prop.code, month), {}),
+    notes, settings, eq, capex = data_paths(prop.code, month)
+    kept = _object(read, settings)
+    budget = _setup(read, capex, "capex", prop)
+    return {"notes": _object(read, notes),
             "settings": kept.get("settings") or {},
-            "capexHistory": {m: entry["amounts"] for m, entry in (kept.get("capexHistory") or {}).items()},
-            "eq": eq and {"at": eq["at"], "workbook": only_property(eq["workbook"], "eq", prop)},
-            "capex": capex and {"year": year, "at": capex["at"],
-                                "workbook": only_property(capex["workbook"], "capex", prop)}}
+            "capexHistory": {m: entry["amounts"] for m, entry in _history(kept).items() if m <= month},
+            "eq": _setup(read, eq, "eq", prop),
+            "capex": budget and {"year": int(month[:4]), **budget}}
 
 
 def load_state(store, meta: dict, mode: str) -> dict:
@@ -114,30 +138,43 @@ def load_state(store, meta: dict, mode: str) -> dict:
              "property": {"code": prop.code, "name": prop.name, "region": prop.region, "eqName": prop.eq_name,
                           "capexColumn": prop.capex_column},
              "month": meta["month"], "run": str(meta["run"]), "version": None, "finalBy": None, "finalAt": None,
-             "warnings": list(meta.get("warnings") or []), **read_parts(store.read, prop, meta["month"])}
+             "warnings": list(meta.get("warnings") or []), **read_parts(store.reader(), prop, meta["month"])}
     state["rev"] = state_rev(state)
     return state
 
 
 def capex_runs(store, code: str) -> dict[str, int]:
     """month -> the run whose CapEx is recorded for it."""
-    kept = _stored(store.read, _settings_path(code), {})
-    return {month: int(entry["run"]) for month, entry in (kept.get("capexHistory") or {}).items()}
+    history = _history(_object(store.reader(), _settings_path(code)))
+    return {month: int(entry["run"]) for month, entry in history.items()}
 
 
-def record_capex(store, code: str, metas: list[dict]) -> None:
+def _spent(meta) -> tuple[str, str, dict] | None:
+    """(month, run, amounts) from a run's meta.json, or None if it does not hold them."""
+    try:
+        month, run, amounts = meta["month"], str(meta["run"]), meta["capex"]
+    except (KeyError, TypeError):
+        return None
+    if not (isinstance(month, str) and run.isdecimal() and isinstance(amounts, dict)
+            and all(type(v) in (int, float) and math.isfinite(v) for v in amounts.values())):
+        return None
+    return month, run, amounts
+
+
+def record_capex(store, code: str, metas: list) -> bool:
     """Keep what these runs spent in settings/<code>.json, the newest run of each month.
 
-    metas are meta.json files of finished runs of this property. Nothing new means no commit.
+    metas are meta.json files of finished runs of this property. Each is checked on its own: False
+    if one did not hold its figures. Nothing new means no commit.
     """
     path = _settings_path(code)
+    spent = [_spent(meta) for meta in metas]
 
     def with_newer(read):
         """The settings file with what is new in it, or None."""
-        kept = _stored(read, path, {})
-        history, changed = kept.get("capexHistory") or {}, False
-        for meta in metas:
-            month, run, amounts = meta["month"], str(meta["run"]), dict(meta["capex"])
+        kept = _object(read, path)
+        history, changed = _history(kept), False
+        for month, run, amounts in filter(None, spent):
             if month not in history or int(run) > int(history[month]["run"]):
                 history[month], changed = {"run": run, "amounts": amounts}, True
         return {**kept, "capexHistory": history} if changed else None
@@ -146,8 +183,9 @@ def record_capex(store, code: str, metas: list[dict]) -> None:
         data = with_newer(read)
         return {} if data is None else {path: file_bytes(data)}
 
-    if with_newer(store.read) is not None:
+    if with_newer(store.reader()) is not None:
         store.commit(f"CapEx by month for {code}", change)
+    return all(spent)
 
 
 # -------------------------------------------------------------------------------------- the setup files
