@@ -1,0 +1,93 @@
+{
+ "at": "2026-12-25T13:28:26.248Z",
+ "file": "EQ + Unit.xlsx",
+ "workbook": {
+  "file": "EQ + Unit.xlsx",
+  "sheets": [
+   {
+    "name": "Sheet1",
+    "hidden": false,
+    "rows": [
+     [],
+     [],
+     [
+      null,
+      "Name",
+      "Equity",
+      "Units",
+      "Pref rate",
+      "Pref amount",
+      "Principal paid monthly",
+      "Principal paid (30 days)",
+      "Principal paid (31 days)"
+     ],
+     [
+      null,
+      "Arbor Place ",
+      8000000,
+      206
+     ],
+     [
+      null,
+      "The Vista",
+      6130000,
+      108
+     ],
+     [
+      null,
+      "The Village ",
+      18608606,
+      296,
+      "0.06 & 0.065",
+      8181484,
+      null,
+      85223.79166666666,
+      88064.58472222221
+     ],
+     [
+      null,
+      "The Morgan",
+      14348921,
+      241
+     ],
+     [
+      null,
+      "Riverside at Orange Park",
+      5800000,
+      105,
+      0.09,
+      3345000,
+      25087.5
+     ],
+     [
+      null,
+      "The Villas at Ortega",
+      23601733,
+      444,
+      0.05,
+      180000,
+      750
+     ],
+     [
+      null,
+      "Mustang at Ocala ",
+      14228417,
+      202
+     ],
+     [
+      null,
+      "49th ",
+      10360000,
+      286
+     ],
+     [
+      null,
+      "San Jose",
+      13100000,
+      199
+     ]
+    ]
+   }
+  ]
+ }
+}
