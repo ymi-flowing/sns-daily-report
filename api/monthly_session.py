@@ -7,7 +7,7 @@ Endpoint: /api/monthly_session
   DELETE            -> {"signedIn": false} and the cookie cleared
 
 Env:
-  MONTHLY_PASSWORD     -- the team password, 12 characters or more
+  MONTHLY_PASSWORD     -- the team password, any length but not empty
   MONTHLY_SIGNING_KEY  -- signs the cookie, 32 characters or more
 """
 import os

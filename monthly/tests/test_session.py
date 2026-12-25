@@ -108,8 +108,8 @@ class Session(WebTest):
                 self.assertIsNone(answer["Set-Cookie"])
                 self.assertIn("error", body)
 
-    def test_a_missing_or_short_password_or_key_never_signs_in(self):
-        cases = [("MONTHLY_PASSWORD", None), ("MONTHLY_PASSWORD", "x" * 11),
+    def test_an_empty_password_or_a_short_key_never_signs_in(self):
+        cases = [("MONTHLY_PASSWORD", None), ("MONTHLY_PASSWORD", "   "),
                  ("MONTHLY_SIGNING_KEY", None), ("MONTHLY_SIGNING_KEY", "k" * 31)]
         cookie = cookie_at(time.time())
         for name, value in cases:
@@ -131,8 +131,8 @@ class Session(WebTest):
                 self.assertNotIn(value, log.getvalue())
 
     def test_the_shortest_allowed_password_and_key_work(self):
-        with mock.patch.dict(os.environ, {"MONTHLY_PASSWORD": "p" * 12, "MONTHLY_SIGNING_KEY": "k" * 32}):
-            self.assertEqual(self.sign_in("p" * 12)[0], 200)
+        with mock.patch.dict(os.environ, {"MONTHLY_PASSWORD": "p", "MONTHLY_SIGNING_KEY": "k" * 32}):
+            self.assertEqual(self.sign_in("p")[0], 200)
 
     def test_works_behind_the_local_server(self):
         self.patch(mock.patch.object(dev_server.DevHandler, "rewrites", {}))

@@ -46,7 +46,7 @@ in `monthly/` and `api/monthly_*.py`; a GitHub workflow (`monthly-report.yml`) f
 it, Vercel does not deploy it, and like the rest of this repo it is public.
 
 **Environment variables (Vercel):**
-- `MONTHLY_PASSWORD`: the team password, at least 12 characters
+- `MONTHLY_PASSWORD`: the team password, any length; the longer, the harder to guess
 - `MONTHLY_SIGNING_KEY`: at least 32 characters
 - `GITHUB_TOKEN`: read and write access to Actions and Contents
 

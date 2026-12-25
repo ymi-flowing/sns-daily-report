@@ -28,7 +28,7 @@ from monthly.github_store import StorageError
 COOKIE = "monthly_session"
 MAX_AGE = 7 * 24 * 3600  # seconds
 MAX_BODY = 4_400_000  # bytes; Vercel stops at 4.5 MB
-MIN_PASSWORD, MIN_KEY = 12, 32  # characters
+MIN_PASSWORD, MIN_KEY = 1, 32  # characters; any password will do (the user's choice), only not an empty one
 WRONG_PASSWORD_WAIT = 1.5  # seconds
 FLAGS = "HttpOnly; Secure; SameSite=Lax; Path=/"
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,7 +52,8 @@ def _secrets() -> tuple[str, str]:
         # Vercel's settings page can paste an invisible mark or a line break along with a value
         value = os.environ.get(name, "").lstrip("\ufeff").strip()
         if len(value) < shortest:
-            print(f"monthly: {name} is missing or shorter than {shortest} characters", file=sys.stderr, flush=True)
+            short = f" or shorter than {shortest} characters" if shortest > 1 else ""
+            print(f"monthly: {name} is missing{short}", file=sys.stderr, flush=True)
             raise HttpError(500, "The Monthly page is not set up yet")
         values.append(value)
     return values[0], values[1]
