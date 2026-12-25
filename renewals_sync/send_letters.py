@@ -920,6 +920,16 @@ def run_one_property(cfg: dict, headless: bool, dry_run: bool, restart: bool,
             print(f"WARN: PDFs with no matching sheet row: {pdf_only}", flush=True)
         if unmatched_units:
             print(f"WARN: sheet rows with no matching PDF: {unmatched_units}", flush=True)
+            # Surface them on the dashboard instead of dropping them silently --
+            # e.g. generate_letters refused a letter whose lines didn't add up.
+            if status_path is not None:
+                for entry in roster:
+                    if entry["unit"] in unmatched_units:
+                        status_record(status_path, cfg, {
+                            "unit": entry["unit"], "name": entry["name"],
+                            "status": "NO_PDF",
+                            "detail": "Letter not generated (see generate log) - not sent",
+                        })
         if not matched:
             print("No matched units. Aborting.", flush=True)
             return 1

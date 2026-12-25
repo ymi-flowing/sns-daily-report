@@ -1458,6 +1458,7 @@ const PROPERTY_NAMES = {
     'SJ': 'The Village at San Jose',
     'ROP': 'Riverside at Orange Park',
     'EAST': 'The Village at Eastpointe',
+    'TRA-AN3': 'TRA / AN3',
 };
 const PROPERTY_ORDER = ['49thStr','AP','EAST','MOC','MUSO','ORT','ROP','SJ','TRA-AN3','TV'];
 
@@ -1474,7 +1475,7 @@ const PROPERTY_REGION = {
     'ROP':     'Jacksonville',
     'ORT':     'Jacksonville',
     'TV':      'Orlando',
-    'TRA-AN3': 'Jacksonville',
+    'TRA-AN3': 'Ft. Lauderdale',
 };
 const REGION_ORDER = ['Ft. Lauderdale', 'Tampa', 'Ocala', 'Jacksonville', 'Orlando'];
 
@@ -2209,6 +2210,7 @@ const OFFER_BREAKDOWN_LINES = [
     { label: 'Pest',      key: 'Pest'      },
     { label: 'Amenity',   key: 'Amenity'   },
     { label: 'Internet',  key: 'Internet'  },
+    { label: 'Landscaping', key: 'Landscaping' },
     { label: 'Pet',       key: 'Pet'       },
     { label: 'Parking',   key: 'Parking'   },
     { label: 'WD',        key: 'WD'        },
@@ -3194,8 +3196,8 @@ const PROPERTY_LETTER_NAMES = {
     'TV':       'The Vista At Winter Park',
     'TRA-AN3':  'The River Apartments',
 };
-// For these properties, the Internet column is labelled "Landscaping" in the letter.
-const LANDSCAPING_PROPS = new Set(['TRA-AN3']);
+// Landscaping is its own charge. The TRA-AN3 tab heads col AA "Landscaping"
+// (other tabs head it "Internet"); rows are keyed by header, so each reads its own key.
 
 // Charge label order + sheet column mapping -- mirrors generate_letters.py.
 const OFFER_LETTER_CHARGES = [
@@ -3204,7 +3206,8 @@ const OFFER_LETTER_CHARGES = [
     { label: 'Pest Control',             key: 'Pest' },
     { label: 'Risk Protection Fee',      key: 'Insurance' },
     { label: 'Property\'s Amenities Fee',key: 'Amenity' },
-    { label: 'Internet',                 key: 'Internet' },  // relabelled below for TRA-AN3
+    { label: 'Internet',                 key: 'Internet' },
+    { label: 'Landscaping',              key: 'Landscaping' },
     { label: 'Pet Rent',                 key: 'Pet' },
     { label: 'Reserved Parking',         key: 'Parking' },
     { label: 'Washer & Dryer',           key: 'WD' },
@@ -3235,7 +3238,7 @@ function signedMoney(v) {
     return sign + '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
 }
 function sumUtilities(row) {
-    return ['Utility','Valet','Pest','Amenity','Internet']
+    return ['Utility','Valet','Pest','Amenity','Internet','Landscaping']
         .reduce((s, k) => s + (numOrNull(row[k]) || 0), 0);
 }
 function rentDelta(row) {
@@ -3296,6 +3299,7 @@ const OFFER_COLUMNS = [
     { key: 'Pest',           label: 'Pest',            align: 'center', fmt: moneyOrDash },
     { key: 'Amenity',        label: 'Amenity',         align: 'center', fmt: moneyOrDash },
     { key: 'Internet',       label: 'Internet',        align: 'center', fmt: moneyOrDash },
+    { key: 'Landscaping',    label: 'Landscaping',     align: 'center', fmt: moneyOrDash },
     { key: '__totalUtil',    label: 'Total Utilities', align: 'center', fmt: v => moneyOrDash(v) },
     { key: 'Pet',            label: 'Pet',             align: 'center', fmt: moneyOrDash },
     { key: 'Parking',        label: 'Parking',         align: 'center', fmt: moneyOrDash },
@@ -3353,10 +3357,14 @@ try {
     if (Array.isArray(o) && o.length) {
         const known = new Set(OFFER_COLUMNS.map(c => c.key));
         const filtered = o.filter(k => known.has(k));
-        // Append any new columns not present in the stored order.
-        for (const k of OFFER_COLUMNS.map(c => c.key)) {
-            if (!filtered.includes(k)) filtered.push(k);
-        }
+        // Insert any new columns not present in the stored order right after
+        // their default predecessor (e.g. Landscaping after Internet), else append.
+        const defaults = OFFER_COLUMNS.map(c => c.key);
+        defaults.forEach((k, i) => {
+            if (filtered.includes(k)) return;
+            const at = i > 0 ? filtered.indexOf(defaults[i - 1]) : -1;
+            if (at >= 0) filtered.splice(at + 1, 0, k); else filtered.push(k);
+        });
         OFFERS_COLUMN_ORDER = filtered;
     }
 } catch (_) {}
@@ -4219,7 +4227,7 @@ function renderOffersFooter(rows, cols, lastFrozenIdx) {
             else break;
         }
     }
-    const sumKeys = new Set(['Base Rent','currentTotal','RnF Rent','Rent A','Utility','Valet','Pest','Amenity','Internet','__totalUtil','Pet','Parking','WD','Storage','Insurance','Total Other','totalOfferA','Deposit','R Deposit']);
+    const sumKeys = new Set(['Base Rent','currentTotal','RnF Rent','Rent A','Utility','Valet','Pest','Amenity','Internet','Landscaping','__totalUtil','Pet','Parking','WD','Storage','Insurance','Total Other','totalOfferA','Deposit','R Deposit']);
     const signedSumKeys = new Set(['Adjustment','__rentDelta','deltaA','Deposit D']);
     const sum = (key) => rows.reduce((acc, r) => acc + (numOrNull(r[key]) || 0), 0);
     const countNonNull = (key) => rows.reduce((n, r) => n + (numOrNull(r[key]) === null ? 0 : 1), 0);
@@ -4662,8 +4670,6 @@ function firstNameOf(full) {
 }
 function buildChargesRowsHtml(row, variant) {
     variant = variant || 'A';
-    const prop = row.property;
-    const internetLabel = LANDSCAPING_PROPS.has(prop) ? 'Landscaping' : 'Internet';
     const lines = [];
     let rentDisp;
     let rentDataAttr = '';
@@ -4676,7 +4682,7 @@ function buildChargesRowsHtml(row, variant) {
     }
     lines.push({ label: 'Rent', val: rentDisp, dataAttr: rentDataAttr });
     for (const c of OFFER_LETTER_CHARGES) {
-        const label = c.key === 'Internet' ? internetLabel : c.label;
+        const label = c.label;
         const disp = moneyOrBlank(row[c.key]);
         if (disp) lines.push({ label, val: disp, dataAttr: '' });
     }
