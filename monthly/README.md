@@ -44,7 +44,7 @@ python monthly/build_report.py input/ --strict              # exit code 2 if a r
 
 ## The monthly run on GitHub
 
-To start a run by hand: on GitHub open Actions, pick Monthly Report, press Run workflow, type the property code (for example 49thStr) and the month (for example 2026-09), and leave the last box as it is.
+To start a run by hand: on GitHub open Actions, pick Monthly Report, press Run workflow, type the property code (for example 49thStr) and the month (for example 2026-09), and leave the last box as it is. Only one report is made at a time: a second one waits for the first.
 
 ## Tests
 

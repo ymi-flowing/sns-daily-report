@@ -4,9 +4,12 @@ import datetime
 import io
 import json
 import os
+import struct
 import threading
 import time
+import tracemalloc
 import unittest
+import zipfile
 from unittest import mock
 
 from monthly import runs
@@ -238,8 +241,11 @@ class Start(RunsTest):
         self.assertEqual((inputs["code"], inputs["month"]), ("TV", self.month))
         self.assertRegex(inputs["request_id"], r"^[0-9a-f]{16}$")
         (run_id,) = self.fake.runs
+        busy = {"code": "TV", "name": "The Vista At Winter Park", "month": self.month, "id": str(run_id),
+                "startedAt": self.fake.runs[run_id]["json"]["created_at"]}
         self.assertEqual(body, {"id": str(run_id), "code": "TV", "month": self.month, "status": "running",
-                                "steps": [{"name": n, "state": "waiting"} for n in STEPS], "error": None})
+                                "steps": [{"name": n, "state": "waiting"} for n in STEPS], "error": None,
+                                "busy": busy})
 
     def test_a_second_start_returns_the_run_in_progress(self):
         first = self.post()[1]
@@ -249,13 +255,87 @@ class Start(RunsTest):
         self.assertEqual([s["state"] for s in second["steps"]], ["done", "done", "running", "waiting", "waiting"])
         self.assertEqual(len(self.dispatches()), 1)
 
-    def test_another_property_or_a_finished_run_starts_normally(self):
-        first = self.post()[1]
-        other = self.post("MOC")[1]
-        self.assertNotEqual(other["id"], first["id"])
-        self.fake.finish(int(first["id"]))
-        self.assertNotEqual(self.post()[1]["id"], first["id"])
-        self.assertEqual(len(self.dispatches()), 3)
+    def assertBusy(self, answer, run_id, code="TV", minutes=3):
+        status, body = answer
+        name = {"TV": "The Vista At Winter Park", "MOC": "The Morgan At Ocala Apartments"}[code]
+        said = f"{datetime.date.fromisoformat(self.month + '-01'):%B %Y}"
+        unit = "minute" if minutes == 1 else "minutes"
+        self.assertEqual(status, 409, body)
+        self.assertEqual(body, {
+            "error": f"A report is being made right now: {name}, {said}. Try again in about {minutes} {unit}.",
+            "busy": {"code": code, "name": name, "month": self.month, "id": str(run_id),
+                     "startedAt": self.fake.runs[run_id]["json"]["created_at"]}})
+
+    def test_only_one_report_is_made_at_a_time(self):
+        first = int(self.post()[1]["id"])
+        self.assertBusy(self.post("MOC"), first)
+        self.assertBusy(self.post("TV", runs.month_choices(runs.today())[2]), first)
+        self.assertEqual(len(self.dispatches()), 1)
+        self.fake.finish(first)
+        self.assertEqual(self.post("MOC")[0], 200)
+        self.assertEqual(len(self.dispatches()), 2)
+
+    def test_the_minutes_left_count_down_to_one(self):
+        run = self.run_of()
+        created = datetime.datetime.fromisoformat(self.fake.runs[run]["json"]["created_at"])
+        for after, minutes in ((0, 3), (61, 2), (150, 1), (3600, 1)):
+            with mock.patch.object(runs, "now", lambda: created + datetime.timedelta(seconds=after)):
+                self.assertBusy(self.post("MOC"), run, minutes=minutes)
+
+    def test_two_properties_started_at_once_make_one_report(self):
+        made = []
+        self.fake.on_next("POST", "/dispatches", lambda: made.append(self.run_of("MOC", "someone-else")))
+        self.assertBusy(self.post(), made[0], code="MOC")
+        self.assertEqual(self.fake.runs[max(self.fake.runs)]["json"]["conclusion"], "cancelled")
+        self.assertEqual(len(self.dispatches()), 1)
+
+    def test_a_cancel_that_fails_is_tried_once_more(self):
+        made = []
+        self.fake.on_next("POST", "/dispatches", lambda: made.append(self.run_of(request_id="someone-else")))
+        self.fake.on_next("POST", "/cancel", self.fake.fail_next)
+        status, body = self.post()
+        self.assertEqual((status, body["id"]), (200, str(made[0])))
+        self.assertEqual(self.fake.runs[max(self.fake.runs)]["json"]["conclusion"], "cancelled")
+
+    def test_a_cancel_that_fails_twice_is_503(self):
+        self.fake.on_next("POST", "/dispatches", lambda: self.run_of(request_id="someone-else"))
+        self.fake.on_next("POST", "/cancel", self.fake.fail_next)
+        self.fake.on_next("POST", "/cancel", self.fake.fail_next)
+        self.assertEqual(self.post()[0], 503)
+
+    def cancelled_by_GitHub(self, *also, times=1):
+        """GitHub cancels our pending run before we see it, as it does when a later one queues."""
+        def cancel():
+            own = max(self.fake.runs)
+            self.fake.cancel(own)
+            for code in also:
+                self.fake.add_run(code, self.month, "someone-else")
+            if times > 1:
+                self.cancelled_by_GitHub(times=times - 1)
+        self.fake.on_next("POST", "/dispatches", lambda: self.fake.on_next("GET", "/runs", cancel))
+
+    def test_our_run_cancelled_for_another_property_is_409(self):
+        self.cancelled_by_GitHub("MOC")
+        answer = self.post()
+        self.assertBusy(answer, max(self.fake.runs), code="MOC")
+        self.assertEqual(len(self.dispatches()), 1)
+
+    def test_our_run_cancelled_for_the_same_report_follows_that_one(self):
+        self.cancelled_by_GitHub("TV")
+        status, body = self.post()
+        self.assertEqual((status, body["id"], body["status"]), (200, str(max(self.fake.runs)), "running"))
+
+    def test_our_run_cancelled_with_nothing_else_going_is_started_again(self):
+        self.cancelled_by_GitHub()
+        status, body = self.post()
+        self.assertEqual((status, body["id"], body["status"]), (200, str(max(self.fake.runs)), "running"))
+        self.assertEqual(len(self.dispatches()), 2)
+
+    def test_it_is_started_again_only_once(self):
+        self.cancelled_by_GitHub(times=2)
+        status, body = self.post()
+        self.assertEqual((status, body["status"]), (200, "failed"))
+        self.assertEqual(len(self.dispatches()), 2)
 
     def test_a_start_before_the_first_is_listed_ends_up_on_the_first_run(self):
         self.fake.run_delay = 0.4
@@ -293,13 +373,66 @@ class Start(RunsTest):
             status, body = self.post()
         self.assertEqual(status, 200)
         self.assertEqual(body, {"id": None, "code": "TV", "month": self.month, "status": "running",
-                                "steps": [{"name": n, "state": "waiting"} for n in STEPS], "error": None})
+                                "steps": [{"name": n, "state": "waiting"} for n in STEPS], "error": None,
+                                "busy": None})
 
     def test_trouble_while_looking_for_the_new_run_is_tried_again(self):
         self.fake.on_next("POST", "/dispatches", lambda: self.fake.on_next("GET", "/runs", self.fake.fail_next))
         status, body = self.post()
         self.assertEqual(status, 200, body)
         self.assertIsNotNone(body["id"])
+
+class Busy(RunsTest):
+    def busy(self, query=""):
+        status, body = self.get(query)
+        self.assertEqual(status, 200, body)
+        return body["busy"]
+
+    def test_the_page_says_who_is_busy_in_any_month(self):
+        self.assertIsNone(self.busy())
+        earlier = runs.month_choices(runs.today())[5]
+        run = self.fake.add_run("MOC", earlier)
+        expected = {"code": "MOC", "name": "The Morgan At Ocala Apartments", "month": earlier, "id": str(run),
+                    "startedAt": self.fake.runs[run]["json"]["created_at"]}
+        self.assertEqual(self.busy(), expected)
+        done = self.run_of()
+        self.fake.finish(done)
+        self.assertEqual(self.busy(f"?id={done}"), expected)
+        self.fake.finish(run)
+        self.assertIsNone(self.busy())
+        self.assertIsNone(self.busy(f"?id={done}"))
+
+    def test_a_run_that_waits_names_the_one_ahead_of_it(self):
+        going = self.run_of("MOC", created_at=ago(hours=1))
+        self.fake.step(going, "Download")
+        waiting = self.run_of()
+        self.fake.hold(waiting)
+        self.assertEqual(self.busy(f"?id={waiting}")["id"], str(going))
+        self.assertEqual(self.busy(f"?id={going}")["id"], str(going))
+
+
+class NotOurs(RunsTest):
+    """The repo is public: anyone can make a run that carries our title, but not from our main branch."""
+
+    def test_only_a_run_started_by_hand_on_our_own_main_counts(self):
+        for change in ({"event": "pull_request"}, {"event": "push"}, {"head_branch": "fork-branch"},
+                       {"head_repository": {"full_name": "someone/sns-daily-report"}}, {"head_repository": None}):
+            with self.subTest(change):
+                self.fake.runs.clear()
+                run = self.run_of()
+                self.fake.attach_draft(run, {"report.html": b"<p>not ours", "meta.json": json.dumps(
+                    {"code": "TV", "month": self.month, "run": str(run)}).encode()})
+                self.fake.finish(run)
+                self.fake.runs[run]["json"].update(change)
+                self.assertEqual(self.rows()["TV"]["status"], "none")
+                self.assertEqual(self.get(f"?id={run}")[0], 404)
+                with self.assertRaises(runs.DraftExpired):
+                    runs.read_draft(self.gh, str(run))
+                self.fake.step(run, "Download")  # going, and still no reason to hold anyone up
+                self.fake.runs[run]["json"].update(change)
+                self.assertIsNone(self.get()[1]["busy"])
+                self.assertEqual(self.post()[0], 200)
+
 
 class Progress(RunsTest):
     def test_each_step_follows_GitHub(self):
@@ -335,7 +468,9 @@ class Progress(RunsTest):
         plain = {"step": "Download", "message": STOPPED, "asked": None, "got": None}
         self.assertEqual(self.progress(run)["error"], plain)
         for files in ({"other.txt": b""}, {"error.json": b"not json"}, {"error.json": b"[1]"},
-                      {"error.json": b'{"step": "Download"}'}, {"error.json": b" " * 200_000}):
+                      {"error.json": b'{"step": "Download"}'}, {"error.json": b" " * 200_000},
+                      {"error.json": b'{"step": "Download", "message": ""}'},
+                      {"error.json": b'{"step": "Download", "message": "  "}'}):
             artifact = self.fake.attach(run, f"failure-{run}", files)
             self.assertEqual(self.progress(run)["error"], plain, str(files)[:40])
             del self.fake.artifacts[artifact]
@@ -352,11 +487,20 @@ class Progress(RunsTest):
     def test_asks_for_the_failure_file_only_after_a_failure(self):
         run = self.run_of()
         self.fake.step(run, "Download")
-        for end in (lambda: None, lambda: self.fake.finish(run)):
+        # while it runs: the run and its job; once it is over, also the list, for who is busy now
+        for end, calls in ((lambda: None, 2), (lambda: self.fake.finish(run), 3)):
             end()
             self.fake.requests.clear()
             self.progress(run)
-            self.assertEqual(len(self.fake.requests), 2, [r.path for r in self.fake.requests])
+            self.assertEqual(len(self.fake.requests), calls, [r.path for r in self.fake.requests])
+
+    def test_the_newest_of_several_failure_files_is_read(self):
+        run = self.run_of()
+        self.fake.fail(run, "Download")
+        ids = [self.fake.attach_failure(run, {"step": "Download", "message": m}) for m in ("first", "again")]
+        for order in (ids, ids[::-1]):
+            self.fake.artifacts = {i: self.fake.artifacts[i] for i in order}
+            self.assertEqual(self.progress(run)["error"]["message"], "again")
 
     def test_an_id_that_is_not_digits_or_not_ours(self):
         for run_id in ("", "abc", "1.5", "-1", "1/../2", "%D9%A1"):
@@ -425,6 +569,50 @@ class Draft(RunsTest):
         self.fake.artifacts[artifact]["zip"] = b"not a zip"
         with self.assertRaisesRegex(StorageError, "This draft could not be read"):
             runs.read_draft(self.gh, str(self.run_id))
+
+    def test_the_newest_of_several_drafts_is_read(self):
+        old = {**self.files(), "report.html": b"<p>first try"}
+        ids = [self.fake.attach_draft(self.run_id, old), self.fake.attach_draft(self.run_id, self.files())]
+        for order in (ids, ids[::-1]):
+            self.fake.artifacts = {i: self.fake.artifacts[i] for i in order}
+            self.assertEqual(runs.read_draft(self.gh, self.run_id), self.files())
+
+    def zipped(self, artifact, files, method=zipfile.ZIP_DEFLATED, declared=None):
+        """Put this zip in the artifact; declared replaces the true size of the files of that size."""
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", method) as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        content = buffer.getvalue()
+        for true, said in (declared or {}).items():
+            content = content.replace(struct.pack("<I", true), struct.pack("<I", said))
+        self.fake.artifacts[artifact]["zip"] = content
+
+    def test_a_file_that_lies_about_its_size_cannot_fill_the_memory(self):
+        size = 64 * 1024 * 1024
+        artifact = self.fake.attach_draft(self.run_id, self.files())
+        self.zipped(artifact, {**self.files(), "report.html": bytes(size)}, declared={size: 10})
+        failure = self.fake.attach_failure(self.run_id, {})
+        self.zipped(failure, {"error.json": bytes(size)}, declared={size: 10})
+        tracemalloc.start()
+        try:
+            with mock.patch.object(runs, "MAX_DRAFT_FILE", 1024 * 1024):
+                with self.assertRaisesRegex(StorageError, "This draft could not be read"):
+                    runs.read_draft(self.gh, self.run_id)
+            self.fake.fail(self.run_id, "Download")
+            self.assertEqual(self.progress(self.run_id)["error"]["message"], STOPPED)
+            self.assertLess(tracemalloc.get_traced_memory()[1], size // 4)
+        finally:
+            tracemalloc.stop()
+
+    def test_only_plain_and_deflated_files_are_unpacked(self):
+        artifact = self.fake.attach_draft(self.run_id, self.files())
+        self.zipped(artifact, self.files(), zipfile.ZIP_DEFLATED)
+        self.assertEqual(runs.read_draft(self.gh, self.run_id), self.files())
+        for method in (zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA):
+            self.zipped(artifact, self.files(), method)
+            with self.assertRaisesRegex(StorageError, "This draft could not be read"):
+                runs.read_draft(self.gh, self.run_id)
 
     def test_only_our_runs(self):
         with self.assertRaises(runs.HttpError) as caught:

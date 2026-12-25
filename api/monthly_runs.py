@@ -4,7 +4,8 @@ Vercel Serverless Function - the report runs of the Monthly page.
 Endpoint: /api/monthly_runs
   GET ?month=YYYY-MM  -> the nine properties and where each stands that month (default: last month)
   GET ?id=<run id>    -> how far one run is
-  POST {code, month}  -> starts a run, or answers with the one already going
+  POST {code, month}  -> starts a run, or answers with the one going for the same report;
+                         409 while another report is being made (one at a time)
 
 Env:
   GITHUB_TOKEN  -- starts and reads the runs, and reads the data branch

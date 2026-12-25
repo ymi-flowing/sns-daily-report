@@ -1,13 +1,16 @@
 """Start the GitHub run that makes a report, follow it, and read what it saved.
 
-A run is found in the workflow's own list and known only by its title, "monthly <code> <month>
-<request_id>". Ids go to the page as text. Every GitHub failure is a StorageError.
+A run is found in the workflow's own list and known by its title, "monthly <code> <month>
+<request_id>". The repo is public, so a title proves nothing: only a run started by hand on our own
+main branch counts. One report is made at a time, for all properties together.
+Ids go to the page as text. Every GitHub failure is a StorageError.
 """
 from __future__ import annotations
 
 import datetime as dt
 import io
 import json
+import math
 import os
 import re
 import secrets
@@ -33,6 +36,7 @@ NEW_YORK = ZoneInfo("America/New_York")
 MONTHS = 25
 DAYS = 30  # how far back runs are looked for; GitHub keeps a draft as long
 PAGES = 3  # of 100 runs
+USUAL = 180  # seconds a report usually takes
 WAIT, POLL = 8, 1  # seconds: how long for GitHub to list a new run, and how often to look
 MB = 1024 * 1024
 MAX_ZIP, MAX_DRAFT, MAX_DRAFT_FILE = 30 * MB, 40 * MB, 20 * MB
@@ -106,7 +110,12 @@ def _parse(item) -> Run | None:
     """The run, or None if it is not one of ours."""
     try:
         found = TITLE.fullmatch(item["display_title"] or "")
-        if not found or found[1] not in PROPERTIES or item["path"].split("@")[0] != f".github/workflows/{WORKFLOW}":
+        # a fork's pull request can copy the title, the workflow's path and even the name "main"
+        repo = (item["head_repository"] or {}).get("full_name") or ""
+        if (not found or found[1] not in PROPERTIES
+                or item["path"].split("@")[0] != f".github/workflows/{WORKFLOW}"
+                or (item["event"], item["head_branch"]) != ("workflow_dispatch", "main")
+                or repo.casefold() != REPO.casefold()):
             return None
         return Run(int(item["id"]), *found.groups(), item["created_at"], item["status"], item["conclusion"])
     except (KeyError, TypeError, ValueError, AttributeError):
@@ -118,7 +127,9 @@ def list_runs(gh: GitHub) -> list[Run]:
     since = f"{now() - dt.timedelta(days=DAYS):%Y-%m-%dT%H:%M:%SZ}"
     found = {}  # by id: a run that starts between two pages moves one onto the next
     for page in range(1, PAGES + 1):
-        query = urllib.parse.urlencode({"created": f">={since}", "per_page": 100, "page": page})
+        # filtered by GitHub too, so that runs of others cannot push ours off the pages
+        query = urllib.parse.urlencode({"event": "workflow_dispatch", "branch": "main", "created": f">={since}",
+                                        "per_page": 100, "page": page})
         items = _list(gh.request("GET", f"{ACTIONS}/workflows/{WORKFLOW}/runs?{query}"), "workflow_runs")
         found.update({run.id: run for run in map(_parse, items) if run})
         if len(items) < 100:
@@ -145,13 +156,14 @@ def _jobs(gh: GitHub, run: Run) -> list:
 
 
 def _artifact(gh: GitHub, run: Run, name: str) -> bytes | None:
-    """The zip of the run's artifact of this name, or None if there is none or it has expired.
+    """The zip of the run's newest artifact of this name, or None if there is none or it has expired.
 
     ValueError if it is too large to be one of ours.
     """
     listed = _list(gh.request("GET", f"{ACTIONS}/runs/{run.id}/artifacts?per_page=100"), "artifacts")
     try:
-        found = next((a for a in listed if a["name"] == name and not a["expired"]), None)
+        found = max((a for a in listed if a["name"] == name and not a["expired"]),  # a re-run adds another
+                    key=lambda a: (a["created_at"], a["id"]), default=None)
         if found is None:
             return None
         artifact_id, size = int(found["id"]), int(found["size_in_bytes"])
@@ -163,10 +175,16 @@ def _artifact(gh: GitHub, run: Run, name: str) -> bytes | None:
 
 
 def _member(archive: zipfile.ZipFile, name: str, limit: int) -> bytes:
+    """The file, unpacked no further than the limit: the size a zip states cannot be believed."""
     info = archive.getinfo(name)
-    if info.file_size > limit:  # zipfile never unpacks more than a file says it holds
+    # zipfile unpacks these two a bounded piece at a time; the others it does not
+    if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise ValueError("a file in the artifact is packed in an unexpected way")
+    with archive.open(info) as member:
+        data = member.read(limit + 1)
+    if len(data) > limit:
         raise ValueError("a file in the artifact is too large")
-    return archive.read(info)
+    return data
 
 
 # ----------------------------------------------------------------------------------------- progress
@@ -179,11 +197,21 @@ def _state(step: dict | None, run: Run) -> str:
     return "failed" if conclusion in ("failure", "cancelled", "timed_out") else "waiting"
 
 
-def _progress(run_id, code: str, month: str, status: str = "running", states=None, error=None) -> dict:
+def _progress(run_id, code: str, month: str, status: str = "running", states=None, error=None, busy=None) -> dict:
     """The answer about one run; with no states given, all its steps are waiting."""
     steps = [{"name": name, "state": state} for name, state in zip(STEPS, states or ["waiting"] * len(STEPS))]
     return {"id": None if run_id is None else str(run_id), "code": code, "month": month, "status": status,
-            "steps": steps, "error": error}
+            "steps": steps, "error": error, "busy": busy}
+
+
+def _going(listed: list[Run]) -> list[Run]:
+    """The unfinished runs, oldest first: the first of them is the one GitHub is making."""
+    return [run for run in reversed(listed) if run.running]
+
+
+def _busy(run: Run) -> dict:
+    return {"code": run.code, "name": PROPERTIES[run.code].name, "month": run.month, "id": str(run.id),
+            "startedAt": run.created}
 
 
 def _told(gh: GitHub, run: Run) -> dict | None:
@@ -200,13 +228,15 @@ def _told(gh: GitHub, run: Run) -> dict | None:
         return None
     except BAD_FILE:
         return None
-    if not (isinstance(told, dict) and told.get("step") in STEPS and isinstance(told.get("message"), str)
+    if not (isinstance(told, dict) and told.get("step") in STEPS
+            and isinstance(told.get("message"), str) and told["message"].strip()
             and all(isinstance(told.get(key), (str, type(None))) for key in ("asked", "got"))):
         return None
     return {key: told.get(key) for key in ("step", "message", "asked", "got")}
 
 
-def _follow(gh: GitHub, run: Run) -> dict:
+def _follow(gh: GitHub, run: Run, ahead: Run | None) -> dict:
+    """The answer about a run; ahead is the one being made now, if any."""
     by_name = {step.get("name"): step for job in _jobs(gh, run) for step in job.get("steps") or []}
     states = [_state(by_name.get(name), run) for name in STEPS]
     error = None
@@ -214,29 +244,35 @@ def _follow(gh: GitHub, run: Run) -> dict:
         # all five done: keeping the draft is what failed, which belongs to the last of them
         stopped_at = next((name for name, state in zip(STEPS, states) if state != "done"), STEPS[-1])
         error = _told(gh, run) or {"step": stopped_at, "message": STOPPED, "asked": None, "got": None}
-    return _progress(run.id, run.code, run.month, run.result, states, error)
+    return _progress(run.id, run.code, run.month, run.result, states, error, _busy(ahead) if ahead else None)
 
 
 def progress(gh: GitHub, run_id) -> dict:
-    return _follow(gh, _run(gh, run_id))
+    run = _run(gh, run_id)
+    # a run GitHub is working on is itself the busy one: no need to ask while the page follows it
+    going = [run] if run.status == "in_progress" else _going(list_runs(gh))
+    return _follow(gh, run, going[0] if going else None)
 
 
 # -------------------------------------------------------------------------------------------- start
-def _going(listed: list[Run], code: str, month: str) -> list[Run]:
-    """The unfinished runs for this property and month, oldest first."""
-    return [run for run in reversed(listed) if run.running and (run.code, run.month) == (code, month)]
+def _refusal(run: Run) -> HttpError:
+    left = USUAL - max(0.0, (now() - _time(run.created)).total_seconds())
+    minutes = max(1, math.ceil(left / 60))
+    return HttpError(409, f"A report is being made right now: {PROPERTIES[run.code].name}, "
+                          f"{dt.date.fromisoformat(run.month + '-01'):%B %Y}. "
+                          f"Try again in about {minutes} minute{'' if minutes == 1 else 's'}.", busy=_busy(run))
 
 
-def start_run(gh: GitHub, code, month) -> dict:
-    """Start a run, unless one is going for this property and month: then answer with that one."""
-    if not isinstance(code, str) or code not in PROPERTIES:
-        raise HttpError(400, "There is no such property")
-    if month not in month_choices(today()):
-        raise HttpError(400, "Choose a month from the list")
-    going = _going(list_runs(gh), code, month)
-    if going:
-        return _follow(gh, going[0])
+def _join(gh: GitHub, going: list[Run], code: str, month: str) -> dict:
+    """What a start gets while runs are going: the one for the same report, else HttpError 409."""
+    same = next((run for run in going if (run.code, run.month) == (code, month)), None)
+    if same is None:
+        raise _refusal(going[0])
+    return _follow(gh, same, going[0])
 
+
+def _dispatch(gh: GitHub, code: str, month: str) -> tuple[Run | None, list[Run]]:
+    """Start a run and wait for GitHub to list it: (that run or None, the runs listed with it)."""
     request_id = secrets.token_hex(8)
     gh.request("POST", f"{ACTIONS}/workflows/{WORKFLOW}/dispatches",
                {"ref": "main", "inputs": {"code": code, "month": month, "request_id": request_id}})
@@ -248,21 +284,49 @@ def start_run(gh: GitHub, code, month) -> dict:
             listed = []
         own = next((run for run in listed if run.request_id == request_id), None)
         if own or time.monotonic() >= deadline:
-            break
+            return own, listed
         sleep(POLL)
-    if not own:
-        return _progress(None, code, month)
 
-    # someone else may have started one before GitHub listed it
-    older = [run for run in _going(listed, code, month) if (run.created, run.id) < (own.created, own.id)]
-    if not older:
-        return _follow(gh, own)
-    try:
-        gh.request("POST", f"{ACTIONS}/runs/{own.id}/cancel")
-    except StorageError as e:
-        if e.status != 409:  # it has ended already
-            raise
-    return _follow(gh, older[0])
+
+def _cancel(gh: GitHub, run: Run) -> None:
+    for last in (False, True):
+        try:
+            gh.request("POST", f"{ACTIONS}/runs/{run.id}/cancel")
+            return
+        except StorageError as e:
+            if e.status == 409:  # it has ended already
+                return
+            if last:
+                raise
+
+
+def start_run(gh: GitHub, code, month) -> dict:
+    """Start a run, unless one is going: the same report is followed, any other is HttpError 409."""
+    if not isinstance(code, str) or code not in PROPERTIES:
+        raise HttpError(400, "There is no such property")
+    if month not in month_choices(today()):
+        raise HttpError(400, "Choose a month from the list")
+    going = _going(list_runs(gh))
+    if going:
+        return _join(gh, going, code, month)
+
+    for _ in range(2):
+        own, listed = _dispatch(gh, code, month)
+        if not own:
+            return _progress(None, code, month)
+        # someone else may have started one before GitHub listed ours
+        others = [run for run in _going(listed) if run.id != own.id]
+        older = [run for run in others if (run.created, run.id) < (own.created, own.id)]
+        if older:
+            if own.running:
+                _cancel(gh, own)
+            return _join(gh, older, code, month)
+        if not (own.conclusion == "cancelled" and not _jobs(gh, own)):
+            break
+        # GitHub cancelled ours before it started, which it does when a later one queues
+        if others:
+            return _join(gh, others, code, month)
+    return _follow(gh, own, own if own.running else None)
 
 
 # ------------------------------------------------------------------------------------------ a month
@@ -306,10 +370,12 @@ def month_page(gh: GitHub, month: str | None = None) -> dict:
     if month not in months:
         raise HttpError(400, "Choose a month from the list")
     # a cancelled run without a job never started, so it is not shown; only those take a call each
-    listed = [run for run in list_runs(gh)
+    every = list_runs(gh)
+    going = _going(every)
+    listed = [run for run in every
               if run.month == month and not (run.conclusion == "cancelled" and not _jobs(gh, run))]
     finals = _finals(gh, month)
-    return {"months": months, "month": month,
+    return {"months": months, "month": month, "busy": _busy(going[0]) if going else None,
             "properties": [{"code": p.code, "name": p.name, "region": p.region} for p in PROPERTIES.values()],
             "rows": [_row(code, [run for run in listed if run.code == code], finals.get(code))
                      for code in PROPERTIES]}
@@ -331,9 +397,10 @@ def read_draft(gh: GitHub, run_id) -> dict[str, bytes]:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             there = set(archive.namelist())
             names = [*DRAFT_FILES, *(name for name in SOURCES if name in there)]
-            if sum(archive.getinfo(name).file_size for name in names) > MAX_DRAFT:
-                raise ValueError("the draft is too large")
-            files = {name: _member(archive, name, MAX_DRAFT_FILE) for name in names}
+            files, left = {}, MAX_DRAFT
+            for name in names:
+                files[name] = _member(archive, name, min(MAX_DRAFT_FILE, left))
+                left -= len(files[name])
         meta = json.loads(files["meta.json"])
         if not isinstance(meta, dict) or (meta.get("code"), meta.get("month"), str(meta.get("run"))) != (
                 run.code, run.month, str(run.id)):

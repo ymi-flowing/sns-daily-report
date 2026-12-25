@@ -21,8 +21,10 @@ on:
 permissions:
   contents: read
 
+# One report at a time, for all properties. The app refuses a second start; this holds back one
+# started by hand. GitHub keeps only one run waiting and cancels it when another one queues.
 concurrency:
-  group: monthly-${{ inputs.code }}-${{ inputs.month }}
+  group: monthly-report
   cancel-in-progress: false
 
 jobs:

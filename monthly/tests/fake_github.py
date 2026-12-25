@@ -146,7 +146,7 @@ class FakeGitHub:
                 "visible_from": 0.0,
                 "steps": [{"name": n, "status": "queued", "conclusion": None} for n in STEPS],
                 "json": {"id": run_id, "name": "Monthly Report", "display_title": f"monthly {code} {month} {request_id}",
-                         "event": "workflow_dispatch", "head_branch": "main", "path": f".github/workflows/{WORKFLOW}",
+                         "event": "workflow_dispatch", "head_branch": "main", "head_repository": {"full_name": REPO}, "path": f".github/workflows/{WORKFLOW}",
                          "status": "queued", "conclusion": None, "created_at": at, "updated_at": at,
                          "run_started_at": at, "run_attempt": 1,
                          "html_url": f"https://github.com/{REPO}/actions/runs/{run_id}"},
