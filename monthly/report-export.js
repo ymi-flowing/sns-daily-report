@@ -1,22 +1,5 @@
-/* The Excel and PDF files, made in the browser, and the outside libraries they need. */
+/* The Excel and PDF files, made in the browser with the outside libraries of shared.js. */
 
-const CDN="https://cdnjs.cloudflare.com/ajax/libs/";
-const LIBRARIES={
-  xlsx:{ready:()=>window.XLSX,src:"xlsx/0.18.5/xlsx.full.min.js",hash:"r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA=="},
-  html2canvas:{ready:()=>window.html2canvas,src:"html2canvas/1.4.1/html2canvas.min.js",hash:"BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA=="},
-  jspdf:{ready:()=>window.jspdf&&window.jspdf.jsPDF,src:"jspdf/2.5.1/jspdf.umd.min.js",hash:"qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA=="}};
-/* Loads a library the first time it is needed. The hash makes the browser refuse a changed file. */
-async function library(name){
-  const {ready,src,hash}=LIBRARIES[name]; if(ready())return ready();
-  await new Promise((done,refuse)=>{ const s=document.createElement("script"); s.src=CDN+src; s.integrity="sha512-"+hash; s.crossOrigin="anonymous"; s.onload=done;
-    s.onerror=()=>{ s.remove(); refuse(new Error("This needs an internet connection. Connect and try again.")); }; document.head.append(s); });
-  return ready();
-}
-/* Saves the browser's way. Inside Claude, where that is not possible, through Claude's own download prompt. */
-async function saveFile(name,blob){
-  if(window!==window.top&&window.claude&&window.claude.use){ const downloads=await window.claude.use("downloads"); if(downloads){ await downloads.save({filename:name,data:await blob.arrayBuffer()}); return; } }
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-}
 const exportName=ending=>`${ctx.name.replace(/[^\w &-]+/g,"").trim()} - Report ${ctx.period||""}.${ending}`;
 
 /* ---------- Excel ---------- */
