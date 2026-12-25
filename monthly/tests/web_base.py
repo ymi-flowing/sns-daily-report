@@ -59,7 +59,7 @@ class WebTest(unittest.TestCase):
             conn.request(method, path, body=body, headers=headers or {})
             answer = conn.getresponse()
             data = answer.read()
-            if answer.headers.get("Content-Type") == "application/json":
+            if data and answer.headers.get("Content-Type") == "application/json":
                 data = json.loads(data)
             return answer.status, answer.headers, data
         finally:

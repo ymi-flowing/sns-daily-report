@@ -23,7 +23,7 @@ class handler(web.MonthlyHandler):
         return True
 
     def get(self, query):
-        return 200, {"signedIn": web.valid_cookie(self.headers.get("Cookie"), time.time())}, {}
+        return 200, {"signedIn": web.valid_cookie(self.cookie_header(), time.time())}, {}
 
     def post(self, body):
         cookie = web.sign_in(body.get("password"), time.time())

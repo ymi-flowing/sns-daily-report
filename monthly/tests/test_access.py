@@ -18,10 +18,13 @@ class Access(WebTest):
             with self.subTest(name):
                 handler = load_function(name)
                 self.assertTrue(issubclass(handler, web.MonthlyHandler))
-                for method in ("do_GET", "do_POST", "do_DELETE", "do_OPTIONS", "_serve"):
-                    self.assertIs(getattr(handler, method), getattr(web.MonthlyHandler, method), method)
-                if name != SESSION:
-                    self.assertIs(handler.open_to_all, web.MonthlyHandler.open_to_all)
+                own = {attr for cls in handler.__mro__ if cls not in web.MonthlyHandler.__mro__ for attr in vars(cls)}
+                allowed = {"get", "post", "delete", "__module__", "__doc__", "__qualname__", "__firstlineno__",
+                           "__static_attributes__", "__dict__", "__weakref__", "__annotations__", "__annotate_func__"}
+                if name == SESSION:
+                    allowed.add("open_to_all")
+                taken = own & set(dir(web.MonthlyHandler)) | {attr for attr in own if attr.startswith("do_")}
+                self.assertEqual(taken - allowed, set())
 
     def test_no_function_answers_without_a_good_cookie(self):
         now = time.time()
@@ -31,7 +34,7 @@ class Access(WebTest):
             if name == SESSION:
                 continue
             port = self.serve(load_function(name))
-            for method in ("GET", "POST", "DELETE"):
+            for method in ("GET", "POST", "DELETE", "HEAD", "PUT", "PATCH"):
                 for which, cookie in cookies.items():
                     with self.subTest(f"{name} {method}, cookie {which}"):
                         status, _, _ = self.call(port, method, body={}, headers={**HEADER, **cookie})
