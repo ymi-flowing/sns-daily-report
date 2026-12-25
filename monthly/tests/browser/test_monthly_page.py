@@ -295,6 +295,16 @@ class CreateTest(PageTest):
         page.wait_for_selector("#create:enabled")
         self.assertEqual(page.locator("#run .said").count(), 0)
 
+    def test_busy_is_noticed_when_the_month_is_changed(self):
+        page = self.open(clock=True)
+        run = self.fake.add_run("AP", self.month)
+        self.fake.step(run, "Sign in")
+        page.select_option("#month", runs.month_choices(runs.today())[2])
+        page.wait_for_selector("#run .now:has-text('Sign in')")
+        self.fake.finish(run)
+        self.tick(page)
+        page.wait_for_selector("#create:enabled")
+
     def test_my_result_stays_while_the_next_report_is_made(self):
         page = self.open(clock=True)
         mine = self.start(page, "#start-TV")
@@ -516,7 +526,7 @@ class LayoutTest(PageTest):
         for width in (1440, 390):
             page = self.signed_in(width=width)
             for dark in (False, True):
-                for address, ready in (("#create", "#run .now"), ("#history", "#finals table"), ("#setup", "#setup table"), ("#setup/EAST", "#save")):
+                for address, ready in (("#create", "#run .now"), ("#history", "#finals table"), ("#setup", "#setup table"), ("#setup/EAST", "#s-equity")):
                     with self.subTest(width=width, dark=dark, address=address):
                         page.goto(f"{self.site}/{'?' + str(width)}")  # a fresh page each time
                         page.goto(f"{self.site}/monthly.html{address}")

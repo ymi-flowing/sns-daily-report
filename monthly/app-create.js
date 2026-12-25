@@ -18,7 +18,7 @@ function drawCreate(){
   if(app.view!=="create")return;
   const {code,month,months,run}=create, making=isGoing(run)&&run.code===code&&run.month===month;
   redraw($("#pick"),h`<div><label class="lab" for="property">Property</label>${select("property",app.properties.map(p=>[p.code,p.name]),code)}</div>
-    <div><label class="lab" for="month">Month</label>${select("month",months.length?months.map(m=>[m,longMonth(m)]):[["","Loading"]],month)}</div>
+    <div><label class="lab" for="month">Month</label>${select("month",months.length?months.map(m=>[m,longMonth(m)]):[["",create.trouble?"Not loaded":"Loading"]],month)}</div>
     <button type="button" class="btn pri" id="create" data-do="create" ${!month||isLocked()?h`disabled`:""}>${making?"Creating…":"Create report"}</button>`);
   redraw($("#run"),h`${create.said?h`<p class="said" role="alert">${sentence(create.said)}</p>`:""}${run?viewRun(run):""}${create.busy&&!(run&&run.id===create.busy.id)&&!isGoing(run)?viewBusy(create.busy):""}`);
   $("#run").hidden=!$("#run").textContent;
@@ -129,7 +129,7 @@ function follow(){
   timer=setTimeout(async()=>{ if(!watching())return; await look(); if(!signedOut)follow(); },EVERY);
 }
 const watching=()=>app.view==="create"&&!document.hidden&&isLocked();
-async function refresh(){ clearTimeout(timer); create.hitch=""; await showMonth(create.month); await look(); if(watching())follow(); }
+async function refresh(month=create.month){ clearTimeout(timer); create.hitch=""; await showMonth(month); await look(); if(watching())follow(); }
 
 async function startRun(code,month){
   if(isLocked())return;
@@ -148,7 +148,7 @@ async function startRun(code,month){
   follow();
 }
 Object.assign(ACTIONS,{
-  refresh,
+  refresh:()=>refresh(),
   create:()=>startRun(create.code,create.month),
   pick:el=>startRun(el.dataset.code,create.month),
   "run-again":()=>startRun(create.run.code,create.run.month),
@@ -161,9 +161,9 @@ Object.assign(ACTIONS,{
 });
 document.addEventListener("change",e=>{
   if(e.target.id==="property"){ create.code=e.target.value; drawCreate(); }
-  if(e.target.id==="month"){ create.open.clear(); showMonth(e.target.value); }
+  if(e.target.id==="month"){ create.open.clear(); refresh(e.target.value); }
 });
-VIEWS.create={title:"Monthly Reports",seen:refresh,open(){
+VIEWS.create={title:"Monthly Reports",seen:()=>refresh(),open(){
   create.code??=app.properties[0].code;
   put($("#view"),h`<section class="card"><div class="pick" id="pick"></div><div class="run" id="run" tabindex="-1" role="group" aria-label="The report being made" hidden></div></section><section class="card clip" id="month-card"></section>`);
   refresh();

@@ -107,8 +107,8 @@ class SiteTest(BrowserTest, WebTest):
     def new_page(self, *args, **options):
         page = super().new_page(*args, **options)
         page.on("request", lambda r: "/api/" in r.url and self.under_way.add(r))
-        for over in ("requestfinished", "requestfailed"):
-            page.on(over, lambda r: self.under_way.discard(r))
+        page.on("response", lambda r: self.under_way.discard(r.request))  # an answer nobody reads never counts as finished
+        page.on("requestfailed", lambda r: self.under_way.discard(r))
         return page
 
     def settle(self, page):

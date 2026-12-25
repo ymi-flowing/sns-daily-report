@@ -11,7 +11,7 @@ const blankFilled=stored=>{ const s=copyOf(stored); return {...s,typed:s.typed||
 
 /* ---------- a value and its path, such as "projections.ops.2026-03.ni" ---------- */
 const FIELDS={equity:["Equity ($)","amount"],units:["Units","whole"],prefRates:["Pref rates","rates"],prefAmount:["Pref amount ($)","amount"],prefBasis:["Pref interest","basis"]};
-const BASIS=[["30/360","Same every month (÷ 12)"],["actual/360","By days in the month (÷ 360)"]];
+const BASIS=[["30/360","Same every month"],["actual/360","By days in the month"]];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 /* Every value in the settings by its path. */
 function valuesOf(settings){
@@ -123,7 +123,7 @@ function drawSettings(){
     ${section("CapEx budget",year,h`<p class="from pad" id="from-budget"></p>${codes.length?scroller(`CapEx budget ${year}`,h`<table class="inputs budget"><thead><tr>${col("Account")}${col("Yearly budget")}</tr></thead><tbody>${codes.map(c=>{ const path=`typed.capexBudget.${year}.${c}`;
         return h`<tr><th scope="row"><span class="code">${c}</span>${names[c]||""}</th><td><input class="inp" type="text" inputmode="decimal" aria-label="Yearly budget, ${c} ${names[c]||""}" ${attributes(edit,path,S.capexBudget[c])} autocomplete="off"></td></tr>`; })}
       ${projects.map(([name,v])=>h`<tr><th scope="row">Project ${name}</th><td>${usd(v)}</td></tr>`)}<tr class="sum"><th scope="row">Total</th><td id="budget-total"></td></tr></tbody></table>`):h`<p class="empty">The accounts are listed once there is a CapEx budget file.</p>`}`)}`);
-  $("#settings").disabled=saving; $("#save-bar").hidden=false; drawAround();
+  $("#settings").disabled=saving; drawAround();
 }
 /* What a report uses for one of the fields. A property without a pref shows nothing, unless the 0 was typed. */
 function effective(S,key){ const v=key==="prefRates"?prefRates(S):S[key]; return typedOf(key)!=null?v:!v||key==="prefRates"&&!v.length?null:v; }
@@ -146,7 +146,7 @@ function drawSaveBar(){
   const edit=editOf(app.property.code), unsaved=isUnsaved(app.property.code), wrong=[...edit.wrong.keys()].map(labelOf);
   $("#save-status").textContent=saving?"Saving":edit.error?`Not saved. ${sentence(edit.error)}`:wrong.length?`Not a number that can be used: ${wrong.join("; ")}.`:unsaved?"Not saved yet.":edit.saved;
   $("#save-status").classList.toggle("error",!saving&&!!(edit.error||wrong.length));
-  $("#save").disabled=saving||!unsaved; $("#discard").disabled=saving||!unsaved;
+  $("#save").disabled=saving||!unsaved; $("#discard").disabled=saving||!unsaved; $("#save-bar").hidden=!saving&&!unsaved&&!edit.saved;
 }
 function viewClash({clash}){
   if(!clash)return "";
@@ -277,11 +277,15 @@ Object.assign(ACTIONS,{
     setValue(edit,row.path,row.use==="mine"?row.mine:row.theirs); settle(edit); const {id}=el; drawSettings(); document.getElementById(id).focus();
   },
 });
+/* Shows what this page knows already, and draws again only if the server knows better: someone may be typing by then. */
 async function openSettings(){
-  setup.trouble=""; drawSettings();
-  try{ const {code}=app.property, fresh=!edits.has(code)||!isUnsaved(code); await loadSetup(); if(fresh)edits.delete(code); }
-  catch(e){ setup.trouble=e.message; if(setup.data)say(sentence(e.message),true); }
-  drawSettings();
+  const {property}=app, known=()=>JSON.stringify(setup.data&&[setup.data.files,setup.data.settings[property.code]]), before=known();
+  setup.trouble=""; if(!isUnsaved(property.code))edits.delete(property.code); drawSettings();
+  try{ await loadSetup(); }catch(e){ setup.trouble=e.message; if(setup.data)say(sentence(e.message),true); }
+  if(app.property!==property||setup.data&&known()===before)return;
+  if(!isUnsaved(property.code))edits.delete(property.code);
+  const {path}=document.activeElement.dataset; drawSettings(); if(!path)return;
+  const field=$$("#settings [data-path]").find(el=>el.dataset.path===path); if(field){ field.focus(); if(field.type==="text")field.setSelectionRange(field.value.length,field.value.length); }
 }
 VIEWS.settings={title:"Setup",open(){
   year??=lastMonth().slice(0,4);

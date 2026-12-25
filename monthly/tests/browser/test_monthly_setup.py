@@ -44,7 +44,7 @@ class SetupTest(SiteTest):
         self.patch(mock.patch.object(setup_data, "stamp", lambda: LATER))
         self.fake.push(self.setups, DATA)
 
-    def open(self, address=f"#setup/{PROP.code}", ready="#save", **options):
+    def open(self, address=f"#setup/{PROP.code}", ready="#s-equity", **options):
         page = self.signed_in(**options)
         page.goto(f"{self.site}/monthly.html{address}")
         page.wait_for_selector(ready)
@@ -79,7 +79,7 @@ class SetupTest(SiteTest):
         self.assertEqual(rows[2][2:], ["$5,000,000", "Missing", "Missing", "Missing"])
         self.assertEqual(page.locator("#setup input").count(), 0)
         page.click(f"#setup a:text-is('{PROP.name}')")
-        page.wait_for_selector("#save")
+        page.wait_for_selector("#s-equity")
         self.assertEqual((page.evaluate("location.hash"), self.text(page, "h1")), (f"#setup/{PROP.code}", PROP.name))
         self.assertEqual(page.get_attribute("[data-to=setup]", "aria-current"), "page")
         page.click("#back")
@@ -139,6 +139,22 @@ class SetupTest(SiteTest):
         self.assertEqual(self.text(page, "#pref"), "None")
         self.save(page)
         self.assertEqual({k: v["value"] for k, v in self.stored()["typed"].items()}, {"prefRates": [], "prefBasis": "actual/360"})
+
+    def test_typing_while_the_newest_settings_are_on_their_way(self):
+        page = self.open("#setup", "#setup table")
+        self.settle(page)
+        self.store({"principal": {f"{YEAR}-01": 100}})
+        self.fake.delay = 0.1
+        page.click(f"#setup a:text-is('{PROP.name}')")
+        page.fill("#s-units", "270")  # what was known is there at once
+        self.assertTrue(self.under_way)
+        self.settle(page)
+        self.fake.delay = 0
+        self.assertEqual((page.input_value("#s-units"), page.evaluate("document.activeElement.id")), ("270", "s-units"))
+        page.click("#save")
+        page.wait_for_selector("#clash-card")  # the colleague's change is shown, not written over
+        self.save(page)
+        self.assertEqual((self.stored()["typed"]["units"]["value"], self.stored()["principal"]), (270, {f"{YEAR}-01": 100}))
 
     def test_a_property_that_is_in_no_file(self):
         page = self.open("#setup/SJ")
