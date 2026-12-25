@@ -1,0 +1,132 @@
+{
+ "settings": {
+  "projections": {
+   "inv": {
+    "2026-01": {
+     "ni": 41495.43,
+     "ni_capex": 17822.29,
+     "ni_capex_principal": 17822.29
+    },
+    "2026-02": {
+     "ni": 61471.96,
+     "ni_capex": 37798.82,
+     "ni_capex_principal": 37798.82
+    },
+    "2026-03": {
+     "ni": 59410.94,
+     "ni_capex": 35737.8,
+     "ni_capex_principal": 35737.8
+    },
+    "2026-04": {
+     "ni": 66646.42,
+     "ni_capex": 42973.28,
+     "ni_capex_principal": 42973.28
+    },
+    "2026-05": {
+     "ni": 66854.53,
+     "ni_capex": 43181.39,
+     "ni_capex_principal": 43181.39
+    },
+    "2026-06": {
+     "ni": 74547.32,
+     "ni_capex": 50874.19,
+     "ni_capex_principal": 50874.19
+    },
+    "2026-07": {
+     "ni": 60037.35,
+     "ni_capex": 36364.21,
+     "ni_capex_principal": 36364.21
+    },
+    "2026-08": {
+     "ni": 71451.65,
+     "ni_capex": 47778.51,
+     "ni_capex_principal": 47778.51
+    },
+    "2026-09": {
+     "ni": 57811.51,
+     "ni_capex": 34138.37,
+     "ni_capex_principal": 34138.37
+    },
+    "2026-10": {
+     "ni": 75050.92,
+     "ni_capex": 51377.79,
+     "ni_capex_principal": 51377.79
+    },
+    "2026-11": {
+     "ni": 75276.14,
+     "ni_capex": 51603,
+     "ni_capex_principal": 8565.54
+    },
+    "2026-12": {
+     "ni": 79489.43,
+     "ni_capex": 55816.29,
+     "ni_capex_principal": 12778.83
+    }
+   },
+   "ops": {
+    "2026-01": {
+     "ni": 52525.35,
+     "ni_capex": 33822.28,
+     "ni_capex_principal": 33822.28
+    },
+    "2026-02": {
+     "ni": 70066.82,
+     "ni_capex": 51363.75,
+     "ni_capex_principal": 51363.75
+    },
+    "2026-03": {
+     "ni": 75042.73,
+     "ni_capex": 56339.66,
+     "ni_capex_principal": 56339.66
+    },
+    "2026-04": {
+     "ni": 80854.75,
+     "ni_capex": 62151.68,
+     "ni_capex_principal": 62151.68
+    },
+    "2026-05": {
+     "ni": 86833.47,
+     "ni_capex": 68130.4,
+     "ni_capex_principal": 68130.4
+    },
+    "2026-06": {
+     "ni": 91955.42,
+     "ni_capex": 73252.35,
+     "ni_capex_principal": 73252.35
+    },
+    "2026-07": {
+     "ni": 79840.82,
+     "ni_capex": 61137.75,
+     "ni_capex_principal": 61137.75
+    },
+    "2026-08": {
+     "ni": 96336.59,
+     "ni_capex": 77633.52,
+     "ni_capex_principal": 77633.52
+    },
+    "2026-09": {
+     "ni": 77360.51,
+     "ni_capex": 58657.44,
+     "ni_capex_principal": 58657.44
+    },
+    "2026-10": {
+     "ni": 99765.4,
+     "ni_capex": 81062.33,
+     "ni_capex_principal": 81062.33
+    },
+    "2026-11": {
+     "ni": 95795.09,
+     "ni_capex": 77092.02,
+     "ni_capex_principal": 34054.56
+    },
+    "2026-12": {
+     "ni": 104184.07,
+     "ni_capex": 85481,
+     "ni_capex_principal": 42443.53
+    }
+   }
+  },
+  "combineRent": true
+ },
+ "capexHistory": {}
+}
