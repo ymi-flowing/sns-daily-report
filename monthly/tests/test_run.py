@@ -220,7 +220,10 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(self.command("check"), 1)
         self.assertEqual(self.json("failure/error.json"), {
             "step": "Check files", "message": "Something went wrong in this step", "asked": None, "got": None})
-        self.assertEqual(self.said.splitlines()[1:], ["Something went wrong in this step (ValueError)"])
+        lines = self.said.splitlines()[1:]
+        self.assertEqual(lines[0], "Something went wrong in this step (ValueError)")
+        self.assertRegex(lines[1], r"^ValueError in \w+, line \d+ of run\.py$")
+        self.assertEqual(len(lines), 2)
         self.assert_quiet()
 
     def test_a_build_that_exits_is_a_failure_like_any_other(self):

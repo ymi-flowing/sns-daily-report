@@ -252,6 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     except (Exception, SystemExit) as e:  # noqa: BLE001  (its text can quote a file, so only its type is shown)
         message = UNEXPECTED
         print(f"{UNEXPECTED} ({type(e).__name__})", flush=True)
+        print(dl.where(e), flush=True)
     else:
         return 0
     if message != UNEXPECTED:

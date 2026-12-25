@@ -40,7 +40,7 @@ class FormTest(RunTest):
     def test_a_second_period_that_is_not_seen_or_not_there_stops_the_run(self):
         check = self.filled_form()
         field = "ReportBatchParameters_ReportBatchCustomParameters_{}__AccountingPeriodTwoID".format
-        hide = "(id, how) => document.getElementById(id + 'Input').closest('td').style.display = how"
+        hide = "(id, how) => document.getElementById(id + 'Input').closest('div').style.display = how"
         for name in TWO_PERIODS:
             row = REPORT_ROWS.index(name)
             message = f"The ResMan form does not show the right {name} period, so the reports were not run"
@@ -50,7 +50,7 @@ class FormTest(RunTest):
                 self.page.evaluate(f"([id]) => ({hide})(id, '')", [field(row)])
                 check()
         with self.subTest(change="not there at all"):
-            self.page.evaluate("id => document.getElementById(id).closest('td').replaceChildren()", field(row))
+            self.page.evaluate("id => document.getElementById(id).closest('div').replaceChildren()", field(row))
             self.assert_fails("batch", message, dl._check_form, self.page, BATCH_ID, PROP, date(2027, 2, 1),
                               "March 2027", dl._report_rows(self.page))
 
@@ -110,9 +110,12 @@ class FormTest(RunTest):
                  (row(4, "AccountingPeriodTwoID"), "General Ledger By Property period"),
                  (row(0, "AccountingPeriodID"), "Budget Variance period"),
                  (row(1, "AccountingPeriodTwoID"), "Cash Flow Statement period"),
-                 (row(3, "AccountingPeriodID"), "Delinquency period")]
+                 (row(3, "AccountingPeriodID"), "Delinquency period"),
+                 (row(0, "Type"), "Budget Variance type"), (row(1, "Type"), "Cash Flow Statement type"),
+                 (row(2, "Type"), "Trailing Profit and Loss type"), (row(3, "Type"), "Delinquency type")]
         texts = [("DefaultDateRange_StartDate", "start date"), ("DefaultDateRange_EndDate", "end date"),
-                 (row(1, "Type"), "Cash Flow Statement type"), (row(2, "Type"), "Trailing Profit and Loss type")]
+                 (row(1, "StartDate"), "Cash Flow Statement dates"), (row(1, "EndDate2"), "Cash Flow Statement dates"),
+                 (row(3, "StartDateInput"), "Delinquency dates"), (row(4, "EndDate"), "General Ledger By Property dates")]
         boxes = [(box, "export options") for box in ("ExportOnSeparateExcelTabs", "AddTimeStampToReportFileName",
                                                      "ExcelExportWithTransactionDetail")]
         for cases, change in ((lists, "e => { const was = e.selectedIndex; e.selectedIndex = was ? 0 : 1; return was; }"),
@@ -121,11 +124,27 @@ class FormTest(RunTest):
             prop = {id(lists): "selectedIndex", id(texts): "value", id(boxes): "checked"}[id(cases)]
             for field_id, name in cases:
                 with self.subTest(field=field_id):
-                    field = self.page.locator(f'[id="{field_id}"]')
+                    field = self.page.locator(f'[id="{field_id}"]').first
                     was = field.evaluate(change)
                     self.assert_fails("batch", f"The ResMan form does not show the right {name}, so the reports were not run", check)
                     field.evaluate(f"(e, was) => e.{prop} = was", was)
+        for row_number, name in ((0, "Budget Variance"), (2, "Trailing Profit and Loss")):
+            with self.subTest(twin=name):  # the hidden input of the same id and name is sent too
+                twin = self.page.locator(f'input.type-twin[id="{row(row_number, "Type")}"]')
+                was = twin.evaluate("e => { const was = e.value; e.value = 'PeriodRange'; return was; }")
+                self.assert_fails("batch", f"The ResMan form does not show the right {name} type, so the reports were not run",
+                                  check)
+                twin.evaluate("(e, was) => e.value = was", was)
         check()
+
+    def test_a_type_twin_changed_after_the_read_back_never_reaches_resman(self):
+        with self.after_the_read_back(("true", "document.querySelector('input.type-twin').value = 'PeriodRange'")):
+            self.assert_stopped_at_the_request("Budget Variance type")
+
+    def test_row_dates_changed_after_the_read_back_never_reach_resman(self):
+        change = "document.getElementById(paramId(3, 'StartDateInput')).value = '03/01/2027'"
+        with self.after_the_read_back(("true", change)):
+            self.assert_stopped_at_the_request("Delinquency dates")
 
     def test_another_batch_on_the_form_stops_before_ok(self):
         self.site.config["opensOtherBatch"] = "batch-1"
@@ -144,7 +163,8 @@ class PostedFormTest(unittest.TestCase):
 
     EXPECTED = {"values": [("report batch", "ReportBatchID", {"b2"}), ("property", "PropertyOrGroupID", {"p1"}),
                            ("Budget Variance period", "Rows[0].TwoID", {"", "m2"})],
-                "dates": [("start date", "Start", date(2027, 2, 1))], "boxes": ["Tabs"]}
+                "dates": [("start date", "Start", date(2027, 2, 1))], "boxes": ["Tabs"],
+                "row_dates": (date(2027, 2, 1), date(2027, 2, 28), {"1": "Cash Flow Statement"})}
     GOOD = {"ReportBatchID": ["b2"], "PropertyOrGroupID": ["p1"], "Rows[0].TwoID": ["m2"], "Start": ["2/1/2027"], "Tabs": ["false"]}
 
     def difference(self, changes=None):
@@ -163,6 +183,16 @@ class PostedFormTest(unittest.TestCase):
         for name, value, field in cases:
             with self.subTest(name=name, value=value):
                 self.assertEqual(self.difference({name: value}), field)
+
+    def test_every_date_of_a_report_row_is_of_the_report_month(self):
+        dotted = "ReportBatchParameters.ReportBatchCustomParameters[1].{}".format
+        underscored = "ReportBatchParameters_ReportBatchCustomParameters_1__{}".format
+        for name, good in ((dotted("StartDate"), "02/01/2027"), (dotted("StartDate2"), "02/01/2027"),
+                           (dotted("EndDate2"), "02/28/2027"), (underscored("EndDateInput"), "02/28/2027")):
+            self.assertIsNone(self.difference({name: [good]}), name)
+            self.assertIsNone(self.difference({name: [""]}), name)  # empty carries no other month
+            for bad in ("01/01/2027", "soon"):
+                self.assertEqual(self.difference({name: [good, bad]}), "Cash Flow Statement dates", (name, bad))
 
     def test_reads_both_kinds_of_form_body(self):
         body = b'--b\r\nContent-Disposition: form-data; name="A.B"\r\n\r\n1\r\n--b\r\nContent-Disposition: form-data; name="A.B"\r\n\r\n\r\n--b--\r\n'

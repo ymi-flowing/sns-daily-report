@@ -23,6 +23,19 @@ PROPERTIES = [p.picker_label for p in load_properties().values()]
 REPORT_ROWS = ["Budget Variance", "Cash Flow Statement", "Trailing Profit and Loss", "Delinquency", "General Ledger By Property"]
 TWO_PERIODS = ["Cash Flow Statement", "Trailing Profit and Loss", "General Ledger By Property"]
 RANGES = ["Cash Flow Statement", "General Ledger By Property"]  # their type is "Period Range", the others' "Period"
+# as recorded on the real form: what each report calls itself, the items of its type list (value, text)
+REPORT_CODES = {"Budget Variance": "AT_BudgetVariance", "Cash Flow Statement": "AT_CashFlowStatement",
+                "Trailing Profit and Loss": "TrailingProfitAndLoss", "Delinquency": "Delinquency",
+                "General Ledger By Property": "GeneralLedgerByProperty"}
+_EMPTY, _DATE, _PERIOD = ["", ""], ["PDRDateRange", "Date"], ["PDRPeriod", "Period"]
+_RANGE = [_EMPTY, _DATE, _PERIOD, ["PeriodRange", "Period Range"]]
+TYPE_ITEMS = {"Budget Variance": [_EMPTY, _DATE, ["Period", "Period"], _EMPTY], "Cash Flow Statement": _RANGE,
+              "Trailing Profit and Loss": [_EMPTY, ["MultiIndividualPeriods", "Period"], _EMPTY],
+              "Delinquency": [_EMPTY, _DATE, _PERIOD, _EMPTY], "General Ledger By Property": _RANGE}
+TYPE_TWINS = ["Budget Variance", "Trailing Profit and Loss"]  # a hidden input repeats the type's id and name
+_RANGE_DATES = ["StartDate", "EndDate", "StartDate2", "EndDate2"]
+ROW_DATES = {"Cash Flow Statement": _RANGE_DATES, "General Ledger By Property": _RANGE_DATES,
+             "Delinquency": ["StartDateInput", "StartDate", "EndDateInput", "EndDate"]}
 SIGN_IN = ('<form method="post" action="/Account/Login">{note}<input name="Username"><input name="Password" type="password">'
            '<button type="submit">Sign in</button></form>')
 
@@ -49,7 +62,7 @@ function combo(holder, id, items, chosen, onPick, name) {
   select.style.display = 'none';
   for (const [value, text] of items) select.add(new Option(text, value, false, text === chosen));
   const input = document.createElement('input');
-  input.id = id + 'Input';
+  input.id = input.name = id + 'Input';
   input.value = chosen;
   const button = document.createElement('button');
   button.type = 'button';
@@ -103,8 +116,11 @@ function copyPeriod(text, changed) {
   if (ticked('DateRangeUseForAll'))
     later(C.dateDelay, () => {
       const first = new Date('1 ' + text), y = first.getFullYear(), m = first.getMonth() + 1;
-      if (!C.frozen.includes('StartDate')) document.getElementById('DefaultDateRange_StartDate').value = pad(m) + '/01/' + y;
-      if (!C.frozen.includes('EndDate')) document.getElementById('DefaultDateRange_EndDate').value = pad(m) + '/' + new Date(y, m, 0).getDate() + '/' + y;
+      const start = pad(m) + '/01/' + y, end = pad(m) + '/' + new Date(y, m, 0).getDate() + '/' + y;
+      if (!C.frozen.includes('StartDate')) document.getElementById('DefaultDateRange_StartDate').value = start;
+      if (!C.frozen.includes('EndDate')) document.getElementById('DefaultDateRange_EndDate').value = end;
+      for (const box of document.querySelectorAll('input.row-date'))
+        if (!C.frozen.includes(box.id)) box.value = box.id.includes('__Start') ? start : end;
     });
 }
 
@@ -138,20 +154,27 @@ function reportsPage() {
 const paramId = (i, field) => 'ReportBatchParameters_ReportBatchCustomParameters_' + i + '__' + field;
 
 function formPage() {
-  // ASP.NET: a hidden "false" follows every checkbox, so a ticked one sends "true" and "false"
-  const tick = (id, label, on) => '<label><input type="checkbox" id="' + id + '" name="' + id + '" value="true"' + (on ? ' checked' : '') + '> ' + label
-    + '</label><input type="hidden" name="' + id + '" value="false">';
-  main.innerHTML = '<form id="ReportBatchForm" onsubmit="return false">'
-    + '<div>Report Batch <span id="batch"></span></div>'
-    + '<div>Property <span id="property"></span></div><div>Accounting period <span id="period"></span></div>'
-    + tick('AccountingPeriodUseForAll', 'Use for all', C.useForAll) + tick('DateRangeUseForAll', 'Use for all', C.useForAll)
-    + '<div>From <input id="FromObjectInput"> Send to <input id="SendToAddresses_0"></div>'
+  // ASP.NET: a hidden "false" without an id follows these checkboxes, so a ticked one sends "true" and "false"
+  const box = (id, label, on) => '<label><input type="checkbox" id="' + id + '" name="' + id + '" value="true"' + (on ? ' checked' : '') + '> ' + label + '</label>';
+  const tick = (id, label, on) => box(id, label, on) + '<input type="hidden" name="' + id + '" value="false">';
+  const hidden = (name, value) => '<input type="hidden" name="' + name + '" value="' + value + '">';
+  const property = C.properties.indexOf(C.remembered.property);
+  main.innerHTML = '<form id="ReportBatchForm" method="post" action="/AsyncReports/RunReportBatch" onsubmit="return false">'
+    + '<div>Report Batch <span id="batch" class="combobox-nowrap"></span></div>' + hidden('ReportBatchName', 'Monthly Reports')
+    + '<div>Property <span id="property" class="combobox-nowrap"></span></div>' + hidden('PropertyID', 'p' + property)  // stays behind
+    + '<div>Accounting period <span id="period" class="combobox-nowrap"></span></div>'
+    + box('AccountingPeriodUseForAll', 'Use for all', C.useForAll) + box('DateRangeUseForAll', 'Use for all', C.useForAll)
+    + '<div>From <input id="FromObjectInput" name="FromObjectInput" value="Someone"> Send to <input id="SendToAddresses_0"></div>'
+    + hidden('FromEmailAddress', 'someone') + hidden('FromEmailName', 'Someone')
     + '<input id="DefaultDateRange_StartDate" name="DefaultDateRange.StartDate" value="' + C.remembered.start + '">'
     + '<input id="DefaultDateRange_EndDate" name="DefaultDateRange.EndDate" value="' + C.remembered.end + '">'
     + '<table><tbody id="rows"></tbody></table>'
     + tick('ExportOnSeparateExcelTabs', 'Output to excel spreadsheet(s)', C.boxesTicked)
     + tick('AddTimeStampToReportFileName', 'Add time stamp', C.boxesTicked)
     + tick('ExcelExportWithTransactionDetail', 'With transaction detail', C.boxesTicked)
+    + tick('OnlySuccess', 'Send On Success', false)
+    + '<span style="display:none"><input type="radio" name="IsEachPropertyOnSeparateTab" value="true">'
+    + '<input type="radio" name="IsEachPropertyOnSeparateTab" value="false" checked></span>'
     + '<button type="button" id="Save">OK</button></form>';
   const opened = new URLSearchParams(location.hash.split('?')[1]).get('id');
   combo(document.getElementById('batch'), 'ReportBatchID', C.batches, C.batches.find(b => b[0] === opened)[1]);
@@ -159,7 +182,6 @@ function formPage() {
     (text, changed) => {
       if (changed) later(C.periodRequestDelay, () => loadPeriods(document.getElementById('PropertyOrGroupID').value));
     });
-  const property = C.properties.indexOf(C.remembered.property);
   const items = periods.map((p, i) => ['p' + property + 'm' + i, p]);
   combo(document.getElementById('period'), 'AccountingPeriodID', items, C.remembered.month, copyPeriod);
   const untick = () => {
@@ -167,17 +189,50 @@ function formPage() {
   };
   C.rows.forEach((name, i) => {
     const row = document.createElement('tr');
-    const type = C.types[name] || (C.ranges.includes(name) ? 'Period Range' : 'Period');
-    row.innerHTML = '<td>' + esc(name) + '<input type="hidden" id="' + paramId(i, 'Type') + '" name="ReportBatchParameters.ReportBatchCustomParameters[' + i + '].Type" value="' + type + '"></td><td></td><td></td>';
-    document.getElementById('rows').append(row);
+    row.className = 'rb-report';
     const name_ = f => 'ReportBatchParameters.ReportBatchCustomParameters[' + i + '].' + f;
-    combo(row.cells[1], paramId(i, 'AccountingPeriodID'), items, C.remembered.month, untick, name_('AccountingPeriodID'));
-    const shown = C.twoPeriods.includes(name);
-    if (shown || C.unseenTwo.includes(name)) {
-      combo(row.cells[2], paramId(i, 'AccountingPeriodTwoID'), items, C.remembered.month, untick, name_('AccountingPeriodTwoID'));
-      if (!shown || C.unseenTwo.includes(name)) row.cells[2].style.display = 'none';
+    row.innerHTML = '<td class="rbr-name-col">' + esc(name)
+      + '<input type="hidden" id="' + paramId(i, 'ReportName') + '" name="' + name_('ReportName') + '" value="' + C.codes[name] + '">'
+      + '<input type="hidden" id="' + paramId(i, 'ReportBatchReportID') + '" name="' + name_('ReportBatchReportID') + '" value="made-up-' + i + '">'
+      + '</td><td class="rbr-type-col"><span class="combobox-nowrap"></span></td><td class="rbr-period-col"></td>';
+    document.getElementById('rows').append(row);
+    const [, typeCell, periodCell] = row.cells;
+    const type = C.types[name] || (C.ranges.includes(name) ? 'Period Range' : 'Period');
+    combo(typeCell.firstChild, paramId(i, 'Type'), C.typeItems[name], type, null, name_('Type'));
+    if (C.typeTwins.includes(name)) {
+      const twin = document.createElement('input');
+      twin.type = 'hidden';
+      twin.className = 'type-twin';
+      twin.id = paramId(i, 'Type');
+      twin.name = name_('Type');
+      twin.value = typeCell.querySelector('select').value;
+      typeCell.append(twin);
     }
+    const shown = C.twoPeriods.includes(name), unseen = C.unseenTwo.includes(name);
+    const period = (field, column, label, hide) => {
+      const holder = document.createElement('div');
+      holder.className = column;
+      holder.append(label);
+      periodCell.append(holder);
+      combo(holder, paramId(i, field), items, C.remembered.month, untick, name_(field));
+      if (hide) holder.style.display = 'none';
+    };
+    const labelled = name === 'Trailing Profit and Loss';
+    period('AccountingPeriodID', 'rbr-ap1-col', labelled ? 'Period one' : '', false);
+    if (shown || unseen) period('AccountingPeriodTwoID', 'rbr-ap2-col', labelled ? 'Period two' : '', !shown || unseen);
+    const dates = document.createElement('div');
+    dates.style.display = C.shownRowDates.includes(name) ? '' : 'none';
+    for (const field of C.rowDates[name] || []) {
+      const input = document.createElement('input');
+      input.className = 'row-date';
+      input.id = paramId(i, field);
+      input.name = field.endsWith('Input') ? input.id : name_(field);
+      input.value = field.startsWith('Start') ? C.remembered.start : C.remembered.end;
+      dates.append(input);
+    }
+    periodCell.append(dates);
   });
+  // what the real page sends: $(form).serialize(), every named field, seen or not
   document.getElementById('Save').onclick = async () => {
     balloonText('Your reports are being generated! I will let you know when they are finished.');
     const fields = new URLSearchParams(new FormData(document.getElementById('ReportBatchForm')));
@@ -243,13 +298,15 @@ class Site:
                            "start": "06/01/2025", "end": "06/30/2025"},
             "useForAll": False, "boxesTicked": True, "frozen": [], "opensOtherBatch": None, "oldLink": OLD_LINK,
             "currentMonth": "December 2029", "holdPeriods": False,
-            "twoPeriods": list(TWO_PERIODS), "unseenTwo": [], "ranges": RANGES, "types": {},
+            "twoPeriods": list(TWO_PERIODS), "unseenTwo": [], "ranges": RANGES, "types": {}, "shownRowDates": [],
+            "codes": REPORT_CODES, "typeItems": TYPE_ITEMS, "typeTwins": TYPE_TWINS, "rowDates": ROW_DATES,
             # how late the page does things (milliseconds), and two of its habits
             "periodRequestDelay": 0, "copyDelay": 0, "dateDelay": 0, "copyOnlyOnChange": False, "ownPeriodUnticks": False,
         }
         self.sign_in = "ok"             # or "code": a code is asked for
         self.sign_in_posts = []
         self.runs = []                  # what each press of OK sent
+        self.posted = []                # the same, field by field as it arrived
         self.period_requests = []
         self.periods_answered = 0
         self.answered_at_run = []       # how many period answers had gone out when each run arrived
@@ -324,7 +381,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._redirect(f"{site.app}/signed-in")
         if url.path == "/AsyncReports/RunReportBatch" and self._signed_in():
             site.answered_at_run.append(site.periods_answered)
-            site.runs.append(_sent(site.config, parse_qs(body, keep_blank_values=True)))
+            site.posted.append(parse_qs(body, keep_blank_values=True))
+            site.runs.append(_sent(site.config, site.posted[-1]))
             answer = site.answers.pop(0) if len(site.answers) > 1 else site.answers[0]
             time.sleep(0.6 if answer[0] == "hang" else site.delay)
             if answer[0] == "error":

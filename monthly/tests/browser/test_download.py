@@ -5,6 +5,7 @@ Signing in, running the batch and downloading; the checks of single fields are i
 from __future__ import annotations
 
 import io
+import re
 import unittest
 import zipfile
 from datetime import datetime, timezone
@@ -75,6 +76,34 @@ class RunBatchTest(RunTest):
             "boxes": [False, False, False]}])
         said = self.said.getvalue()
         self.assertNotRegex(said, r"49th|2027|http|\d")
+        posted = self.site.posted[0]
+        param = "ReportBatchParameters.ReportBatchCustomParameters[{}].{}".format
+        self.assertEqual([posted[param(i, "Type")] for i in range(5)],
+                         [["Period", "Period"], ["PeriodRange"], ["MultiIndividualPeriods"] * 2, ["PDRPeriod"], ["PeriodRange"]])
+        # the dates "Use for all" copies into the rows are the report month's, Delinquency's too
+        dates = {name: values for name, values in posted.items() if re.search(r"Parameters\w*.*(Start|End)Date", name)}
+        self.assertEqual(len(dates), 12)
+        for name, values in dates.items():
+            self.assertEqual(values, ["02/01/2027" if "Start" in name else "02/28/2027"], name)
+
+    def test_row_dates_that_do_not_follow_are_set_seen_or_not(self):
+        row = "ReportBatchParameters_ReportBatchCustomParameters_{}__{}".format
+        self.site.config.update(frozen=[row(1, "StartDate2"), row(3, "StartDateInput"), row(4, "EndDate")],
+                                shownRowDates=["General Ledger By Property"])
+        self.run_batch()
+        posted = self.site.posted[0]
+        param = "ReportBatchParameters.ReportBatchCustomParameters[{}].{}".format
+        self.assertEqual((posted[param(1, "StartDate2")], posted[row(3, "StartDateInput")], posted[param(4, "EndDate")]),
+                         (["02/01/2027"], ["02/01/2027"], ["02/28/2027"]))
+
+    def test_an_unexpected_error_says_where_and_never_what(self):
+        def broken(page):
+            raise ValueError("made-up secret from the page")
+        with patch.object(dl, "_open_form", broken):
+            self.assert_fails("batch", "Could not fill in the ResMan report form", self.run_batch)
+        said = self.said.getvalue()
+        self.assertRegex(said, r"(?m)^ValueError in run_batch, line \d+ of download_reports\.py$")
+        self.assertNotIn("secret", said)
 
     def test_waits_for_the_periods_of_the_chosen_property(self):
         self.site.periods_delay = 0.9  # longer than filling in the rest of the form takes

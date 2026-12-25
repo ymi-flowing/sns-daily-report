@@ -48,6 +48,10 @@ _TYPES = {"Budget Variance": "period", "Cash Flow Statement": "periodrange", "Tr
 _TWO_PERIODS = ("Cash Flow Statement", "Trailing Profit and Loss", "General Ledger By Property")
 _USE_FOR_ALL = ("AccountingPeriodUseForAll", "DateRangeUseForAll")
 _UNTICKED = ("ExportOnSeparateExcelTabs", "AddTimeStampToReportFileName", "ExcelExportWithTransactionDetail")
+# The dates a report row sends besides the form's own (StartDate, EndDate2, StartDateInput ...), by
+# field name, with dots and brackets or with underscores. "Use for all" copies the main dates into them.
+_ROW_DATE = r"ReportBatchCustomParameters(?:\[(\d+)\]\.|_(\d+)__)(Start|End)Date(?:2|Input)?$"
+_HERE = Path(__file__).resolve().parent
 
 # Two turns of the page's own clock, so that what a choice or an answer sets off has begun.
 _SETTLE = "() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))"
@@ -82,6 +86,17 @@ class DownloadError(Exception):
         self.kind = kind
 
 
+def where(error: BaseException) -> str:
+    """The error's type and the last line of this package it came through. Never its message."""
+    place, step = "", error.__traceback__
+    while step:
+        code = step.tb_frame.f_code
+        if Path(code.co_filename).resolve().parent == _HERE:
+            place = f" in {code.co_name}, line {step.tb_lineno} of {Path(code.co_filename).name}"
+        step = step.tb_next
+    return f"{type(error).__name__}{place}"
+
+
 def _only_download_errors(kind: str, message: str):
     """Whatever goes wrong inside comes out as a DownloadError, without the original message."""
     def wrap(function):
@@ -91,7 +106,8 @@ def _only_download_errors(kind: str, message: str):
                 return function(*args, **kwargs)
             except DownloadError:
                 raise
-            except Exception:  # noqa: BLE001  (the message of the original can quote what was typed)
+            except Exception as e:  # noqa: BLE001  (the message of the original can quote what was typed)
+                _say(where(e))
                 raise DownloadError(kind, message) from None
         return run
     return wrap
@@ -193,7 +209,7 @@ def run_batch(page, prop: Property, month: str, dq_month: str) -> str:
 
 def _field(page, field_id: str):
     """The field with this id; a selector starting with "#" is taken as it is."""
-    return page.locator(field_id if field_id.startswith("#") else f'[id="{field_id}"]')
+    return page.locator(field_id if field_id.startswith("#") else f'[id="{field_id}"]').first
 
 
 def _chosen(page, select_id: str) -> str:
@@ -311,8 +327,26 @@ def _shown(page, select_id: str) -> bool:
     return _field(page, f"{select_id}Input").is_visible()
 
 
+def _row_dates(page) -> list[tuple[str, str, bool, str]]:
+    """Every date the report rows send: (field name, row number, whether it is an end date, its value)."""
+    fields = page.evaluate("() => [...document.querySelector('#ReportBatchForm').elements].map(e => [e.name, e.value])")
+    found = ((name, re.search(_ROW_DATE, name), value) for name, value in fields)
+    return [(name, m[1] or m[2], m[3] == "End", value) for name, m, value in found if m]
+
+
+def _other_day(value: str, wanted: date) -> bool:
+    """Whether a row's date field holds something else than the wanted day. An empty one holds no month."""
+    return bool(value.strip()) and _us_date(value) != wanted
+
+
+def _row_names(rows: list[dict]) -> dict[str, str]:
+    """Row number, as it stands in the field names -> the report's name."""
+    return {re.search(r"_(\d+)__", row["one"])[1]: row["name"] for row in rows}
+
+
 def _targets(page, rows: list[dict], period: str, dq_label: str) -> list[tuple]:
-    """The dates and report periods that can be set: ("date" or "list", field id, what it must hold)."""
+    """What must be right after the main period: ("date" or "list", field id, what it must hold), and
+    ("row date", field name, day) for the dates of the report rows."""
     first = datetime.strptime(period, "%B %Y").date()
     targets = [("date", "DefaultDateRange_StartDate", first), ("date", "DefaultDateRange_EndDate", _last_day(first))]
     for row in rows:
@@ -320,19 +354,33 @@ def _targets(page, rows: list[dict], period: str, dq_label: str) -> list[tuple]:
         targets.append(("list", row["one"], wanted))
         if row["two"] and _shown(page, row["two"]):
             targets.append(("list", row["two"], wanted))
+    targets += {("row date", name, _last_day(first) if end else first) for name, _, end, _ in _row_dates(page)}
     return targets
 
 
 def _off(page, targets: list[tuple]) -> list[tuple]:
     """The targets whose field does not hold what it must."""
     read = {"list": _chosen, "date": _date_in}
-    return [t for t in targets if read[t[0]](page, t[1]) != t[2]]
+    dates = _row_dates(page) if any(t[0] == "row date" for t in targets) else []
+
+    def off(kind, field, wanted):
+        if kind == "row date":
+            return any(_other_day(value, wanted) for name, _, _, value in dates if name == field)
+        return read[kind](page, field) != wanted
+    return [t for t in targets if off(*t)]
 
 
 def _set(page, target: tuple) -> None:
     kind, field_id, wanted = target
     if kind == "list":
         _choose(page, field_id, wanted, "ResMan's list of accounting periods does not have the month that was asked for")
+    elif kind == "row date":
+        for field in page.locator(f'#ReportBatchForm [name="{field_id}"]').all():
+            if field.is_visible():
+                field.fill(f"{wanted:%m/%d/%Y}", timeout=_ms(FIELD_TIMEOUT))
+                field.press("Tab", timeout=_ms(FIELD_TIMEOUT))
+            else:  # nothing to type into: the value the form will send is set
+                field.evaluate("(e, value) => { e.value = value; }", f"{wanted:%m/%d/%Y}")
     else:
         field = _field(page, field_id)
         field.fill(f"{wanted:%m/%d/%Y}", timeout=_ms(FIELD_TIMEOUT))
@@ -416,13 +464,37 @@ def _period_checks(page, row: dict, period: str, dq_label: str) -> list[tuple[st
     return checks
 
 
-def _type_of(page, row: dict) -> str | None:
-    """The row's report type as the form holds it, or None if it has none."""
+def _plain(text: str) -> str:
+    return "".join(text.split()).casefold()
+
+
+def _type_list(page, row: dict):
+    """The list that holds a row's type. The same id and name can also be on a hidden input."""
+    return page.locator(f'select[id="{row["type"]}"]').first
+
+
+def _type_is(page, row: dict, kind: str) -> bool:
+    """Whether the row's type list shows this kind and everything sent under its name says the same."""
     if not row["type"]:
-        return None
-    return _field(page, row["type"]).evaluate(
-        "e => e.tagName === 'SELECT' ? (e.selectedIndex < 0 ? '' : e.options[e.selectedIndex].text) : e.value",
-        timeout=_ms(FIELD_TIMEOUT))
+        return False
+    return _type_list(page, row).evaluate(
+        """(list, kind) => {
+             const chosen = list.options[list.selectedIndex];
+             return !!chosen && chosen.text.replace(/\\s/g, '').toLowerCase() === kind &&
+               [...list.form.elements].every(e => e.name !== list.name || e.value === chosen.value);
+           }""", kind, timeout=_ms(FIELD_TIMEOUT))
+
+
+def _type_values(page, row: dict, kind: str | None) -> set[str]:
+    """The values that may be sent for a row's type: those of the items of the wanted kind."""
+    listed = _type_list(page, row)
+    if not kind:  # a report this module does not know: its type must go out as it is
+        return {listed.input_value(timeout=_ms(FIELD_TIMEOUT))}
+    options = listed.evaluate("s => [...s.options].map(o => [o.text, o.value])", timeout=_ms(FIELD_TIMEOUT))
+    values = {value for text, value in options if _plain(text) == kind}
+    if not values:
+        raise _wrong(f"{row['name']} type")
+    return values
 
 
 def _wrong(field: str) -> DownloadError:
@@ -451,11 +523,15 @@ def _check_form(page, batch: str, prop: Property, first: date, dq_label: str, ro
         raise _wrong("end date")
     for row in rows:
         kind = _TYPES.get(row["name"])
-        if kind and "".join((_type_of(page, row) or "").split()).casefold() != kind:
+        if kind and not _type_is(page, row, kind):
             raise _wrong(f"{row['name']} type")
         for field, months in _period_checks(page, row, period, dq_label):
             if _chosen(page, field) not in months:
                 raise _wrong(f"{row['name']} period")
+    names = _row_names(rows)
+    for _, number, end, value in _row_dates(page):
+        if _other_day(value, _last_day(first) if end else first):
+            raise _wrong(f"{names.get(number, 'report')} dates")
     for box in _UNTICKED:
         if _field(page, box).is_checked(timeout=_ms(FIELD_TIMEOUT)):
             raise _wrong("export options")
@@ -493,13 +569,16 @@ def _expected(page, batch: str, prop: Property, first: date, dq_label: str, rows
         values += [values_of(field, months, what) for field, months in _period_checks(page, row, period, dq_label)]
         if row["type"]:
             what = f"{row['name']} type"
-            values.append((what, name_of(row["type"], what),
-                           {_field(page, row["type"]).input_value(timeout=_ms(FIELD_TIMEOUT))}))
+            name = _type_list(page, row).get_attribute("name", timeout=_ms(FIELD_TIMEOUT))
+            if not name:
+                raise _wrong(what)
+            values.append((what, name, _type_values(page, row, _TYPES.get(row["name"]))))
     return {
         "values": values,
         "dates": [("start date", name_of("DefaultDateRange_StartDate", "start date"), first),
                   ("end date", name_of("DefaultDateRange_EndDate", "end date"), _last_day(first))],
         "boxes": [name_of(box, "export options") for box in _UNTICKED],
+        "row_dates": (first, _last_day(first), _row_names(rows)),
     }
 
 
@@ -532,6 +611,12 @@ def _difference(fields: dict[str, list[str]], expected: dict) -> str | None:
         got = fields.get(name, [])
         if not got or any(_us_date(text) != day for text in got):
             return what
+    # every date a report row sends, wherever it came from
+    first, last, names = expected["row_dates"]
+    for name, sent in fields.items():
+        match = re.search(_ROW_DATE, name)
+        if match and any(_other_day(text, last if match[3] == "End" else first) for text in sent):
+            return f"{names.get(match[1] or match[2], 'report')} dates"
     # an unticked box sends nothing or "false"; a ticked one sends "true" as well
     if any(set(fields.get(name, [])) - {"false"} for name in expected["boxes"]):
         return "export options"
@@ -573,7 +658,8 @@ def _press_ok(page, expected: dict) -> str | None:
         try:
             fields = _form_fields(request.headers.get("content-type", ""), request.post_data_buffer or b"")
             field = _difference(fields, expected)
-        except Exception:  # noqa: BLE001  (what cannot be read is not let through)
+        except Exception as e:  # noqa: BLE001  (what cannot be read is not let through)
+            _say(where(e))
             field = "request"
         if field:
             refused.append(field)
@@ -602,9 +688,10 @@ def _press_ok(page, expected: dict) -> str | None:
             return None
         links = _Links()
         links.feed(answered[0].json()["message"])
-    except (PlaywrightError, ValueError, KeyError, TypeError):
+    except (PlaywrightError, ValueError, KeyError, TypeError) as e:
         if refused:
             raise _wrong(refused[0]) from None
+        _say(where(e))
         return None
     finally:
         # tidying up a page that is gone must not raise over what happened

@@ -55,7 +55,14 @@ name, not by its position):
 | General Ledger By Property | Period Range | two: both the report month |
 
 The fields have ids ending `ReportBatchCustomParameters_<number>__AccountingPeriodID`,
-`...__AccountingPeriodTwoID` and `...__Type`. If anything differs, do **not** press OK.
+`...__AccountingPeriodTwoID` and `...__Type`. For Budget Variance and Trailing Profit and Loss a hidden
+input has the same id and name as the type list, so one id finds two things.
+
+Cash Flow Statement, General Ledger and Delinquency also send dates of their own (`...__StartDate` and
+`...__EndDate`, with `StartDate2`/`EndDate2` or `StartDateInput`/`EndDateInput`). They must be the first
+and last day of the report month, Delinquency's too.
+
+If anything differs, do **not** press OK.
 
 The program also checks the request that OK sends, field by field, and stops it in the browser if
 anything differs, so ResMan never gets it.
