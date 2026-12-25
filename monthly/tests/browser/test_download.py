@@ -35,19 +35,32 @@ class SignInTest(SiteTest):
         self.assertEqual(len(self.site.sign_in_posts), 1)
         self.assertEqual(self.page.viewport_size, {"width": 1440, "height": 1000})
 
+    def assert_stopped(self, where, password=PASSWORD):
+        """The message starts as ever and says where the sign-in stopped, in a fixed sentence."""
+        with self.assertRaises(dl.DownloadError) as caught:
+            dl.sign_in(self.page, USER, password)
+        self.assertEqual((caught.exception.kind, str(caught.exception)), ("signin", f"Could not sign in to ResMan. {where}."))
+        self.assertTrue(str(caught.exception).startswith("Could not sign in to ResMan"))
+        self.assertTrue(caught.exception.__suppress_context__ or caught.exception.__context__ is None)
+
     def test_wrong_password_is_tried_once(self):
-        self.assert_fails("signin", "Could not sign in to ResMan", dl.sign_in, self.page, USER, "not-it")
+        self.assert_stopped("ResMan stayed on the sign-in page", "not-it")
         self.assertEqual(len(self.site.sign_in_posts), 1)
         self.assertNotIn("not-it", self.said.getvalue())
 
     def test_code_prompt_stops_with_a_clear_message(self):
         self.site.sign_in = "code"
-        self.assert_fails("signin", "Could not sign in to ResMan", dl.sign_in, self.page, USER, PASSWORD)
+        self.assert_stopped("ResMan asked for something else after the password")
         self.assertEqual(len(self.site.sign_in_posts), 1)
+
+    def test_a_site_that_does_not_answer(self):
+        with patch.object(dl, "APP_URL", "http://127.0.0.1:1"):
+            self.assert_stopped("ResMan did not open")
+        self.assertEqual(self.site.sign_in_posts, [])
 
     def test_the_password_is_typed_only_on_the_sign_in_host(self):
         with patch.object(dl, "AUTH_URL", "http://elsewhere.test"):
-            self.assert_fails("signin", "Could not sign in to ResMan", dl.sign_in, self.page, USER, PASSWORD)
+            self.assert_stopped("ResMan did not show its sign-in page")
         self.assertEqual(self.site.sign_in_posts, [])
 
 

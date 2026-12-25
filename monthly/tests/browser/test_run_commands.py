@@ -129,32 +129,42 @@ class FailedStepTest(SiteTest):
         self.assertTrue(self.screenshot_taken())
         self.assertEqual(self.masked[0][0], 2)  # From and Send to
 
-    def test_a_failed_sign_in_masks_every_field(self):
+    def test_a_failed_sign_in_takes_no_picture(self):
         self.env["RESMAN_PASS"] = "not-it"
         self.assertEqual(self.command("signin"), 1)
-        self.assertEqual(self.error()["message"], "Could not sign in to ResMan")
-        self.assertTrue(self.screenshot_taken())
-        self.assertEqual(self.masked[0][0], 2)  # the user name and the password
+        message = "Could not sign in to ResMan. ResMan stayed on the sign-in page."
+        self.assertEqual(self.error(), {"step": "Sign in", "message": message, "asked": None, "got": None})
+        self.assertEqual(self.said.getvalue().splitlines()[-1], message)
+        self.assertEqual(self.masked, [])
+        self.assertFalse((self.work / "failure" / "screenshot.png").exists())
+        self.assertEqual(len(self.site.sign_in_posts), 1)
         self.assertNotIn("not-it", self.said.getvalue())
 
-    def test_no_screenshot_of_any_other_page_of_the_app(self):
-        with patch.object(run.dl, "sign_in", self.lands_on_the_dashboard):
-            self.assertEqual(self.command("signin"), 1)
-        self.assertEqual(self.error()["message"], "Something went wrong in this step")
-        self.assertFalse((self.work / "failure" / "screenshot.png").exists())
+    def batch_that_stops_at(self, address):
+        """Sign in, then a batch step that fails while the page is at this address."""
+        self.assertEqual(self.command("signin"), 0, self.said.getvalue())
 
-    def lands_on_the_dashboard(self, page, user, password):
-        self.signed_in()
-        page.context.add_cookies(self.context.cookies())
-        page.goto(f"{self.site.app}/#/Dashboard")
-        raise RuntimeError
+        def stops(page, *args):
+            page.goto(address)
+            raise RuntimeError
+        with patch.object(run.dl, "run_batch", stops):
+            self.assertEqual(self.command("batch"), 1)
+        self.assertEqual(self.error()["message"], "Something went wrong in this step")
+
+    def test_no_picture_of_any_other_page_of_the_app(self):
+        self.batch_that_stops_at(f"{self.site.app}/#/Dashboard")
+        self.assertEqual(self.masked, [])
+
+    def test_no_picture_of_the_sign_in_page_when_the_session_is_gone(self):
+        self.batch_that_stops_at(f"{self.site.auth}/Account/Login")
+        self.assertEqual(self.masked, [])
 
     def test_a_screenshot_that_fails_does_not_hide_the_error(self):
+        self.assertEqual(self.command("signin"), 0, self.said.getvalue())
+        self.site.answers = [("error",)]
         with patch.object(run.Page, "screenshot", side_effect=RuntimeError("no picture")):
-            self.env["RESMAN_PASS"] = "not-it"
-            self.assertEqual(self.command("signin"), 1)
-        self.assertEqual(self.error()["message"], "Could not sign in to ResMan")
-
+            self.assertEqual(self.command("batch"), 1)
+        self.assertEqual(self.error()["message"], "ResMan did not finish the reports")
 
 if __name__ == "__main__":
     unittest.main()

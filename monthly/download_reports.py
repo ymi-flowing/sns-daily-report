@@ -113,16 +113,36 @@ def _same_host(address: str, base: str) -> bool:
 # ------------------------------------------------------------------------------------------ sign in
 @_only_download_errors("signin", "Could not sign in to ResMan")
 def sign_in(page, user: str, password: str) -> None:
-    """Sign in once. There is never a second attempt: the login is shared and could get locked."""
+    """Sign in once. There is never a second attempt: the login is shared and could get locked.
+
+    The error says where it stopped, in one of a few sentences written here. Nothing is copied from
+    the page: there is no picture of a failed sign-in, and these sentences are public.
+    """
     _say("Signing in to ResMan")
-    page.set_viewport_size(VIEWPORT)
-    page.goto(f"{APP_URL}/#/Reports", timeout=_ms(SIGN_IN_TIMEOUT))
-    # The password is typed only on ResMan's sign-in host.
-    page.wait_for_url(lambda url: _same_host(url, AUTH_URL), timeout=_ms(SIGN_IN_TIMEOUT))
-    page.locator("[name=Username]").fill(user, timeout=_ms(FIELD_TIMEOUT))
-    page.locator("[name=Password]").fill(password, timeout=_ms(FIELD_TIMEOUT))
-    page.get_by_role("button", name="Sign in", exact=True).click(timeout=_ms(FIELD_TIMEOUT))
-    page.wait_for_url(lambda url: _same_host(url, APP_URL) and "/#/" in url, timeout=_ms(SIGN_IN_TIMEOUT))
+    where = "ResMan did not open"
+    try:
+        page.set_viewport_size(VIEWPORT)
+        page.goto(f"{APP_URL}/#/Reports", timeout=_ms(SIGN_IN_TIMEOUT))
+        where = "ResMan did not show its sign-in page"
+        # The password is typed only on ResMan's sign-in host.
+        page.wait_for_url(lambda url: _same_host(url, AUTH_URL), timeout=_ms(SIGN_IN_TIMEOUT))
+        where = "ResMan's sign-in page did not look as expected"
+        page.locator("[name=Username]").fill(user, timeout=_ms(FIELD_TIMEOUT))
+        page.locator("[name=Password]").fill(password, timeout=_ms(FIELD_TIMEOUT))
+        page.get_by_role("button", name="Sign in", exact=True).click(timeout=_ms(FIELD_TIMEOUT))
+        where = None  # it depends on the page that is left
+        page.wait_for_url(lambda url: _same_host(url, APP_URL) and "/#/" in url, timeout=_ms(SIGN_IN_TIMEOUT))
+    except Exception:  # noqa: BLE001  (the message of the original can quote what was typed)
+        raise DownloadError("signin", f"Could not sign in to ResMan. {where or _after_the_password(page)}.") from None
+
+
+def _after_the_password(page) -> str:
+    """Where the page is when the app did not come up after the password was sent."""
+    if not _same_host(page.url, AUTH_URL):
+        return "ResMan did not open after the sign-in"
+    if page.locator("[name=Password]").count():
+        return "ResMan stayed on the sign-in page"
+    return "ResMan asked for something else after the password"
 
 
 # ---------------------------------------------------------------------------------------- the batch

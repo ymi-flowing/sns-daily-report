@@ -101,27 +101,27 @@ def open_browser():
 
 
 def _screenshot(page, path: Path) -> None:
-    """A picture of the sign-in page or the report form, with what could name a person covered.
+    """A picture of the report form, with what could name a person covered.
 
-    No other page is photographed: the app has pages that list residents. A picture that cannot
-    be taken is left out, so that it never hides the error itself.
+    No other page is photographed: the app has pages that list residents, the sign-in pages can
+    show parts of an account, and anyone can download what a run keeps. A picture that cannot be
+    taken is left out, so that it never hides the error itself.
     """
     with contextlib.suppress(Exception):
         address = urlsplit(page.url)
-        host = (address.scheme, address.netloc.lower())
-        if host == urlsplit(dl.AUTH_URL)[:2]:
-            hidden = "input, textarea"
-        elif host == urlsplit(dl.APP_URL)[:2] and address.fragment.startswith("/Reports"):
-            hidden = '#FromObjectInput, [id^="SendToAddresses_"], input[value*="@"]'
-        else:
+        if (address[:2] != urlsplit(dl.APP_URL)[:2]) or not address.fragment.startswith("/Reports"):
             return
         path.parent.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=path, mask=[page.locator(hidden), page.get_by_text("@")], timeout=10_000)
+        hidden = page.locator('#FromObjectInput, [id^="SendToAddresses_"], input[value*="@"]')
+        page.screenshot(path=path, mask=[hidden, page.get_by_text("@")], timeout=10_000)
 
 
 @contextlib.contextmanager
 def _browser_page(job: Job, signed_in: bool = True):
-    """A page with the run's ResMan session, which is saved again when the step is over."""
+    """A page with the run's ResMan session, which is saved again when the step is over.
+
+    The sign-in step starts without one, and no picture is taken when it fails.
+    """
     auth = job.work / "auth.json"
     with open_browser() as browser:
         context = browser.new_context(storage_state=str(auth) if signed_in else None, viewport=dl.VIEWPORT)
@@ -130,7 +130,8 @@ def _browser_page(job: Job, signed_in: bool = True):
             try:
                 yield page
             except Exception:
-                _screenshot(page, job.work / "failure" / "screenshot.png")
+                if signed_in:
+                    _screenshot(page, job.work / "failure" / "screenshot.png")
                 raise
             context.storage_state(path=auth)
         finally:
