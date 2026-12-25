@@ -162,6 +162,10 @@ class Sample(web.MonthlyHandler):
             return 200, {}, {"X-Name": "\u2603"}
         if what == "split header":
             return 200, {}, {"X-Name": query["value"]}
+        if what == "status as text":
+            return "200", {}, {"X-Name": "a"}
+        if what == "error status as text":
+            raise web.HttpError("409", "Someone changed it")
         if what == "split name":
             return 200, {}, {"X-A\r\nX-Name": "a"}
         if what == "text":
@@ -178,6 +182,9 @@ class Sample(web.MonthlyHandler):
 
     def post(self, body):
         return 200, {"got": body}, {}
+
+    def other(self, body):  # a helper: no method of a request may reach it
+        return 200, {"helper": "ran"}, {}
 
 
 class Shared(WebTest):
@@ -262,7 +269,7 @@ class Shared(WebTest):
         self.assertNotIn("secret", log.getvalue())
 
     def test_what_cannot_be_sent_is_refused_before_anything_goes_out(self):
-        for what in ("text", "unsendable+error", "split+name", "split+header&value=a%0d%0aX-B:+1",
+        for what in ("text", "unsendable+error", "status+as+text", "error+status+as+text", "split+name", "split+header&value=a%0d%0aX-B:+1",
                      "split+header&value=a%0a", "split+header&value=a%0d"):
             self.assertCleanFailure(f"/?what={what}")
 

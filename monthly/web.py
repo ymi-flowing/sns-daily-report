@@ -214,7 +214,7 @@ class MonthlyHandler(BaseHTTPRequestHandler):
         _secrets()
         if not self.open_to_all() and not valid_cookie(self.cookie_header(), time.time()):
             raise HttpError(401, "Please sign in")
-        run = getattr(self, method, None)
+        run = getattr(self, method, None) if method in ("get", "post", "delete") else None
         if run is None:
             raise HttpError(405, "That cannot be done here")
         if method == "get":
@@ -255,6 +255,8 @@ class MonthlyHandler(BaseHTTPRequestHandler):
         return b"".join(kept) if size <= MAX_BODY else None
 
     def _send(self, status: int, body: dict | bytes, headers: dict):
+        if not isinstance(status, int):
+            raise TypeError("a status is a number")
         fixed = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"}
         if isinstance(body, dict):
             body = json.dumps(body).encode("utf-8")
