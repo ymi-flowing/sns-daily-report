@@ -346,6 +346,26 @@ class CreateTest(PageTest):
         self.start(page, "#run-again", runs=2)
         self.assertEqual(self.text(page, "#create"), "Creating…")
 
+    def test_an_old_run_is_never_taken_for_the_one_just_started(self):
+        """Create is pressed while the month is still loading, so the page does not know which runs there were."""
+        self.patch(mock.patch.object(runs, "WAIT", 0))
+        self.fake.run_delay = 3600
+        other = runs.month_choices(runs.today())[2]
+        old = self.draft("49thStr", month=other, created=ago(days=3))
+        page = self.open(clock=True)
+        self.fake.delay = 0.15
+        page.select_option("#month", other)
+        self.assertEqual(self.text(page, "#month-card .empty"), "Loading")
+        self.start(page, "#create", runs=2)
+        self.fake.delay = 0
+        for _ in range(7):
+            self.tick(page)
+            self.settle(page)
+            self.assertEqual(page.locator("#open-run").count(), 0)
+        page.wait_for_selector("#run :text('This report has not started. Create it again.')")
+        self.assertTrue(page.is_enabled("#run-again"))
+        self.assertIn(f"run={old}", page.get_attribute("#open-49thStr", "href"))  # the old one stays what it is, in the table
+
     def test_looks_only_while_the_tab_is_in_front(self):
         run = self.fake.add_run("AP", self.month)
         self.fake.step(run, "Sign in")

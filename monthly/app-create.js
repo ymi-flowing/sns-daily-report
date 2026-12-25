@@ -7,7 +7,7 @@ const CHIPS={final:["good","Final"],draft:["info","Draft"],running:["warn","Runn
 const statusChip=status=>CHIPS[status]?h`<span class="chip ${CHIPS[status][0]}">${CHIPS[status][1]}</span>`:h`<span class="mut">Not started</span>`;
 /* rows: the table of `month`, null while it is not known. busy: the report being made now, whoever asked for it.
    run: the one shown under the form, {id, code, month, status, steps, error}. Until its id is known also asked (when) and
-   before (the runs there were), and its status turns to "lost" when it never shows up.
+   before (the runs there were, null if that is not known), and its status turns to "lost" when it never shows up.
    open: the properties whose earlier runs are shown. reasons: why a run failed, by its id. */
 const create={code:null,month:null,months:[],rows:null,trouble:"",run:null,hitch:"",said:"",busy:null,open:new Set(),reasons:{}};
 const isGoing=run=>!!run&&run.status==="running";
@@ -107,18 +107,22 @@ async function look(){
     }
     create.hitch="";
   }catch(e){
-    if(e.status===404&&create.run===run&&run){ create.run={...run,status:"failed",error:{message:e.message}}; create.busy=null; await showMonth(create.month); }
+    if(e.status===404){   // that run is gone; a result shown of another run stays
+      if(create.run===run&&run&&run.id===id)create.run={...run,status:"failed",error:{message:e.message}};
+      create.busy=null; await showMonth(create.month);
+    }
     else { create.hitch=e.message; signedOut=e.status===401; }
   }
   looking=false; drawCreate();
   if(id==null&&isGoing(create.run)&&create.run.id!=null)await look();   // found: how far is it?
 }
-/* GitHub had not listed the new run yet when it was started: looks for it among the runs of its month. */
+/* GitHub had not listed the new run yet when it was started: looks for it among the runs of its month. Without knowing which
+   runs there were before, only the one being made now can be it: any other could be an old one. */
 async function find(run){
   const answer=await askRuns(`?month=${run.month}`); if(create.run!==run)return;
   if(answer.month===create.month)takeMonth(answer); else takeBusy(answer.busy);
   if(create.run.id!=null)return;
-  const row=answer.rows.find(r=>r.code===run.code), id=[row.runId,...row.earlier.map(r=>r.runId)].find(id=>id&&!run.before.includes(id));
+  const row=answer.rows.find(r=>r.code===run.code), id=run.before&&[row.runId,...row.earlier.map(r=>r.runId)].find(id=>id&&!run.before.includes(id));
   if(id)create.run={...run,id};
   else if(Date.now()-run.asked>=GIVE_UP)create.run={...run,status:"lost"};
 }
@@ -133,7 +137,7 @@ async function refresh(month=create.month){ clearTimeout(timer); create.hitch=""
 
 async function startRun(code,month){
   if(isLocked())return;
-  const row=month===create.month&&create.rows?create.rows.find(r=>r.code===code):null, before=row?[row.runId,...row.earlier.map(r=>r.runId)].filter(Boolean):[];
+  const row=month===create.month&&create.rows?create.rows.find(r=>r.code===code):null, before=row?[row.runId,...row.earlier.map(r=>r.runId)].filter(Boolean):null;
   const run={id:null,code,month,status:"running",steps:STEPS.map(name=>({name,state:"waiting"})),error:null,asked:Date.now(),before};
   Object.assign(create,{run,code,said:"",hitch:""}); drawCreate(); scrollTo(0,0); $("#run").focus({preventScroll:true});
   try{ const answer=await (await request("/api/monthly_runs",{code,month},60)).json(); create.run={...run,...answer}; create.busy=answer.busy; }

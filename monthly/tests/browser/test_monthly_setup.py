@@ -220,6 +220,15 @@ class SetupTest(SiteTest):
         self.save(page)
         self.assertEqual(self.stored()["typed"], {})
 
+    def test_a_typed_budget_older_than_the_file_is_not_built_on(self):
+        self.store({"typed": {"capexBudget": {YEAR: {"value": {"1750-0010": 1, "1750-0030": 2}, "at": "2026-01-01T00:00:00Z"}}}})
+        page = self.open()
+        self.assertEqual(self.at(page, f"typed.capexBudget.{YEAR}.1750-0010").input_value(), "24,000")  # the file is in use
+        self.at(page, f"typed.capexBudget.{YEAR}.1750-0030").fill("30000")
+        self.save(page)
+        file = {code: v for code, _, v in samples.CAPEX_BUDGET}
+        self.assertEqual(self.stored()["typed"]["capexBudget"][YEAR]["value"], {**file, "1750-0030": 30000})
+
     def test_text_that_is_no_number(self):
         page = self.open()
         self.at(page, f"projections.inv.{YEAR}-04.ni").fill("12x")

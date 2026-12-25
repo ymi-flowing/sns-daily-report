@@ -157,10 +157,11 @@ function viewClash({clash}){
 }
 
 /* ---------- typing ---------- */
-/* A typed CapEx budget is one for the whole year, so the first change takes over the accounts of the file. */
+/* A typed CapEx budget is one for the whole year. The change is made to the budget in use: the typed one, or else the file's. */
 function setValue(edit,path,value){
   const [,top,y]=path.split(".");
-  if(top==="capexBudget"){ const years=edit.form.typed.capexBudget??={}; if(!years[y]?.value||!Object.keys(years[y].value).length)years[y]={value:{...budgetInFile(y)}}; }
+  if(top==="capexBudget"){ const {settings,capex}=stateFor(app.property,ym(y,1),dated(edit.form)), file=budgetInFile(y);
+    if(!typedValue(typedBudgetOf(settings.typed,y),capex,file))(edit.form.typed.capexBudget??={})[y]={value:{...file}}; }
   write(edit.form,path,value);
 }
 document.addEventListener("input",e=>{
@@ -174,7 +175,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   if(e.target.id==="year"){ year=e.target.value; drawSettings(); $("#year").focus(); }
   if(e.target.id==="workbook"&&e.target.files.length){ importWorkbook(e.target.files[0]); e.target.value=""; }
-  const {path}=e.target.dataset; if(!path||e.target.type==="checkbox")return;
+  const {path}=e.target.dataset; if(!path||e.target.type==="checkbox"||!app.property)return;   // no property: the page was left with Back
   const edit=editOf(app.property.code); if(edit.wrong.has(path))return;
   // as it is understood; an emptied field shows the file's value again
   const {S}=worked(edit.form), [top,key,,code]=path.split("."), kind=kindOf(path);
