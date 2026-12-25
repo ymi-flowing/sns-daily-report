@@ -145,6 +145,7 @@ function formPage() {
     + '<div>Report Batch <span id="batch"></span></div>'
     + '<div>Property <span id="property"></span></div><div>Accounting period <span id="period"></span></div>'
     + tick('AccountingPeriodUseForAll', 'Use for all', C.useForAll) + tick('DateRangeUseForAll', 'Use for all', C.useForAll)
+    + '<div>From <input id="FromObjectInput"> Send to <input id="SendToAddresses_0"></div>'
     + '<input id="DefaultDateRange_StartDate" name="DefaultDateRange.StartDate" value="' + C.remembered.start + '">'
     + '<input id="DefaultDateRange_EndDate" name="DefaultDateRange.EndDate" value="' + C.remembered.end + '">'
     + '<table><tbody id="rows"></tbody></table>'

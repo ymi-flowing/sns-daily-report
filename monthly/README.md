@@ -42,6 +42,10 @@ python monthly/build_report.py input/ --summary-json figures.json # also dump ke
 python monthly/build_report.py input/ --strict              # exit code 2 if a required report is missing
 ```
 
+## The monthly run on GitHub
+
+To start a run by hand: on GitHub open Actions, pick Monthly Report, press Run workflow, type the property code (for example 49thStr) and the month (for example 2026-09), and leave the last box as it is.
+
 ## Tests
 
 ```bash

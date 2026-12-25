@@ -1,0 +1,85 @@
+name: Monthly Report
+
+# The app starts this run and follows it by the names of its steps. Keep them as they are.
+# This repo is public: the log can be read by anyone and the artifacts by anyone signed in to GitHub.
+run-name: monthly ${{ inputs.code }} ${{ inputs.month }} ${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: Property code, for example 49thStr
+        required: true
+      month:
+        description: Report month, for example 2026-09
+        required: true
+      request_id:
+        description: Set by the app to find its run
+        required: false
+        default: by-hand
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monthly-${{ inputs.code }}-${{ inputs.month }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright/python:v1.62.0-noble
+    timeout-minutes: 20  # ResMan gets two tries of six minutes each
+    env:
+      MONTHLY_CODE: ${{ inputs.code }}
+      MONTHLY_MONTH: ${{ inputs.month }}
+      MONTHLY_RUN: ${{ github.run_id }}
+      MONTHLY_WORK: monthly-work
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt playwright==1.62.0
+
+      - name: Sign in
+        env:
+          RESMAN_USER: ${{ secrets.RESMAN_USER }}
+          RESMAN_PASS: ${{ secrets.RESMAN_PASS }}
+        run: python -m monthly.run signin
+
+      - name: Run reports in ResMan
+        run: python -m monthly.run batch
+
+      - name: Download
+        run: python -m monthly.run download
+
+      - name: Check files
+        run: python -m monthly.run check
+
+      - name: Build report
+        run: python -m monthly.run build
+
+      - name: Keep the draft
+        uses: actions/upload-artifact@v4
+        with:
+          name: draft-${{ inputs.code }}-${{ inputs.month }}-${{ github.run_id }}
+          path: monthly-work/draft/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Keep what went wrong
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-${{ github.run_id }}
+          path: monthly-work/failure/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Remove the session
+        if: always()
+        run: rm -f monthly-work/auth.json monthly-work/run.json

@@ -102,6 +102,39 @@ class ChecksTest(unittest.TestCase):
             check_files(files, PROP, "2026-09", self.dq)
         self.assertEqual(cm.exception.kind, "dq")
 
+    def add_sheet(self, path, source):
+        """Add the first sheet of another export to the workbook, as a second visible tab."""
+        wb = openpyxl.load_workbook(path)
+        ws = wb.create_sheet("Second")
+        for row in openpyxl.load_workbook(source).active.iter_rows(values_only=True):
+            ws.append(list(row))
+        wb.save(path)
+
+    def test_two_reports_in_a_required_file_are_refused(self):
+        for kind, other in (("bv", "t12"), ("bv", "bv"), ("dq", "cfs")):
+            with self.subTest(kind=kind, other=other):
+                files = self.files()
+                self.add_sheet(files[kind], files[other])
+                with self.assertRaises(CheckError) as cm:
+                    check_files(files, PROP, "2026-09", self.dq)
+                self.assertEqual((cm.exception.kind, cm.exception.got), (kind, "more than one report"))
+                shutil.rmtree(self.tmp / "good")
+
+    def test_two_reports_in_the_general_ledger_are_a_warning(self):
+        files = self.files()
+        self.add_sheet(files["gl"], files["t12"])
+        warnings = check_files(files, PROP, "2026-09", self.dq)
+        self.assertEqual(warnings, ["The General Ledger holds more than one report, so it was left out."])
+        self.assertNotIn("gl", files)
+
+    def test_a_hidden_second_report_is_not_counted(self):
+        files = self.files()
+        self.add_sheet(files["bv"], files["t12"])
+        wb = openpyxl.load_workbook(files["bv"])
+        wb["Second"].sheet_state = "hidden"
+        wb.save(files["bv"])
+        self.assertEqual(check_files(files, PROP, "2026-09", self.dq), [])
+
     def test_missing_general_ledger_is_a_warning(self):
         self.assertEqual(len(self.check(without="gl")), 1)
 
@@ -159,6 +192,11 @@ class ReportTextTest(unittest.TestCase):
     def test_month_range_over_two_months_is_no_month(self):
         rows = [["x"], [], [], ["Nov 2026 - Dec 2026 - Accrual - Accounting Book: Default"]]
         self.assertIsNone(report_month("cfs", rows))
+
+    def test_a_year_written_once_covers_both_months(self):
+        for text in ("Nov - Dec 2026", "November-December 2026 - Accrual", "Nov 1 - Dec 31, 2026"):
+            self.assertIsNone(report_month("cfs", [[], [], [], [text]]), text)
+        self.assertEqual(report_month("cfs", [[], [], [], ["Dec 1 - 31, 2026"]]), "2026-12")
 
     def test_short_and_long_month_names(self):
         for text in ("December 2026", "Dec 2026 - Dec 2026 - Accrual", "December 2026 - December 2026 - Accrual"):

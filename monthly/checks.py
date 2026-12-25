@@ -10,7 +10,8 @@ from .properties import Property, matches_name
 _MONTHS = ("january", "february", "march", "april", "may", "june",
            "july", "august", "september", "october", "november", "december")
 _NUMBER_OF = {word: i for i, name in enumerate(_MONTHS, 1) for word in (name, name[:3])}
-_MONTH_YEAR = re.compile(r"\b([A-Za-z]+)\s+(\d{4})\b")
+_WORD_OR_YEAR = re.compile(r"\b(?:[A-Za-z]+|\d{4})\b")
+SEVERAL = "more than one report"  # CheckError.got for a file with several report sheets
 
 
 class CheckError(Exception):
@@ -30,9 +31,17 @@ def _header_row(rows, first: str) -> int | None:
 
 
 def _months_in(text: str) -> list[str]:
-    """The different months named in a period label, as YYYY-MM."""
-    found = {f"{year}-{_NUMBER_OF[word.lower()]:02d}"
-             for word, year in _MONTH_YEAR.findall(text) if word.lower() in _NUMBER_OF}
+    """The different months named in a period label, as YYYY-MM.
+
+    A year counts for every month named since the year before it, as in "Nov - Dec 2026".
+    """
+    found, waiting = set(), []
+    for word in _WORD_OR_YEAR.findall(text):
+        if word.isdigit():
+            found.update(f"{word}-{number:02d}" for number in waiting)
+            waiting = []
+        elif word.lower() in _NUMBER_OF:
+            waiting.append(_NUMBER_OF[word.lower()])
     return sorted(found)
 
 
@@ -90,6 +99,8 @@ def _checked_rows(kind: str, path: Path | None, prop: Property, month: str):
     if kind not in kinds:
         other = next((LABELS[k] for k in kinds if k), "an unknown file")
         raise CheckError(kind, LABELS[kind], other)
+    if sum(k is not None for k in kinds) > 1:  # the report page would read them all
+        raise CheckError(kind, LABELS[kind], SEVERAL)
     rows = sheets[kinds.index(kind)]
     name = _text(rows[0][0]) if rows and rows[0] else ""
     if not matches_name(prop, name):
@@ -108,7 +119,9 @@ def _ledger_warning(path: Path | None, prop: Property, month: str) -> str | None
     except CheckError as e:
         if e.got == "nothing":
             return "The General Ledger was not downloaded, so the report has no ledger notes."
-        if e.asked == prop.name:
+        if e.got == SEVERAL:
+            problem = "holds more than one report"
+        elif e.asked == prop.name:
             problem = "is for a different property"
         elif e.asked == month:
             problem = "is for a different month"
