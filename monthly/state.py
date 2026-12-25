@@ -72,7 +72,7 @@ def notes_path(code: str, month: str) -> str:
     return f"notes/{code}/{month}.json"
 
 
-def _settings_path(code: str) -> str:
+def settings_path(code: str) -> str:
     return f"settings/{code}.json"
 
 
@@ -81,7 +81,7 @@ def file_bytes(data) -> bytes:
     return json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8", "backslashreplace")
 
 
-def _object(read, path: str) -> dict:
+def read_object(read, path: str) -> dict:
     """The JSON object in a file, {} if there is none. StorageError if it holds anything else."""
     value = json_file(read, path, {})
     if not isinstance(value, dict):
@@ -111,7 +111,7 @@ def _setup(read, path: str, kind: str, prop: Property) -> dict | None:
 
 def data_paths(code: str, month: str) -> tuple[str, ...]:
     """The files of the data branch the report of a property and month is read from."""
-    return (notes_path(code, month), _settings_path(code), "setup/eq-unit.json",
+    return (notes_path(code, month), settings_path(code), "setup/eq-unit.json",
             f"setup/capex-budget-{month[:4]}.json")
 
 
@@ -122,9 +122,9 @@ def read_parts(read, prop: Property, month: str) -> dict:
     and the CapEx history ends with the report's month.
     """
     notes, settings, eq, capex = data_paths(prop.code, month)
-    kept = _object(read, settings)
+    kept = read_object(read, settings)
     budget = _setup(read, capex, "capex", prop)
-    return {"notes": _object(read, notes),
+    return {"notes": read_object(read, notes),
             "settings": kept.get("settings") or {},
             "capexHistory": {m: entry["amounts"] for m, entry in _history(kept).items() if m <= month},
             "eq": _setup(read, eq, "eq", prop),
@@ -148,7 +148,7 @@ def load_state(store, meta: dict, mode: str, read=None) -> dict:
 
 def capex_runs(store, code: str) -> dict[str, int]:
     """month -> the run whose CapEx is recorded for it."""
-    history = _history(_object(store.reader(), _settings_path(code)))
+    history = _history(read_object(store.reader(), settings_path(code)))
     return {month: int(entry["run"]) for month, entry in history.items()}
 
 
@@ -170,12 +170,12 @@ def record_capex(store, code: str, metas: list) -> bool:
     metas are meta.json files of finished runs of this property. Each is checked on its own: False
     if one did not hold its figures. Nothing new means no commit.
     """
-    path = _settings_path(code)
+    path = settings_path(code)
     spent = [_spent(meta) for meta in metas]
 
     def with_newer(read):
         """The settings file with what is new in it, or None."""
-        kept = _object(read, path)
+        kept = read_object(read, path)
         history, changed = _history(kept), False
         for month, run, amounts in filter(None, spent):
             if month not in history or int(run) > int(history[month]["run"]):

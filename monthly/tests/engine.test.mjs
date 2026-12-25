@@ -138,6 +138,16 @@ test("no budget for the year", () => {
   assert.deepEqual(reportWarnings(jan), []);
 });
 
+test("an empty typed budget counts as not typed", () => {
+  const empty = { capexBudget: { 2026: at({}), 2027: at({}) } };
+  const state = typed(stateFor("49thStr"), empty);
+  assert.deepEqual(buildSettings(state).capexBudget, { "1750-0030": 1100, "1750-0200": 4400 });
+  assert.deepEqual(reportWarnings(state), []);
+  assert.deepEqual(reportWarnings(typed(stateFor("49thStr", "2027-01"), empty)), ["No 2027 budget"]);
+  assert.deepEqual(reportWarnings(typed(stateFor("TV"), empty)),
+    ["This property is not in the EQ file", "This property has no column in the 2026 CapEx budget file"]);
+});
+
 test("saved warnings come first", () => {
   const state = stateFor("TV", "2026-09", { warnings: ["Saved earlier"], capex: null });
   assert.deepEqual(reportWarnings(state), ["Saved earlier", "No 2026 budget", "This property is not in the EQ file"]);

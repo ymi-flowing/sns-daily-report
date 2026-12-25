@@ -1,0 +1,28 @@
+"""
+Vercel Serverless Function - the Setup page: the EQ file, the CapEx budgets and the typed settings.
+
+Endpoint: /api/monthly_setup
+  GET                                        -> {files, settings, workbooks}
+  POST {kind, year, file, data, confirm}     -> {workbook, found, replaces}; with confirm: true the
+                                               file is saved and the answer also has saved: true
+  POST {code, settings, was}                 -> {settings}; 409 {error, settings} if someone else
+                                               changed them
+
+Env:
+  GITHUB_TOKEN  -- reads and writes the data branch
+  and those of /api/monthly_session
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from monthly import runs, setup_data, web
+from monthly.github_store import DataStore
+
+
+class handler(web.MonthlyHandler):
+    def get(self, query):
+        return 200, setup_data.read_setup(DataStore(runs.github())), {}
+
+    def post(self, body):
+        return 200, setup_data.save(DataStore(runs.github()), body), {}

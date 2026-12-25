@@ -337,6 +337,8 @@ function typedValue(entry,file,found){
   if(!entry||entry.value==null)return null;
   return !found||Date.parse(entry.at)>Date.parse(file.at)?entry.value:null;
 }
+/* The CapEx budget typed for a year. An empty one counts as not typed. */
+function typedBudgetOf(typed,year){ const e=(typed.capexBudget||{})[year]; return e&&e.value&&Object.keys(e.value).length?e:null; }
 const copyOf=v=>JSON.parse(JSON.stringify(v));
 function buildSettings(state){
   const saved=copyOf(state.settings||{}), typed=saved.typed||{}, S=copyOf(BLANK_SETTINGS);
@@ -351,18 +353,18 @@ function buildSettings(state){
 
   const {book,col}=stateCapex(state); if(book)S.capexNames={...book.names}; // the Cash Flow tab lists every account in the file
   if(col)useCapexColumn(S,{...book,stamp:state.capex.at},col);
-  const budget=typedValue((typed.capexBudget||{})[state.month.slice(0,4)],state.capex,col); if(budget)S.capexBudget=copyOf(budget);
+  const budget=typedValue(typedBudgetOf(typed,state.month.slice(0,4)),state.capex,col); if(budget)S.capexBudget=copyOf(budget);
   return S;
 }
 /* What the reader should be told: what was saved with the report, then what is missing now. */
 function reportWarnings(state){
   const out=[...(state.warnings||[])], typed=(state.settings||{}).typed||{}, year=state.month.slice(0,4);
   const has=e=>!!e&&e.value!=null;
-  const {book,col}=stateCapex(state), typedBudget=has((typed.capexBudget||{})[year]);
+  const {book,col}=stateCapex(state), typedBudget=!!typedBudgetOf(typed,year);
   if(!book&&!typedBudget)out.push(`No ${year} budget`);
   if(!stateEqRow(state)&&!(has(typed.equity)&&has(typed.units)))out.push("This property is not in the EQ file");
   if(book&&!col&&!typedBudget)out.push(`This property has no column in the ${year} CapEx budget file`);
   return out;
 }
 /*ENGINE-END*/
-if(typeof module!=="undefined"&&module.exports)module.exports={ACCOUNT_RE,MONTH_HDR_RE,MON,NAMED,isDate,fixD,num,str,labelOf,makeLine,findHdr,ym,monthName,parseT12,varPct,parseBV,DQF,fmtCellDate,parseDQ,parseCapex,parseCOC,parseGL,glNote,FULL_MON,parseLeasing,parseConversion,parseRenewTargets,detect,div,sum,t12Calc,bvCalc,parseCFS,cfsCapex,parseCapexBudget,prefRates,prefFor,parseRates,parsePropertyBook,STOP,toks,namesMatch,capexCalc,GROUP,dqCalc,returnsCalc,BLANK_SETTINGS,useEqRow,useCapexColumn,decodeAddr,reviveCell,wbFromEmbedded,sameName,fromSheets,stateEqRow,stateCapex,typedValue,copyOf,buildSettings,reportWarnings};
+if(typeof module!=="undefined"&&module.exports)module.exports={ACCOUNT_RE,MONTH_HDR_RE,MON,NAMED,isDate,fixD,num,str,labelOf,makeLine,findHdr,ym,monthName,parseT12,varPct,parseBV,DQF,fmtCellDate,parseDQ,parseCapex,parseCOC,parseGL,glNote,FULL_MON,parseLeasing,parseConversion,parseRenewTargets,detect,div,sum,t12Calc,bvCalc,parseCFS,cfsCapex,parseCapexBudget,prefRates,prefFor,parseRates,parsePropertyBook,STOP,toks,namesMatch,capexCalc,GROUP,dqCalc,returnsCalc,BLANK_SETTINGS,useEqRow,useCapexColumn,decodeAddr,reviveCell,wbFromEmbedded,sameName,fromSheets,stateEqRow,stateCapex,typedValue,typedBudgetOf,copyOf,buildSettings,reportWarnings};

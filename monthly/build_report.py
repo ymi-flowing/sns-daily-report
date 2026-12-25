@@ -87,11 +87,19 @@ def _trim(rows):
     return out
 
 
-def read_xlsx(path: Path) -> dict:
+class TooManyCells(ValueError):
+    pass
+
+
+def read_xlsx(path: Path, max_cells: int | None = None) -> dict:
+    """Every sheet of the file. With max_cells, TooManyCells before any sheet larger than that is walked."""
     # read_only=False so hidden-tab state is available; data_only=True gives formula results.
     wb = openpyxl.load_workbook(path, data_only=True, read_only=False)
     sheets = []
     try:
+        # every place up to the furthest used cell is walked, so one stray cell far out costs the most
+        if max_cells is not None and sum(ws.max_row * ws.max_column for ws in wb.worksheets) > max_cells:
+            raise TooManyCells(path.name)
         for ws in wb.worksheets:
             rows = [[_cell(v) for v in row] for row in ws.iter_rows(min_row=1, min_col=1, values_only=True)]
             sheets.append({"name": ws.title, "hidden": ws.sheet_state != "visible", "rows": _trim(rows)})
