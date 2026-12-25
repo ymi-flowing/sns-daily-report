@@ -39,7 +39,7 @@ MONTHS = 25
 DAYS = 30  # how far back runs are looked for; GitHub keeps a draft as long
 PAGES = 3  # of 100 runs
 USUAL = 180  # seconds a report usually takes
-STALE = dt.timedelta(minutes=45)  # the workflow itself stops a run that has started after 30
+STALE = dt.timedelta(minutes=75)  # the workflow itself stops a run that has started after 30
 WAIT, POLL = 8, 1  # seconds: how long for GitHub to list a new run, and how often to look
 MB = 1024 * 1024
 MAX_ZIP, MAX_DRAFT, MAX_DRAFT_FILE = 30 * MB, 40 * MB, 20 * MB

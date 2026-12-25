@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,7 @@ from .build_report import KINDS, build, detect, read_xlsx
 from .checks import (HIDDEN, MISSING, NOT_THIS_REPORT, OTHER_MONTH, OTHER_PROPERTY, SEVERAL, UNREADABLE, CheckError,
                      capex_by_account, check_files)
 from .properties import Property, load_properties
+from .stopped import MESSAGE as STOPPED
 from .stopped import NAMES as STEP_NAMES
 from .stopped import write_error
 
@@ -230,6 +232,25 @@ def _sentence(e: CheckError) -> str:
     return f"{NAMES[e.kind]} {_SENTENCES[e.why]}"
 
 
+@contextlib.contextmanager
+def _ends_on_interrupt(work: Path, step: str):
+    """The time limit or a cancel (Ctrl+C) ends the program there and then, after saying so.
+
+    Left to unwind, the step would hang: an interrupted Playwright never answers when the browser is
+    closed. The workflow removes the session itself.
+    """
+    def stop(*_):
+        write_error(work, step, STOPPED)
+        print(STOPPED, flush=True)
+        os._exit(1)
+
+    before = signal.signal(signal.SIGINT, stop)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, before)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1 or args[0] not in STEPS:
@@ -242,13 +263,16 @@ def main(argv: list[str] | None = None) -> int:
     step, function = STEPS[args[0]]
     asked = got = None
     try:
-        _use_test_site()
-        job = _job()
-        function(job)
+        with _ends_on_interrupt(Path(work), step):
+            _use_test_site()
+            job = _job()
+            function(job)
     except (RunError, dl.DownloadError) as e:
         message = str(e)
     except CheckError as e:
         message, asked, got = _sentence(e), e.asked, e.got
+    except KeyboardInterrupt:  # one that did not come as a signal; a traceback must not reach the public log
+        message = STOPPED
     except (Exception, SystemExit) as e:  # noqa: BLE001  (its text can quote a file, so only its type is shown)
         message = UNEXPECTED
         print(f"{UNEXPECTED} ({type(e).__name__})", flush=True)

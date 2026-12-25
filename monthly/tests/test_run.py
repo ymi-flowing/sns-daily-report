@@ -226,6 +226,34 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(len(lines), 2)
         self.assert_quiet()
 
+    def test_a_run_that_is_interrupted_says_so_without_a_traceback(self):
+        """A time limit or a cancel reaches the step as KeyboardInterrupt."""
+        self.downloaded()
+        with patch.object(run, "check_files", side_effect=KeyboardInterrupt("123456 Example Resident")):
+            self.assertEqual(self.command("check"), 1)
+        self.assertEqual(self.json("failure/error.json"), {
+            "step": "Check files", "message": "The run stopped before it finished", "asked": None, "got": None})
+        self.assertEqual(self.said.splitlines()[1:], ["The run stopped before it finished"])
+
+    def test_a_real_interrupt_ends_even_if_closing_the_browser_would_never_return(self):
+        """Once Ctrl+C has hit Playwright, closing the browser hangs: nothing may wait for the step to unwind."""
+        self.downloaded()
+        script = ("import signal, sys, time\n"
+                  "from monthly import run\n"
+                  "def check(*args):\n"
+                  "    try:\n"
+                  "        signal.raise_signal(signal.SIGINT)\n"
+                  "    finally:\n"
+                  "        time.sleep(120)\n"
+                  "run.check_files = check\n"
+                  "sys.exit(run.main(['check']))\n")
+        done = subprocess.run([sys.executable, "-c", script], cwd=ROOT, env={**os.environ, **self.env},
+                              capture_output=True, encoding="utf-8", timeout=60)
+        self.assertEqual((done.returncode, done.stderr), (1, ""))
+        self.assertEqual(done.stdout.splitlines(), ["Checking the files", "The run stopped before it finished"])
+        self.assertEqual(self.json("failure/error.json"), {
+            "step": "Check files", "message": "The run stopped before it finished", "asked": None, "got": None})
+
     def test_a_build_that_exits_is_a_failure_like_any_other(self):
         self.downloaded()
         with patch.object(run, "build", side_effect=SystemExit("123456")):

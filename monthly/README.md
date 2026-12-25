@@ -48,8 +48,13 @@ To start a run by hand: on GitHub open Actions, pick Monthly Report, press Run w
 
 ## Tests
 
+The browser tests need Playwright and its Chromium, and the engine tests need Node:
+
 ```bash
+pip install playwright
+playwright install chromium
 python -m unittest discover -s monthly/tests -v
+node --test "monthly/tests/*.test.mjs"
 ```
 
 The tests generate made-up sample exports (`monthly/tests/make_sample_data.py`), so no real data is needed.

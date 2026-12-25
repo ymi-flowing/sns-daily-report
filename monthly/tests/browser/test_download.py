@@ -272,6 +272,19 @@ class DownloadBatchTest(SiteTest):
         files = self.get(None, self.zipped(self.full_set()))
         self.assertEqual((len(files), len(self.site.downloads)), (5, 2))
 
+    def test_a_failed_try_says_where_it_failed_and_never_the_message(self):
+        self.assert_fails("download", "Could not download the reports from ResMan", self.get, b"<html>Sign in</html>")
+        said = self.said.getvalue().splitlines()
+        self.assertEqual(len(said), 4, said)
+        self.assertRegex(said[1], r"^BadZipFile in _reports_in, line \d+ of download_reports\.py$")
+        self.assertEqual((said[2], said[3]), ("The download did not work, trying once more", said[1]))
+
+    def test_an_error_answer_from_resman_is_said_in_one_sentence(self):
+        self.get(None, self.zipped(self.full_set()))
+        self.assertEqual(self.said.getvalue().splitlines(), [
+            "Downloading the reports", "ResMan answered the download with an error",
+            "The download did not work, trying once more"])
+
     def test_a_lost_session_is_not_tried_again(self):
         self.context.clear_cookies()
         self.assert_fails("download", "ResMan asked to sign in again", self.get, self.zipped(self.full_set()))

@@ -424,7 +424,7 @@ class Busy(RunsTest):
 
 
 class Stale(RunsTest):
-    """A run that is still not over after 45 minutes is taken for dead: it must not block the others."""
+    """A run that is still not over after 75 minutes is taken for dead: it must not block the others."""
 
     def stale_run(self, code="MOC", status="queued", **age):
         run = self.run_of(code, created_at=ago(**(age or {"days": 20})))
@@ -437,7 +437,7 @@ class Stale(RunsTest):
     def test_it_is_no_longer_busy_and_shows_as_failed(self):
         for status in ("queued", "pending", "waiting", "requested", "in_progress"):
             self.fake.runs.clear()
-            run = self.stale_run(status=status, hours=0.8)
+            run = self.stale_run(status=status, hours=76 / 60)
             body = self.get()[1]
             row = {r["code"]: r for r in body["rows"]}["MOC"]
             self.assertEqual((body["busy"], row["status"], row["runId"]), (None, "failed", str(run)), status)
@@ -446,12 +446,12 @@ class Stale(RunsTest):
             self.assertEqual(progress["error"], {"step": "Sign in", "message": STOPPED, "asked": None, "got": None})
 
     def test_a_step_left_running_shows_as_failed(self):
-        run = self.run_of(created_at=ago(hours=1))
+        run = self.run_of(created_at=ago(hours=1.5))
         self.fake.step(run, "Download")
         self.assertEqual(self.states(run), ["done", "done", "failed", "waiting", "waiting"])
 
-    def test_up_to_45_minutes_it_is_still_going(self):
-        self.stale_run(hours=0.7)
+    def test_up_to_75_minutes_it_is_still_going(self):
+        self.stale_run(hours=74 / 60)
         self.assertEqual(self.post()[0], 409)
 
     def test_a_run_started_again_counts_from_its_new_start(self):
