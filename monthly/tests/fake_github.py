@@ -470,6 +470,7 @@ class FakeGitHub:
         ("GET", r"/actions/runs/(\d+)", get_run),
         ("GET", r"/actions/runs/(\d+)/jobs", get_jobs),
         ("POST", r"/actions/runs/(\d+)/cancel", post_cancel),
+        ("POST", r"/actions/runs/(\d+)/force-cancel", post_cancel),
         ("GET", r"/actions/runs/(\d+)/artifacts", get_run_artifacts),
         ("GET", r"/actions/artifacts/(\d+)", get_artifact),
         ("GET", r"/actions/artifacts/(\d+)/zip", get_zip),

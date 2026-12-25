@@ -129,11 +129,11 @@ class Page(RunsTest):
 
 class Rows(RunsTest):
     def test_running_comes_before_everything(self):
-        done = self.run_of(created_at=ago(hours=3))
+        done = self.run_of(created_at=ago(hours=0.3))
         self.fake.finish(done)
-        going = self.run_of(created_at=ago(hours=2))
+        going = self.run_of(created_at=ago(hours=0.2))
         self.fake.step(going, "Download")
-        newer = self.run_of(created_at=ago(hours=1))
+        newer = self.run_of(created_at=ago(hours=0.1))
         self.fake.fail(newer, "Sign in")
         self.finals(self.final(done, ago()))
         row = self.rows()["TV"]
@@ -278,7 +278,7 @@ class Start(RunsTest):
     def test_the_minutes_left_count_down_to_one(self):
         run = self.run_of()
         created = datetime.datetime.fromisoformat(self.fake.runs[run]["json"]["created_at"])
-        for after, minutes in ((0, 3), (61, 2), (150, 1), (3600, 1)):
+        for after, minutes in ((0, 3), (61, 2), (150, 1), (2600, 1)):
             with mock.patch.object(runs, "now", lambda: created + datetime.timedelta(seconds=after)):
                 self.assertBusy(self.post("MOC"), run, minutes=minutes)
 
@@ -403,12 +403,108 @@ class Busy(RunsTest):
         self.assertIsNone(self.busy(f"?id={done}"))
 
     def test_a_run_that_waits_names_the_one_ahead_of_it(self):
-        going = self.run_of("MOC", created_at=ago(hours=1))
+        going = self.run_of("MOC", created_at=ago(hours=0.5))
         self.fake.step(going, "Download")
         waiting = self.run_of()
         self.fake.hold(waiting)
         self.assertEqual(self.busy(f"?id={waiting}")["id"], str(going))
         self.assertEqual(self.busy(f"?id={going}")["id"], str(going))
+
+
+class Stale(RunsTest):
+    """A run that is still not over after 45 minutes is taken for dead: it must not block the others."""
+
+    def stale_run(self, code="MOC", status="queued", **age):
+        run = self.run_of(code, created_at=ago(**(age or {"days": 20})))
+        self.fake.runs[run]["json"]["status"] = status
+        return run
+
+    def cancels(self):
+        return [r.path.rsplit("/", 2)[1:] for r in self.fake.requests if r.path.endswith("cancel")]
+
+    def test_it_is_no_longer_busy_and_shows_as_failed(self):
+        for status in ("queued", "pending", "waiting", "requested", "in_progress"):
+            self.fake.runs.clear()
+            run = self.stale_run(status=status, hours=0.8)
+            body = self.get()[1]
+            row = {r["code"]: r for r in body["rows"]}["MOC"]
+            self.assertEqual((body["busy"], row["status"], row["runId"]), (None, "failed", str(run)), status)
+            progress = self.progress(run)
+            self.assertEqual((progress["status"], progress["busy"]), ("failed", None), status)
+            self.assertEqual(progress["error"], {"step": "Sign in", "message": STOPPED, "asked": None, "got": None})
+
+    def test_a_step_left_running_shows_as_failed(self):
+        run = self.run_of(created_at=ago(hours=1))
+        self.fake.step(run, "Download")
+        self.assertEqual(self.states(run), ["done", "done", "failed", "waiting", "waiting"])
+
+    def test_up_to_45_minutes_it_is_still_going(self):
+        self.stale_run(hours=0.7)
+        self.assertEqual(self.post()[0], 409)
+
+    def test_a_run_started_again_counts_from_its_new_start(self):
+        run = self.stale_run(status="in_progress", days=2)
+        self.fake.runs[run]["json"]["run_started_at"] = ago(hours=1 / 60)
+        body = self.get()[1]
+        self.assertEqual((body["busy"]["id"], body["busy"]["startedAt"]),
+                         (str(run), self.fake.runs[run]["json"]["run_started_at"]))
+        status, refused = self.post()
+        self.assertEqual(status, 409)
+        self.assertIn("about 2 minutes.", refused["error"])  # one minute in, not two days
+
+    def test_a_start_cancels_it_first(self):
+        stale = self.stale_run()
+        same = self.stale_run("TV", hours=2)
+        status, body = self.post()
+        self.assertEqual(status, 200, body)
+        self.assertNotIn(body["id"], (str(stale), str(same)))
+        for run in (stale, same):
+            self.assertEqual(self.fake.runs[run]["json"]["conclusion"], "cancelled")
+        posts = [r.path.rsplit("/", 1)[1] for r in self.fake.requests if r.method == "POST"]
+        self.assertEqual(posts, ["cancel", "cancel", "dispatches"])
+
+    def test_force_cancel_when_cancel_fails(self):
+        stale = self.stale_run()
+        self.fake.on_next("POST", "/cancel", self.fake.fail_next)
+        self.assertEqual(self.post()[0], 200)
+        self.assertEqual(self.cancels(), [[str(stale), "cancel"], [str(stale), "force-cancel"]])
+        self.assertEqual(self.fake.runs[stale]["json"]["conclusion"], "cancelled")
+
+    def test_a_run_that_cannot_be_cancelled_does_not_stop_the_start(self):
+        self.stale_run()
+        self.fake.on_next("POST", "/cancel", self.fake.fail_next)
+        self.fake.on_next("POST", "/force-cancel", self.fake.fail_next)
+        status, body = self.post()
+        self.assertEqual((status, body["status"]), (200, "running"))
+        self.assertEqual(len(self.dispatches()), 1)
+
+    def test_nothing_is_cancelled_while_a_report_is_being_made(self):
+        self.stale_run()
+        going = self.run_of("AP")
+        self.assertEqual(self.post()[0], 409)
+        self.assertEqual(self.cancels(), [])
+        self.assertEqual(self.fake.runs[going]["json"]["status"], "queued")
+
+
+class Named(RunsTest):
+    """A run started again can wait while a newer one is being made: the one being made is named."""
+
+    def setUp(self):
+        super().setUp()
+        self.waiting = self.run_of("MOC", created_at=ago(hours=0.3))
+        self.going = self.run_of("AP", created_at=ago(hours=0.1))
+        self.fake.step(self.going, "Download")
+
+    def test_busy_and_the_message_name_the_one_in_progress(self):
+        self.assertEqual(self.get()[1]["busy"]["id"], str(self.going))
+        self.assertEqual(self.progress(self.waiting)["busy"]["id"], str(self.going))
+        status, body = self.post()
+        self.assertEqual((status, body["busy"]["id"]), (409, str(self.going)))
+        self.assertIn("Arbor Place Apartments", body["error"])
+
+    def test_the_older_run_is_still_the_one_followed(self):
+        status, body = self.post("MOC")
+        self.assertEqual((status, body["id"], body["busy"]["id"]), (200, str(self.waiting), str(self.going)))
 
 
 class NotOurs(RunsTest):

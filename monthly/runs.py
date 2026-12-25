@@ -2,7 +2,8 @@
 
 A run is found in the workflow's own list and known by its title, "monthly <code> <month>
 <request_id>". The repo is public, so a title proves nothing: only a run started by hand on our own
-main branch counts. One report is made at a time, for all properties together.
+main branch counts. One report is made at a time, for all properties together; a run that is still
+not over after STALE is taken for dead.
 Ids go to the page as text. Every GitHub failure is a StorageError.
 """
 from __future__ import annotations
@@ -37,6 +38,7 @@ MONTHS = 25
 DAYS = 30  # how far back runs are looked for; GitHub keeps a draft as long
 PAGES = 3  # of 100 runs
 USUAL = 180  # seconds a report usually takes
+STALE = dt.timedelta(minutes=45)  # the workflow itself stops a run that has started after 30
 WAIT, POLL = 8, 1  # seconds: how long for GitHub to list a new run, and how often to look
 MB = 1024 * 1024
 MAX_ZIP, MAX_DRAFT, MAX_DRAFT_FILE = 30 * MB, 40 * MB, 20 * MB
@@ -64,12 +66,18 @@ class Run:
     month: str
     request_id: str
     created: str  # ISO UTC, as GitHub writes it
+    started: str  # the same for its latest attempt: a run started again keeps its created time
     status: str
     conclusion: str | None
 
     @property
+    def stale(self) -> bool:
+        """Still not over, and too long ago to believe it ever will be."""
+        return self.status != "completed" and now() - _time(self.started) > STALE
+
+    @property
     def running(self) -> bool:
-        return self.status != "completed"  # queued, pending, waiting, requested, in_progress
+        return self.status != "completed" and not self.stale  # queued, pending, waiting, requested, in_progress
 
     @property
     def result(self) -> str:
@@ -117,7 +125,9 @@ def _parse(item) -> Run | None:
                 or (item["event"], item["head_branch"]) != ("workflow_dispatch", "main")
                 or repo.casefold() != REPO.casefold()):
             return None
-        return Run(int(item["id"]), *found.groups(), item["created_at"], item["status"], item["conclusion"])
+        started = item["run_started_at"] or item["created_at"]
+        _time(started)  # one that cannot be read is refused here
+        return Run(int(item["id"]), *found.groups(), item["created_at"], started, item["status"], item["conclusion"])
     except (KeyError, TypeError, ValueError, AttributeError):
         raise StorageError() from None
 
@@ -209,9 +219,14 @@ def _going(listed: list[Run]) -> list[Run]:
     return [run for run in reversed(listed) if run.running]
 
 
+def _current(going: list[Run]) -> Run | None:
+    """The one to name as busy: one in progress rather than one that waits, such as a re-run."""
+    return next((run for run in going if run.status == "in_progress"), going[0] if going else None)
+
+
 def _busy(run: Run) -> dict:
     return {"code": run.code, "name": PROPERTIES[run.code].name, "month": run.month, "id": str(run.id),
-            "startedAt": run.created}
+            "startedAt": run.started}
 
 
 def _told(gh: GitHub, run: Run) -> dict | None:
@@ -250,13 +265,13 @@ def _follow(gh: GitHub, run: Run, ahead: Run | None) -> dict:
 def progress(gh: GitHub, run_id) -> dict:
     run = _run(gh, run_id)
     # a run GitHub is working on is itself the busy one: no need to ask while the page follows it
-    going = [run] if run.status == "in_progress" else _going(list_runs(gh))
-    return _follow(gh, run, going[0] if going else None)
+    working = run.status == "in_progress" and run.running
+    return _follow(gh, run, run if working else _current(_going(list_runs(gh))))
 
 
 # -------------------------------------------------------------------------------------------- start
 def _refusal(run: Run) -> HttpError:
-    left = USUAL - max(0.0, (now() - _time(run.created)).total_seconds())
+    left = USUAL - max(0.0, (now() - _time(run.started)).total_seconds())
     minutes = max(1, math.ceil(left / 60))
     return HttpError(409, f"A report is being made right now: {PROPERTIES[run.code].name}, "
                           f"{dt.date.fromisoformat(run.month + '-01'):%B %Y}. "
@@ -267,8 +282,8 @@ def _join(gh: GitHub, going: list[Run], code: str, month: str) -> dict:
     """What a start gets while runs are going: the one for the same report, else HttpError 409."""
     same = next((run for run in going if (run.code, run.month) == (code, month)), None)
     if same is None:
-        raise _refusal(going[0])
-    return _follow(gh, same, going[0])
+        raise _refusal(_current(going))
+    return _follow(gh, same, _current(going))
 
 
 def _dispatch(gh: GitHub, code: str, month: str) -> tuple[Run | None, list[Run]]:
@@ -300,15 +315,30 @@ def _cancel(gh: GitHub, run: Run) -> None:
                 raise
 
 
+def _clear(gh: GitHub, listed: list[Run]) -> None:
+    """Cancel dead runs, which may still hold the workflow's one place. Failing to is no reason to stop."""
+    for run in listed:
+        if not run.stale:
+            continue
+        for action in ("cancel", "force-cancel"):
+            try:
+                gh.request("POST", f"{ACTIONS}/runs/{run.id}/{action}")
+                break
+            except StorageError:
+                pass
+
+
 def start_run(gh: GitHub, code, month) -> dict:
     """Start a run, unless one is going: the same report is followed, any other is HttpError 409."""
     if not isinstance(code, str) or code not in PROPERTIES:
         raise HttpError(400, "There is no such property")
     if month not in month_choices(today()):
         raise HttpError(400, "Choose a month from the list")
-    going = _going(list_runs(gh))
+    listed = list_runs(gh)
+    going = _going(listed)
     if going:
         return _join(gh, going, code, month)
+    _clear(gh, listed)
 
     for _ in range(2):
         own, listed = _dispatch(gh, code, month)
@@ -371,11 +401,11 @@ def month_page(gh: GitHub, month: str | None = None) -> dict:
         raise HttpError(400, "Choose a month from the list")
     # a cancelled run without a job never started, so it is not shown; only those take a call each
     every = list_runs(gh)
-    going = _going(every)
+    busy = _current(_going(every))
     listed = [run for run in every
               if run.month == month and not (run.conclusion == "cancelled" and not _jobs(gh, run))]
     finals = _finals(gh, month)
-    return {"months": months, "month": month, "busy": _busy(going[0]) if going else None,
+    return {"months": months, "month": month, "busy": _busy(busy) if busy else None,
             "properties": [{"code": p.code, "name": p.name, "region": p.region} for p in PROPERTIES.values()],
             "rows": [_row(code, [run for run in listed if run.code == code], finals.get(code))
                      for code in PROPERTIES]}
