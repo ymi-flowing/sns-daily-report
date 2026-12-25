@@ -34,17 +34,28 @@ In this order:
 2. Tick both **Use for all** boxes (`#AccountingPeriodUseForAll`, `#DateRangeUseForAll`).
 3. **Accounting period** (`#AccountingPeriodID`): the report month. This copies it into the dates and
    into every report.
-4. **Delinquency** row, its own period: the month you are in today (New York time). Delinquency is a
-   picture of today, not of the report month. Find the row by its name, not by its position. The
-   fields have ids ending `ReportBatchCustomParameters_<number>__AccountingPeriodID` (and
-   `...PeriodTwoID` for reports over a range of months).
-5. Leave these three unticked: `#ExportOnSeparateExcelTabs`, `#AddTimeStampToReportFileName`,
+4. Look at the dates and at every report's period. Set any that did not follow.
+5. **Delinquency** row, its own period: the month you are in today (New York time). Delinquency is a
+   picture of today, not of the report month. Set it last, so the copy does not overwrite it.
+6. Leave these three unticked: `#ExportOnSeparateExcelTabs`, `#AddTimeStampToReportFileName`,
    `#ExcelExportWithTransactionDetail`. Leave **From** and **Send to** as they are.
 
 ## 4. Check before OK
 
-Read everything back: batch, property, period, start and end date (first and last day of the month),
-every report's period, and the boxes. If anything differs, do **not** press OK.
+Read everything back: the form's own **Report Batch** (`#ReportBatchID`), property, period, start and
+end date (first and last day of the month), the three boxes, and for every report row (found by its
+name, not by its position):
+
+| Report | Type | Periods |
+|---|---|---|
+| Budget Variance | Period | one: the report month |
+| Cash Flow Statement | Period Range | two: both the report month |
+| Trailing Profit and Loss | Period | two: both the report month |
+| Delinquency | Period | one: this month |
+| General Ledger By Property | Period Range | two: both the report month |
+
+The fields have ids ending `ReportBatchCustomParameters_<number>__AccountingPeriodID`,
+`...__AccountingPeriodTwoID` and `...__Type`. If anything differs, do **not** press OK.
 
 The program also checks the request that OK sends, field by field, and stops it in the browser if
 anything differs, so ResMan never gets it.
