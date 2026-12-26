@@ -84,6 +84,10 @@
       "firstSeen": "2026-12-24",
       "lastMsg": "Lease ends in 13d \u2014 renewal not signed"
     },
+    "MUSO|pendingInRealUnitList|e0087fc0-ae08-4c96-8ce3-039ca3257c75": {
+      "firstSeen": "2026-12-26",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "MUSO|vacantNotReadyList|da9a4b5d-4ad5-4353-aa64-879e55e40325": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Past Available Date"
