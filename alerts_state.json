@@ -28,6 +28,10 @@
       "firstSeen": "2026-12-26",
       "lastMsg": "Pending applicant in a real unit"
     },
+    "AP|pendingInRealUnitList|42dcd949-b239-4c52-8f53-afac6fc27dc8": {
+      "firstSeen": "2026-12-26",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "AP|pendingInRealUnitList|d2651101-b797-40ef-a18a-0f5ba827d73e": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Pending applicant in a real unit"
@@ -44,17 +48,9 @@
       "firstSeen": "2026-12-25",
       "lastMsg": "Past Move-In Date"
     },
-    "AP|vacantNotReadyList|42dcd949-b239-4c52-8f53-afac6fc27dc8": {
-      "firstSeen": "2026-12-24",
-      "lastMsg": "Past Available Date"
-    },
     "AP|vacantNotReadyList|9bbaf305-5988-44ef-ac2d-b7db3afc1a3a": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Past Available Date"
-    },
-    "EAST|ntvList|12f31430-3182-4139-ae4b-8b9e466f6682": {
-      "firstSeen": "2026-12-26",
-      "lastMsg": "Past Move-Out Date"
     },
     "EAST|pendingMoRecoList|3173fd9b-e4f7-4ed7-8116-eca337fe9711": {
       "firstSeen": "2026-12-26",
@@ -76,6 +72,10 @@
       "firstSeen": "2026-12-15",
       "lastMsg": "Lease ends in 48d \u2014 renewal not signed"
     },
+    "MOC|pendingInRealUnitList|65f1552f-572b-4160-bee7-0739fbc04f09": {
+      "firstSeen": "2026-12-26",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "MOC|vacantNotReadyList|95203f8c-30f8-40e3-a6ef-63ad5ace2998": {
       "firstSeen": "2026-12-25",
       "lastMsg": "Past Available Date"
@@ -83,10 +83,6 @@
     "MUSO|insufficientNoticeList|67246b71-38b1-43b5-8ca8-3f9cee8289f0": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Lease ends in 13d \u2014 renewal not signed"
-    },
-    "MUSO|pendingInRealUnitList|e0087fc0-ae08-4c96-8ce3-039ca3257c75": {
-      "firstSeen": "2026-12-26",
-      "lastMsg": "Pending applicant in a real unit"
     },
     "MUSO|vacantNotReadyList|da9a4b5d-4ad5-4353-aa64-879e55e40325": {
       "firstSeen": "2026-12-24",
@@ -96,11 +92,27 @@
       "firstSeen": "2026-12-25",
       "lastMsg": "Past Available Date"
     },
+    "ORT|ntvList|b6792df1-c314-438f-8aba-607d95df1066": {
+      "firstSeen": "2026-12-26",
+      "lastMsg": "4 business days to get ready"
+    },
     "ORT|pendingInRealUnitList|418b7cb2-2ab6-4779-9f21-155ba935cb8b": {
       "firstSeen": "2026-12-25",
       "lastMsg": "Pending applicant in a real unit"
     },
+    "ORT|pendingInRealUnitList|570dce8c-5eac-4231-b375-b3d009788931": {
+      "firstSeen": "2026-12-26",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "ORT|pendingInRealUnitList|857cc856-db34-40d4-85f3-7a402b6a6789": {
+      "firstSeen": "2026-12-26",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "ORT|pendingInRealUnitList|aacc2b0e-9e63-4e77-8401-a748688b0faa": {
+      "firstSeen": "2026-12-26",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "ORT|pendingInRealUnitList|b4e2a994-dc94-432a-a381-9ffec12e2e34": {
       "firstSeen": "2026-12-26",
       "lastMsg": "Pending applicant in a real unit"
     },
