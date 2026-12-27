@@ -108,6 +108,14 @@
       "firstSeen": "2026-12-24",
       "lastMsg": "Lease ends in 12d \u2014 renewal not signed"
     },
+    "MUSO|pendingInRealUnitList|045cecc4-8738-4f79-8a19-edd616146918": {
+      "firstSeen": "2026-12-27",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "MUSO|pendingInRealUnitList|ef39dcac-9e5b-4abe-bdc0-4403814132e8": {
+      "firstSeen": "2026-12-27",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "MUSO|vacantNotReadyList|da9a4b5d-4ad5-4353-aa64-879e55e40325": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Past Available Date"
@@ -119,10 +127,6 @@
     "ORT|ntvList|6cd4dab3-2207-42c4-b2b9-55832dfe1a9a": {
       "firstSeen": "2026-12-27",
       "lastMsg": "Past Move-Out Date"
-    },
-    "ORT|pendingInRealUnitList|118b0e74-01ea-4b5c-8edf-e9a366ced2f6": {
-      "firstSeen": "2026-12-27",
-      "lastMsg": "Pending applicant in a real unit"
     },
     "ORT|vacantNotReadyList|be1ccb7b-de47-4958-8d35-7df5d6877494": {
       "firstSeen": "2026-12-16",
