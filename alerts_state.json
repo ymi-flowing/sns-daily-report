@@ -36,6 +36,10 @@
       "firstSeen": "2026-12-24",
       "lastMsg": "Pending applicant in a real unit"
     },
+    "AP|pendingInRealUnitList|dc4d0f3f-3d14-49b5-9182-9c970c5c2ba2": {
+      "firstSeen": "2026-12-27",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "AP|pendingInRealUnitList|fda58e9d-ad3b-42b1-a0b1-a0a59a4b375e": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Pending applicant in a real unit"
@@ -116,6 +120,10 @@
       "firstSeen": "2026-12-27",
       "lastMsg": "Past Move-Out Date"
     },
+    "ORT|pendingInRealUnitList|118b0e74-01ea-4b5c-8edf-e9a366ced2f6": {
+      "firstSeen": "2026-12-27",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "ORT|vacantNotReadyList|be1ccb7b-de47-4958-8d35-7df5d6877494": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
@@ -131,10 +139,6 @@
     "SJ|insufficientNoticeList|87efee76-417f-4d2a-a7fd-6c376ed82209": {
       "firstSeen": "2026-12-25",
       "lastMsg": "Lease ends in 57d \u2014 renewal not signed"
-    },
-    "SJ|vacantLeasedList|8ee520c9-f652-4d69-b5cd-6db0e32f688e": {
-      "firstSeen": "2026-12-26",
-      "lastMsg": "Past Move-In Date"
     },
     "TRA|insufficientNoticeList|0067baea-79fc-4286-ad88-6463583783f8": {
       "firstSeen": "2026-12-21",
