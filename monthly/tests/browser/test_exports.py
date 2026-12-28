@@ -86,7 +86,7 @@ class ExportTest(BrowserTest):
     def test_pdf_holds_whole_tables_with_every_row(self):
         """Looks at what is photographed for the PDF, with a stand-in for the library that takes the pictures."""
         page = self.open_served(self.html, width=390, init="""window.shots=[]; window.html2canvas=async(el,o)=>{ const box=el.getBoundingClientRect();
-            shots.push({cut:[...el.querySelectorAll("table")].filter(t=>t.getBoundingClientRect().right>box.right+1).length, hidden:[...el.querySelectorAll("tr[hidden]:not(.none)")].length,
+            shots.push({cut:[...el.querySelectorAll("table")].filter(t=>t.getBoundingClientRect().right>t.parentElement.getBoundingClientRect().right+1).length, hidden:[...el.querySelectorAll("tr[hidden]:not(.none)")].length,
               accounts:el.querySelectorAll("tr.acc").length, remarks:[...el.querySelectorAll("tr.remark")].map(r=>r.innerText.trim()), notes:[...el.querySelectorAll(".note span:first-child")].filter(n=>n.scrollWidth>n.clientWidth).length});
             const c=document.createElement("canvas"); c.width=box.width*o.scale; c.height=box.height*o.scale; return c; };""")
         self.export(page, "Report (PDF)")

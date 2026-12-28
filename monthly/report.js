@@ -1,7 +1,7 @@
 /* The report page: frame, formatting and the five tabs with tables.
    build_report.py puts engine.js, shared.js (what the Monthly page uses too), this file and the other
    report-*.js files into the report, in that order.
-   Charts are in report-charts.js, notes in report-notes.js, everything that talks to the app in
+   Charts are in report-charts.js, notes in report-notes.js, marked cells in report-marks.js, everything that talks to the app in
    report-server.js, Excel and PDF in report-export.js, the stand-alone page in report-files.js. */
 
 /* The Delinquency is a snapshot of the day ResMan printed it, often later than the report's month. Without that line, the month it names. */
@@ -105,6 +105,7 @@ function drawView(){
   hideTip();
   put($("#view"),ctx||page.tab==="files"?VIEWS[page.tab](ctx):EMPTY());
   for(const card of $$("#view .card"))showRows(card);
+  freezeHeads();
   if(page.tab==="files")filesDrawn();
 }
 function render(){ ctx=compute(); drawFrame(); drawView(); }
@@ -166,6 +167,7 @@ function groupedRows(lines,{columns,row,figures,blank=()=>cell("")}){
 const accountTools=()=>h`${search("Find an account")}<button type="button" class="btn sm" data-do="expand">Expand all</button>`;
 /* Shows the rows that belong on screen: those of open groups, or those that match the search. */
 function showRows(card){
+  clearMarks();
   if($("#residents",card)){ drawResidents(); return; }
   const box=$(".search input",card), rows=$$("tbody tr",card); if(!rows.length)return;
   const q=box?box.value.trim().toLowerCase():"", found=new Set(); let hits=0;
@@ -174,6 +176,7 @@ function showRows(card){
   for(const tr of rows)if(!tr.classList.contains("acc")){ const toggle=$(".tg",tr); if(tr.classList.contains("none")){ tr.hidden=!q||hits>0; continue; }
     tr.hidden=!!q&&!(toggle&&found.has(toggle.dataset.key)); if(toggle)toggle.setAttribute("aria-expanded",!!q||isOpen(toggle.dataset.key)); }
   const all=$("[data-do=expand]",card); if(all){ const open=$$(".tg",card).every(b=>isOpen(b.dataset.key)); all.textContent=open?"Collapse all":"Expand all"; all.setAttribute("aria-expanded",open); }
+  freezeHeads();
 }
 
 /* ---------- Summary ---------- */
@@ -185,7 +188,7 @@ function viewSummary({S,T,B,C,D,R,period}){
   const moved=before&&!missing(now.occupancy)&&!missing(before.occupancy)?now.occupancy-before.occupancy:null;
   const total=C&&C.has?C.total:null, yearly=total&&(total.ya||total.yb), used=total&&(total.ya?total.pctYA:total.pctY);
   const figures=strip([
-    ["Economic occupancy",pct(now.occupancy),moved==null?"":`${moved<0?"−":"+"}${Math.abs(moved*100).toFixed(2)} pts from ${onlyMonth(T.months.at(-2))}`,moved<0?"neg":"pos",`Vacancy ${pct(now.vacancy,2)}`],
+    ["Economic occupancy",pct(now.occupancy),moved==null?"":`${moved<0?"-":"+"}${Math.abs(moved*100).toFixed(2)} pts from ${onlyMonth(T.months.at(-2))}`,moved<0?"neg":"pos",`Vacancy ${pct(now.vacancy,2)}`],
     ["NOI",usd(now.noi),...against(now.noi,"NET OPERATING INCOME"),`Expenses are ${pct(now.opex)} of income`],
     ["Net income",usd(now.ni),...against(now.ni,"NET INCOME"),`${usd(now.niAnn)} a year at this pace`],
     ["Return on equity",pct(now.roe,2),S.equity?"This month × 12":"No equity entered","",S.equity?`${T.quarter.label} ${pct(T.quarter.roe,2)}, 12 months ${pct(T.t12.roe,2)}`:""],
@@ -202,13 +205,15 @@ function viewSummary({S,T,B,C,D,R,period}){
 function againstBudget(B,period){
   const lines=Object.keys(LINE_NAMES).map(k=>B.L[k]).filter(Boolean);
   const block=(l,b)=>b?h`${cell(money(b.actual))}${cell(money(b.budget))}${cell(money(b.variance),tone(l,b.variance))}`:h`<td colspan="3"></td>`;
-  return section("Against budget","",scroller("Against budget",h`<table><thead><tr class="band"><td></td><th scope="colgroup" colspan="3" class="r-Orlando">${onlyMonth(period).toUpperCase()}</th><th scope="colgroup" colspan="3" class="tot">YEAR TO DATE</th></tr>
+  return section("Against budget","",scroller("Against budget",h`<table class="dense"><thead><tr class="band"><td></td><th scope="colgroup" colspan="3" class="r-Orlando">${onlyMonth(period).toUpperCase()}</th><th scope="colgroup" colspan="3" class="tot">YEAR TO DATE</th></tr>
     <tr><td></td>${["Actual","Budget","Variance","Actual","Budget","Variance"].map(t=>col(t))}</tr></thead>
     <tbody>${lines.map(l=>h`<tr class="${/^NET/.test(l.key)?"sum":""}"><th scope="row">${lineName(l)}</th>${block(l,l.month)}${block(l,l.ytd)}</tr>`)}</tbody></table>`));
 }
 function biggestDifferences(B,period){
-  const row=l=>{ const good=tone(l,l.month.variance)==="pos"; return h`<tr><th scope="row" style="border-right:0">${l.name}</th>${cell(isIncome(l)?"Income":"Expense","mut")}<td class="${good?"pos":"neg"}" style="font-weight:600">${good?"Helped":"Hurt"} by ${usd(Math.abs(l.month.variance))}</td></tr>`; };
-  return section("Biggest differences",`${onlyMonth(period)} vs budget`,scroller("Biggest differences",h`<table><tbody>${B.biggest.filter(l=>Math.abs(l.month.variance)>=0.5).map(row)}</tbody></table>`));
+  const row=l=>{ const {actual,budget,variance}=l.month, effect=isIncome(l)?variance:-variance;
+    return h`<tr><th scope="row">${l.name}</th>${cell(isIncome(l)?"Income":"Expense","l mut")}${cells([actual,budget])}<td class="${effect>0?"pos":"neg"}" style="font-weight:600"><data value="${effect}">${signedUsd(effect)}</data></td></tr>`; };
+  return section("Biggest differences",`${onlyMonth(period)} vs budget`,h`${scroller("Biggest differences",h`<table><thead><tr>${col("Account")}${col("Type","l")}${col("Actual")}${col("Budget")}${col("Difference")}</tr></thead><tbody>${B.biggest.filter(l=>Math.abs(l.month.variance)>=0.5).map(row)}</tbody></table>`)}
+    <p class="foot">+ is good for net income, - is bad for it.</p>`);
 }
 
 /* ---------- T12 ---------- */
@@ -371,7 +376,7 @@ function drawResidents(){
   const groups=RESIDENT_GROUPS.filter(g=>D.groups[g]).map(g=>[g,sortRows(D.groups[g].rows.filter(isWanted),RESIDENT_COLUMNS,sort)]).filter(([,rows])=>rows.length);
   put($("#residents"),residentRows(groups,narrowed?"Shown":"All accounts")); markSorted(card,sort);
   const count=sum(groups.map(([,rows])=>rows.length)); $("h2 span",card).textContent=[narrowed?`${count} of ${D.totals.count}`:count,snapshotDay(data.dq.data)].filter(Boolean).join(", ");
-  $("#clear-residents").hidden=!narrowed;
+  $("#clear-residents").hidden=!narrowed; clearMarks(); freezeHeads();
 }
 document.addEventListener("change",e=>{ const key=e.target.id.match(/^d-(status|owed|late)$/)?.[1]; if(key){ page.residents[key]=e.target.value; drawResidents(); } });
 
@@ -379,7 +384,8 @@ document.addEventListener("change",e=>{ const key=e.target.id.match(/^d-(status|
 /* Beside the pointer: to its right, or to its left where the right side has no room. */
 function showTip(el,x,y){
   const tip=$("#tip"); if(el.matches(".cut")&&el.scrollWidth<=el.clientWidth){ hideTip(); return; }   // all of it can be read already
-  if(tip.source!==el){ hideTip(); tip.source=el; tip.textContent=el.dataset.tip||noteTip(el.dataset.key); tip.showPopover(); }   // shown anew, it is above an open full screen
+  if(tip.source!==el){ hideTip(); tip.source=el; const text=el.dataset.tip||noteTip(el.dataset.key), [month,...figures]=text.split("\n");
+    put(tip,el.matches(".hit")?h`<strong>${month}</strong>\n${figures.join("\n")}`:text); tip.showPopover(); }   // shown anew, it is above an open full screen
   const wide=tip.offsetWidth, tall=tip.offsetHeight, right=x+14;
   tip.style.left=Math.max(8,right+wide+8<=innerWidth?right:x-14-wide)+"px";
   tip.style.top=(y-tall-10>8?y-tall-10:Math.min(y+18,Math.max(8,innerHeight-tall-8)))+"px";

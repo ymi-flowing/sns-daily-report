@@ -44,10 +44,10 @@ READ = """root=>{ const text=el=>el?el.innerText.replace(/\\s+/g," ").trim():"",
       if(!(name in rows)){ rows[name]=cells.map(text); tones[name]=cells.map(c=>c.matches(".good,.pos")?"good":c.matches(".bad,.neg")?"bad":""); } }
     return {title:text(card&&card.querySelector("h2")),heads:[...t.tHead?.rows??[]].at(-1)?[...[...t.tHead.rows].at(-1).cells].map(text):[],rows,tones}; });
   for(const t of root.querySelectorAll("svg title")){ const m=t.textContent.match(/^(.+?) · (.+): (.+)$/); if(m)points[m[1]+"|"+m[2]]=m[3]; }
-  for(const hit of root.querySelectorAll("[data-tip]")){ const [month,...lines]=hit.dataset.tip.split("\\n"); for(const l of lines){ const m=l.match(/^(.*?) ([−$\\d–—].*)$/); if(m)points[month+"|"+m[1]]??=m[2]; } }
+  for(const hit of root.querySelectorAll("[data-tip]")){ const [month,...lines]=hit.dataset.tip.split("\\n"); for(const l of lines){ const m=l.match(/^(.*?) ([−$\\d–—-].*)$/); if(m)points[month+"|"+m[1]]??=m[2]; } }
   return {figures,tables,points}; }"""
 
-N = r"([−+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?%?)"
+N = r"((?:[−+-]\s?)?\$?\d+(?:,\d{3})*(?:\.\d+)?%?)"
 # old label: [(where in the old text, new label, where in the new text)]; None is the large value itself
 FIGURES = {
     "summary": {
@@ -114,7 +114,7 @@ def shown(text):
         return None
     if text == "–":
         return Decimal(0), 0, ""
-    m = re.fullmatch(r"(\()?([−+-]?)\$?(\d+(?:,\d{3})*)(\.\d+)?([%KkM]?)\)?", text)
+    m = re.fullmatch(r"(\()?(?:([−+-])\s?)?\$?(\d+(?:,\d{3})*)(\.\d+)?([%KkM]?)\)?", text)
     if not m:
         return text
     number = Decimal(m[3].replace(",", "") + (m[4] or ""))
@@ -301,7 +301,7 @@ class ParityTest(BrowserTest):
         biggest = self.table(new["summary"], "Biggest differences")["rows"]
         variances = {label: Decimal(str(round(amounts[-1] - budget, 2))) for label, amounts, budget in samples.lines()}
         self.assertEqual(len(biggest), 5)
-        for name, (kind, text) in biggest.items():
+        for name, (kind, actual, budget, effect) in biggest.items():
             with self.subTest(difference=name):
                 label = next(v for v in variances if v.endswith(" " + name))
                 variance = variances[label]
@@ -310,7 +310,8 @@ class ParityTest(BrowserTest):
                 else:
                     self.assertEqual(shown(before[label[:9]][2])[0], whole(variance))
                 income = label[0] in "45"
-                self.assertEqual((kind, text), ("Income" if income else "Expense", f"{'Helped' if (variance > 0) == income else 'Hurt'} by ${abs(whole(variance)):,}"))
+                self.assertEqual((kind, re.sub(r"\s", " ", effect)), ("Income" if income else "Expense", f"{'+' if (variance > 0) == income else '-'} ${abs(whole(variance)):,}"))
+                self.assertAlmostEqual(shown(actual)[0] - shown(budget)[0], variance, delta=1)
 
     def test_every_line_of_the_cash_flow(self):
         old, new = self.read_both()
@@ -382,11 +383,11 @@ class ParityTest(BrowserTest):
             for note in notes:
                 with self.subTest(code=note["code"]):
                     cell = new.locator(f'[data-note-cell="{note["code"]}"]')
-                    self.assertEqual(cell.inner_text().strip(), note["short"])
+                    self.assertEqual(cell.inner_text().strip().replace("-\u00a0$", "−$"), note["short"])  # minus values are written another way now
                     cell.locator("button").click()
                     lines = new.locator("#account tbody tr").evaluate_all(
                         "rows=>rows.map(tr=>[...tr.cells].map(c=>c.textContent.trim()).filter(Boolean).join(' '))")
-                    self.assertEqual([line.replace("$", "") for line in lines], note["lines"])  # amounts have a dollar sign now
+                    self.assertEqual([re.sub(r"-\s\$([\d,.]+)", r"(\1)", line).replace("$", "") for line in lines], note["lines"])  # amounts look different now
                     new.keyboard.press("Escape")
 
 

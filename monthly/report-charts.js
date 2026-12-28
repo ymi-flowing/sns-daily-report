@@ -78,10 +78,27 @@ function openFullScreen(card){
   const dialog=document.createElement("dialog"); dialog.className=`card full ${card.classList.contains("wide")?"wide":""}`; dialog.setAttribute("aria-label",$("h2",card).textContent);
   dialog.append(...[...card.children].map(c=>c.cloneNode(true)));
   const close=$("[data-do=full]",dialog); close.dataset.do="full-close"; close.setAttribute("aria-label","Close full screen"); close.title="Close"; put(close,icon("close"));
+  const zoom=document.createElement("span"); zoom.className="acts tight"; zoom.id="zoom"; close.before(zoom); drawZoom(zoom,1);
+  dialog.addEventListener("wheel",e=>{ if(!e.ctrlKey)return; e.preventDefault(); zoomChart(dialog,e.deltaY<0?1:-1,e.clientX); },{passive:false});   // also a pinch on a touch pad
+  dialog.addEventListener("keydown",e=>{ const by={"+":1,"=":1,"-":-1,"0":0}[e.key]; if(by!=null&&!e.ctrlKey&&!e.metaKey)zoomChart(dialog,by); });
   dialog.addEventListener("close",()=>dialog.remove());
   document.body.append(dialog); dialog.showModal();
 }
 ACTIONS["full-close"]=el=>el.closest("dialog").close();
+const ZOOMS=[1,1.5,2,3,4];
+function drawZoom(box,now){
+  const button=(by,name,face,off)=>h`<button type="button" class="btn sm ${by?"sq":""}" id="zoom-${by}" data-do="zoom" data-by="${by}" aria-label="${name}" title="${name}" ${off?h`disabled`:""}>${face}</button>`;
+  const had=box.contains(document.activeElement)&&document.activeElement.id; put(box,h`${button(-1,"Zoom out",icon("minus"),now===ZOOMS[0])}${button(0,"Fit to the screen",`${now*100}%`)}${button(1,"Zoom in",icon("plus"),now===ZOOMS.at(-1))}`);
+  if(had){ const again=document.getElementById(had); (again.disabled?$("#zoom-0"):again).focus(); }
+}
+/* by: a step in or out, 0 for all of the chart. What is at x, or else in the middle, stays where it is. */
+function zoomChart(dialog,by,x){
+  const plot=$(".plot",dialog), chart=$("svg",plot), now=+dialog.dataset.zoom||1, next=by?ZOOMS[Math.max(0,Math.min(ZOOMS.length-1,ZOOMS.indexOf(now)+by))]:1; if(next===now)return;
+  const box=plot.getBoundingClientRect(), at=x==null?box.width/2:x-box.left, there=(plot.scrollLeft+at)/plot.scrollWidth, width=chart.getBoundingClientRect().width/now*next; hideTip();
+  dialog.dataset.zoom=next; chart.style.cssText=next>1?`width:${width}px;min-width:${width}px;max-height:none`:""; drawZoom($("#zoom"),next);
+  plot.scrollLeft=there*plot.scrollWidth-at; plot.scrollTop=(plot.scrollHeight-plot.clientHeight)/2;
+}
+ACTIONS.zoom=el=>zoomChart(el.closest("dialog"),+el.dataset.by);
 
 /* The budget occupancy: from the leasing figures, and for the report month otherwise from the Budget Variance. */
 function budgetOccupancy({S,T,B}){

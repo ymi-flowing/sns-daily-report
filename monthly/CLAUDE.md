@@ -124,12 +124,14 @@ The numbers are the ones used since the first version.
 - R11. Stand-alone page: property and month switcher; "Remove this month" asks for a second click.
 - R12. Sticky slim header, filter box per table, the note on hover over a figure, zebra rows and row hover, compact
   mode, good contrast in dark mode. The delinquency table has filters and lines of one height.
+  Headings stay below the navigation while the page scrolls. Marked cells show their sum, average and count
+  (`report-marks.js`).
 - R13. Say which required reports are missing, and in each empty tab what it needs.
 - R14. Excel dates can arrive just before midnight: move each date to midday before reading it (`fixD`).
 - R15. One report of each kind per file. A visible tab beats a hidden one.
 - R16. Delinquency belongs to the report month's set, although it is dated the current month.
 - R17. The operating cash flow tile reads `TOTAL OPERATING ACTIVITIES` (exact case).
-- R18. Money in tables as accounting style with a dollar sign, also in Excel (negatives in parentheses, "-" style dash for zero); percentages
+- R18. Money in tables as accounting style with a dollar sign, also in Excel (minus values as "- $100", a short dash for zero); percentages
   with 1 to 2 decimals.
 - R19. The stand-alone page keeps data in the browser. The app stores it only on the data branch.
 - R20. A "Settings updated from your workbook" message clears on the next upload or switch.

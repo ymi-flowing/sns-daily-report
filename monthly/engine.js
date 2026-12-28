@@ -118,7 +118,7 @@ function glNote(acc){
     const g=groups[k]=groups[k]||{desc:d,net:0,count:0,units:new Set()}; g.net+=t.net; if(!/^voided/i.test(t.desc))g.count++; if(unit)g.units.add(unit);
   }
   const list=Object.values(groups).filter(g=>Math.abs(g.net)>=0.005).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
-  const fmt=g=>`${g.desc}${g.count>1?` × ${g.count}`:""} (${(g.net<0?"−$":"$")+Math.abs(g.net).toLocaleString("en-US",{maximumFractionDigits:0})})`;
+  const fmt=g=>`${g.desc}${g.count>1?` × ${g.count}`:""} (${(g.net<0?"-\u00a0$":"$")+Math.abs(g.net).toLocaleString("en-US",{maximumFractionDigits:0})})`;
   const top=list.slice(0,4).map(fmt); if(list.length>4)top.push(`+${list.length-4} more`);
   return {short:top.join(" · "),groups:list,net:acc.net};
 }

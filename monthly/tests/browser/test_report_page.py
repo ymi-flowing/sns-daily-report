@@ -120,12 +120,12 @@ class ReportPageTest(BrowserTest):
             with self.subTest(together=together):
                 page = self.open_served(built(self.tmp, files, {**self.state, "settings": {**self.state["settings"], "combineRent": together}}))
                 rows = page.locator('section:has(h2:text("Biggest differences")) tbody tr').all_inner_texts()
-                biggest = {name: amount for name, _, amount in (row.split("\t") for row in rows)}
+                biggest = {name: amount.replace("\xa0", " ") for name, _, _, _, amount in (row.split("\t") for row in rows)}
                 self.assertEqual(len(biggest), 5)
                 self.assertEqual("Rent" in biggest, shown)
                 rent = [(amounts[-1], plan) for label, amounts, plan in samples.lines() if label.startswith(("4100-0001", "4100-0010"))]
                 if together:
-                    self.assertEqual(biggest["Gross Potential Rent"], f"Hurt by ${-sum(a - b for a, b in rent):,.0f}")
+                    self.assertEqual(biggest["Gross Potential Rent"], f"- ${-sum(a - b for a, b in rent):,.0f}")
                 self.go(page, "bva")
                 self.assertIn("Vacancy Loss" if together else "Potential Rent", page.inner_text('.strip div:has(dt:text("Largest variance"))'))
                 self.assertEqual(page.locator("#view .code:text-is('4100-0001')").count(), 1)  # the table keeps both accounts
@@ -724,8 +724,8 @@ class ReportPageTest(BrowserTest):
             return charts.map(c=>{ const box=put(document.createElement("div"),c); document.body.append(box); box.style.width="680px"; const svg=box.querySelector("svg"); if(!svg)return [box.textContent.trim()];
               const f=svg.getBoundingClientRect(), out=[...svg.querySelectorAll("text")].filter(t=>{ const r=t.getBoundingClientRect(); return r.top<f.top-2||r.bottom>f.bottom+2; }).length;
               return [/NaN|Infinity|undefined/.test(box.innerHTML),out,[...svg.querySelectorAll("text.val,text.hi")].map(t=>t.textContent)]; }); }""")
-        self.assertEqual(drawn[0], [False, 0, ["−$52K", "$91K"]])
-        self.assertEqual(drawn[1], [False, 0, ["−$9K", "−$8K", "−$1K"]])
+        self.assertEqual(drawn[0], [False, 0, ["-\xa0$52K", "$91K"]])
+        self.assertEqual(drawn[1], [False, 0, ["-\xa0$9K", "-\xa0$8K", "-\xa0$1K"]])
         self.assertEqual(drawn[2], [False, 0, []])
         self.assertEqual(drawn[3][:2], [False, 0])
         self.assertEqual(drawn[4], ["No figures yet."])
@@ -750,7 +750,7 @@ class ReportPageTest(BrowserTest):
         page = self.draft()
         self.open_note(page)
         column = lambda n: page.locator(f"#account tbody td:nth-child({n})").all_inner_texts()
-        amounts = lambda: [float(re.sub(r"[$,)]", "", t).replace("(", "-")) for t in column(4)]
+        amounts = lambda: [float(re.sub(r"[$,\s]", "", t)) for t in column(4)]
         sorts = "[...document.querySelectorAll('#account thead th')].map(th=>th.getAttribute('aria-sort'))"
         before = column(3)
         self.assertGreater(len(before), 2)
@@ -777,14 +777,14 @@ class ReportPageTest(BrowserTest):
         self.go(page, "bva")
         page.click("[data-do=expand]")
         page.locator('tr:has(.code:text-is("4100-0001")) .led').click()
-        self.assertEqual((page.inner_text("#account h2"), total()), ("Rent", "($900.00)"))
+        self.assertEqual((page.inner_text("#account h2"), total()), ("Rent", "-\xa0$900.00"))
         self.assertIn("shared by Gross Potential Rent and Rent", page.inner_text("#account .lab"))
         page.keyboard.press("Escape")
         self.go(page, "t12")
         page.locator('tr:has([data-note-cell="4100-0010"]) .led').click()
-        self.assertEqual((page.inner_text("#account h2"), total()), ("Gross Potential Rent", "($1,150.00)"))
+        self.assertEqual((page.inner_text("#account h2"), total()), ("Gross Potential Rent", "-\xa0$1,150.00"))
         page.click("#account th:nth-child(4) button")  # credits: the biggest first here too
-        self.assertEqual(page.locator("#account tbody td:nth-child(4)").all_inner_texts(), ["($900.00)", "($250.00)"])
+        self.assertEqual(page.locator("#account tbody td:nth-child(4)").all_inner_texts(), ["-\xa0$900.00", "-\xa0$250.00"])
 
     def test_the_note_is_locked_until_the_pen_is_clicked(self):
         self.answer(NOTES, Answer(body={"rev": "rev-1"}))
@@ -848,6 +848,7 @@ class ReportPageTest(BrowserTest):
                 with self.subTest(width=width, full=full):
                     box = page.locator("#tip").bounding_box()
                     self.assertEqual(len(page.inner_text("#tip").splitlines()), 4)  # the month and three figures, a line each
+                    self.assertEqual(page.inner_text("#tip strong"), "Sep 26")
                     self.assertLess(box["height"], 100)
                     self.assertLessEqual(box["x"] + box["width"], x)  # to the left of the pointer
                     self.assertGreaterEqual(box["x"], 0)
@@ -869,7 +870,126 @@ class ReportPageTest(BrowserTest):
             with self.subTest(tab=tab):
                 self.assertEqual(plain, [])
         self.go(page, "bva")
-        self.assertRegex(page.inner_text("#view"), r"\(\$[\d,]+\)")  # a negative one
+        self.assertRegex(page.inner_text("#view"), r"-\xa0\$[\d,]+")  # a negative one
+        self.assertNotRegex(page.inner_text("#view"), r"\(\$|−")
+
+    # ---- marking cells
+    def drag(self, page, start, end, **options):
+        a, b = start.bounding_box(), end.bounding_box()
+        page.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(b["x"] + b["width"] / 2 - 3, b["y"] + b["height"] / 2, steps=4)
+        page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        page.mouse.up()
+
+    def marked(self, page):
+        """name -> text, per kind of figure"""
+        return page.locator("#marks dl").evaluate_all("all=>all.map(dl=>Object.fromEntries([...dl.children].map(d=>[d.children[0].textContent,d.children[1].textContent])))")
+
+    def test_marked_cells_add_up(self):
+        page = self.draft()
+        self.go(page, "bva")
+        page.click("[data-do=expand]")
+        cell = lambda code, n: page.locator(f'#view tr:has(.code:text-is("{code}")) td').nth(n)
+        exact = lambda code, n: cell(code, n).evaluate("td=>+td.querySelector('data').value")
+        rows = ("6500-0020", "6500-0040", "6500-0150", "6500-0180")
+        cell(rows[1], 0).scroll_into_view_if_needed()
+        self.drag(page, cell(rows[0], 0), cell(rows[-1], 1))  # starts on a figure that opens a popup with a click
+        self.assertFalse(page.is_visible("#account"))
+        values = [exact(code, n) for code in rows for n in (0, 1)]
+        dollars = lambda v: ("-\xa0" if v < 0 else "") + f"${abs(v):,.2f}"
+        self.assertEqual(self.marked(page), [{"Sum": dollars(sum(values)), "Average": dollars(sum(values) / 8), "Count": "8"}])
+        self.assertEqual(page.locator("td.marked").count(), 8)
+        cell(rows[0], 1).click(modifiers=["Control"])  # takes one away
+        self.assertEqual(self.marked(page)[0]["Count"], "7")
+        cell(rows[0], 3).click(modifiers=["Control"])  # and adds one of another kind
+        self.assertEqual([m["Count"] for m in self.marked(page)], ["7", "1"])
+        self.assertTrue(self.marked(page)[1]["Sum"].endswith("%"))
+        cell(rows[0], 1).click()
+        self.assertFalse(page.is_visible("#marks"))  # one cell needs no sum
+        cell(rows[2], 1).click(modifiers=["Shift"])
+        self.assertEqual(self.marked(page)[0]["Sum"], dollars(sum(exact(code, 1) for code in rows[:3])))
+        page.keyboard.press("Escape")
+        self.assertEqual((page.is_visible("#marks"), page.locator("td.marked").count()), (False, 0))
+        self.drag(page, cell(rows[0], 1), cell(rows[1], 1))
+        self.go(page, "t12")
+        self.assertFalse(page.is_visible("#marks"))
+        self.go(page, "bva")
+        cell(rows[0], 0).locator("button").click()  # still opens with a plain click
+        self.assertTrue(page.is_visible("#account"))
+        lines = page.locator("#account tbody td:nth-child(4)")
+        self.drag(page, lines.first, lines.last)
+        self.assertEqual(self.marked(page), [{"Sum": "$1,610.00", "Average": "$536.67", "Count": "3"}])
+        self.assertTrue(page.locator("#account #marks").is_visible())
+        page.keyboard.press("Escape")
+        self.assertFalse(page.is_visible("#marks"))
+
+    def test_cells_are_marked_with_taps_on_a_phone(self):
+        page = self.draft({"width": 390})
+        self.go(page, "bva")
+        cells = page.locator("#view tr.sum td:has(data):not(:has(button))")
+        cells.first.scroll_into_view_if_needed()
+        for n in (0, 1):
+            cells.nth(n).evaluate("""td=>{ for(const [kind,type] of [[PointerEvent,'pointerdown'],[MouseEvent,'mousedown'],[MouseEvent,'mouseup'],[PointerEvent,'click']])
+                td.dispatchEvent(new kind(type,{bubbles:true,cancelable:true,pointerType:'touch'})); }""")
+        self.assertEqual(self.marked(page)[0]["Count"], "2")
+        page.click("#marks [data-do=clear-marks]")
+        self.assertFalse(page.is_visible("#marks"))
+
+    # ---- headings
+    def test_headings_stay_while_the_page_scrolls(self):
+        for width in (1440, 390):
+            page = self.draft({"width": width, "height": 700})
+            self.go(page, "t12")
+            page.click("[data-do=expand]")
+            self.assertEqual(page.locator(".frozen").count(), 0)
+            page.mouse.move(width / 2, 500)
+            page.mouse.wheel(0, 900)
+            page.wait_for_selector(".frozen table")
+            page.locator("#view .scroll").first.evaluate("el=>{ el.scrollLeft=120; }")
+            page.wait_for_function("document.querySelector('.frozen>div').scrollLeft===document.querySelector('#view .scroll').scrollLeft")
+            with self.subTest(width=width):
+                here = page.evaluate("""()=>{ const lefts=root=>[...document.querySelectorAll(root+' thead tr:last-child>*')].map(c=>Math.round(c.getBoundingClientRect().left)), f=document.querySelector('.frozen>div').getBoundingClientRect(),
+                    nav=document.querySelector('.nav').getBoundingClientRect(); return [lefts('.frozen'),lefts('#view .scroll[aria-label^=Trailing]'),f.top>=nav.bottom&&f.top<nav.bottom+12]; }""")
+                self.assertEqual(here[0], here[1])
+                self.assertTrue(here[2])
+                self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+            page.mouse.wheel(0, -5000)
+            page.wait_for_function("!document.querySelector('.frozen')")
+        page = self.draft({"height": 420})
+        self.go(page, "del")
+        page.mouse.move(700, 300)
+        page.mouse.wheel(0, 460)
+        page.wait_for_selector(".frozen table")
+        there, button = page.evaluate("scrollY"), page.locator(".frozen th:has-text('Unit') .sort").bounding_box()
+        page.mouse.click(button["x"] + 8, button["y"] + 15)  # sorts from there too, and the page stays where it is
+        self.assertEqual(page.evaluate("scrollY"), there)
+        self.assertEqual(page.get_attribute("#view .scroll th:has-text('Unit')", "aria-sort"), "ascending")
+        self.assertEqual(page.get_attribute(".frozen th:has-text('Unit')", "aria-sort"), "ascending")
+
+    def test_a_full_screen_chart_zooms(self):
+        page = self.draft()
+        self.go(page, "charts")
+        page.locator("[data-do=full]").first.click()
+        size = lambda: page.locator("dialog.full svg[role=img]").bounding_box()["width"]
+        shown = lambda: page.inner_text("#zoom-0")
+        fit = size()
+        self.assertEqual((shown(), page.is_disabled("#zoom--1")), ("100%", True))
+        page.click("#zoom-1")
+        page.click("#zoom-1")
+        self.assertEqual(shown(), "200%")
+        self.assertAlmostEqual(size(), fit * 2, delta=2)
+        middle = page.locator("dialog.full .plot").evaluate("el=>(el.scrollLeft+el.clientWidth/2)/el.scrollWidth")
+        self.assertAlmostEqual(middle, .5, delta=.02)
+        page.keyboard.press("-")
+        self.assertEqual(shown(), "150%")
+        page.keyboard.press("+")
+        page.click("#zoom-0")
+        self.assertEqual(shown(), "100%")
+        self.assertAlmostEqual(size(), fit, delta=1)
+        for _ in range(4):
+            page.click("#zoom-1")
+        self.assertEqual((shown(), page.is_disabled("#zoom-1"), page.evaluate("document.activeElement.id")), ("400%", True, "zoom-0"))
 
     # ---- delinquency
     def residents(self, page):

@@ -74,11 +74,11 @@ function openAccount(key,opener){
   if(account.editing&&!matchMedia("(hover:none)").matches)$("#note-text").focus(); else if(editable&&!account.editing)$("#note-edit").focus();
 }
 function closeAccount(giveBack=true){
-  if(!account)return; const {key,opener}=account; account=null; $("#account").remove();
+  if(!account)return; const {key,opener}=account; account=null; clearMarks(); $("#account").remove();
   if(giveBack)(opener&&opener.isConnected?opener:$$("[data-note-cell]").find(el=>el.dataset.noteCell===key)?.firstElementChild)?.focus();
 }
 function drawLines(){
-  const {lines,sort}=account; markSorted($("#account"),sort);
+  const {lines,sort}=account; markSorted($("#account"),sort); clearMarks();
   put($("#account tbody"),sortRows(lines,LINE_COLUMNS,sort).map(t=>h`<tr><td>${t.date}</td><td class="l">${t.vendor}</td><td class="l">${t.desc}</td><td>${money(t.net,true)}</td></tr>`));
 }
 /* Everything around the text field that changes while a note is typed and saved. The words in the field are left alone. */

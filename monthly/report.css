@@ -28,7 +28,7 @@ html.dark{
 /* ---------- page ---------- */
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 ::selection{background:var(--tint);color:var(--ink)}
-html{scroll-padding-top:72px}
+html{scroll-padding-top:130px}
 body{margin:0;min-height:100vh;background:var(--page);color:var(--ink2);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -57,7 +57,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 
 /* ---------- cards ---------- */
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0}
-.clip{overflow:hidden}
+.clip{overflow:clip}
 .top{display:flex;align-items:center;gap:14px;padding:16px 20px;flex-wrap:wrap}
 .top img{width:56px;height:44px;object-fit:contain}
 .dark .ll,html:not(.dark) .ld{display:none}
@@ -80,6 +80,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 
 /* ---------- buttons, inputs, chips ---------- */
 .acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.acts.tight{justify-content:flex-end;flex-wrap:nowrap;gap:6px}
 .btn{height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--line);background:var(--ctl);color:var(--ink2);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;text-decoration:none;transition:background-color .15s,border-color .15s}
 .btn:hover{background:var(--ctlh)}
 .btn:disabled{opacity:.55;cursor:default}
@@ -177,6 +178,23 @@ tr:has(+ .remark)>*{border-bottom-color:transparent}
 .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
 .rest .cut{max-width:none}
 
+/* the copy of the headings that stays below the navigation, with the page's color above it */
+.frozen{position:sticky;height:0;z-index:20}
+.frozen::before{content:"";position:absolute;inset:auto -1px 0;height:var(--above);background:var(--page)}
+.frozen>div{position:absolute;inset:0 0 auto;overflow:hidden;background:var(--card);border-top:1px solid var(--line);box-shadow:0 6px 12px -8px rgba(15,23,42,.35)}
+
+/* marked cells and what they come to */
+#view td:has(data),#account tbody td:has(data){cursor:cell}
+td.marked{background:color-mix(in srgb,var(--accent) 24%,var(--card))!important}
+.marks{position:fixed;inset:auto 0 0;z-index:40;background:var(--card);border-top:1px solid var(--line2);box-shadow:0 -6px 20px -8px rgba(15,23,42,.3)}
+dialog .marks{position:static;box-shadow:none}
+.marks>div{max-width:1600px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;justify-content:flex-end}
+.marks dl{display:flex;gap:4px 20px;margin:0;flex-wrap:wrap}
+.marks dl+dl{border-left:1px solid var(--line2);padding-left:28px}
+.marks dl>div{display:flex;gap:6px;align-items:baseline}
+.marks dt{font-size:12px;color:var(--ink3)}
+.marks dd{margin:0;font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+
 /* ---------- strip of figures ---------- */
 .strip{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));margin:0}
 .strip>div{padding:16px 18px;border-left:1px solid var(--line)}
@@ -203,7 +221,8 @@ tr:has(+ .remark)>*{border-bottom-color:transparent}
 .pop.form .notice .btn{width:auto;margin-top:0}
 .error{color:var(--bad)!important;font-size:13px;overflow-wrap:anywhere}
 .error:empty{display:none}
-dialog.account{width:860px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 48px);padding:0;box-shadow:var(--pop);overflow:hidden}
+/* hung from the top, so that the lines stay put when the bar of marked cells appears */
+dialog.account{width:860px;max-width:calc(100vw - 24px);margin-top:7dvh;max-height:calc(93dvh - 24px);padding:0;box-shadow:var(--pop);overflow:hidden}
 dialog.account[open]{display:flex;flex-direction:column}
 dialog.account::backdrop{background:rgba(15,23,42,.5)}
 .account .head{flex-wrap:nowrap;align-items:flex-start}
@@ -253,7 +272,7 @@ dialog.ask::backdrop{background:rgba(15,23,42,.5)}
 dialog.full{width:calc(100vw - 32px);height:calc(100vh - 32px);max-width:none;max-height:none;padding:0;box-shadow:var(--pop)}
 dialog.full[open]{display:flex;flex-direction:column}
 dialog.full::backdrop{background:rgba(15,23,42,.5)}
-dialog.full .plot{flex:1;min-height:0;display:grid;align-items:center}
+dialog.full .plot{flex:1;min-height:0;display:grid;align-items:safe center;overflow:auto}
 dialog.full .plot svg{max-height:100%}
 
 /* ---------- the report: charts ---------- */
