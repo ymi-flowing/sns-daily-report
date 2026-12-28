@@ -3,7 +3,7 @@
 const exportName=ending=>`${ctx.name.replace(/[^\w &-]+/g,"").trim()} - Report ${ctx.period||""}.${ending}`;
 
 /* ---------- Excel ---------- */
-const MONEY='#,##0;(#,##0);"-"', EXACT='#,##0.00;(#,##0.00);"-"', SHARE="0.00%", COUNT="0";
+const MONEY='$#,##0;"- $"#,##0;"-"', EXACT='$#,##0.00;"- $"#,##0.00;"-"', SHARE="0.00%", COUNT="0";
 /* A row whose numbers have another format than money: one format, or {column: format}. */
 const formatted=(format,...values)=>Object.assign(values,{format});
 function addSheet(XLSX,book,name,rows,widths,usual=MONEY){
@@ -14,7 +14,7 @@ function addSheet(XLSX,book,name,rows,widths,usual=MONEY){
 /* A note for Excel: a person's own words, or every group of ledger lines. */
 function fullNote(key){
   const own=ownNotes()[key]; if(own!=null)return own;
-  const ledger=ledgerOf(codesOf(key)); return ledger?glNote(ledger).groups.map(g=>`${g.desc}${g.count>1?` x ${g.count}`:""} (${usd(g.net)})`).join("; "):"";
+  const ledger=ledgerOf(codesOf(key)); return ledger?glNote(ledger).groups.map(noteLine).join("; "):"";
 }
 function buildWorkbook(XLSX){
   const {S,T,B,C,D,R,period,name,capexNames}=ctx, book=XLSX.utils.book_new(), notes=`Notes (${longMonth(period)})`;
@@ -91,11 +91,11 @@ async function exportExcel(){
 
 /* ---------- PDF: every tab as pictures on US Letter pages, landscape ---------- */
 const PAGE={margin:28,head:30,foot:18,width:1160};
-/* A tab in the hidden frame, with every group open and nothing to click. As wide as its widest table. */
+/* A tab in the hidden frame, with every group open and nothing to click. Wide enough for every table, also where two cards share the width. */
 function drawPdfTab(doc,tab){
   const box=doc.createElement("div"); box.className="wrap"; put(box,VIEWS[tab](ctx)); doc.body.replaceChildren(box);
   for(const tr of $$("tbody tr",box))tr.hidden=tr.classList.contains("none");
-  box.style.width=PAGE.width+"px"; box.style.width=Math.max(PAGE.width,...$$("table",box).map(t=>t.offsetWidth+2))+"px";
+  box.style.width=PAGE.width+"px"; box.style.width=PAGE.width+Math.max(0,...$$("table",box).map(t=>(t.offsetWidth-t.parentElement.clientWidth)*(t.closest(".two")?2:1)))+"px";
   // A chart becomes a picture of its own, without the page's styles, so every shape carries its own look.
   for(const chart of $$("svg",box)){ const {width,height}=chart.getBoundingClientRect(); chart.setAttribute("width",width); chart.setAttribute("height",height);
     for(const el of $$("*",chart)){ const look=doc.defaultView.getComputedStyle(el); for(const k of ["fill","stroke","strokeWidth","strokeLinejoin","fontFamily","fontSize","fontWeight","paintOrder"])el.style[k]=look[k]; } }

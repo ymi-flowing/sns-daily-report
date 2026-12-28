@@ -99,15 +99,15 @@ class SetupTest(SiteTest):
         rows = {row[0]: row[1:] for row in self.rows(page, ".by-property")}
         accounts = [f"{code}{name}" for code, name, _ in samples.CAPEX_BUDGET]
         self.assertEqual(list(rows), [*accounts, "Total accounts", "Project A", "Project B", "Total with projects"])
-        self.assertEqual(rows["1750-0030Appliances"][:3], ["22,000", "5,000", "–"])
-        self.assertEqual(rows["1750-0010Carpet Replacement"][:2], ["24,000", "–"])
+        self.assertEqual(rows["1750-0030Appliances"][:3], ["$22,000", "$5,000", "–"])
+        self.assertEqual(rows["1750-0010Carpet Replacement"][:2], ["$24,000", "–"])
         total = sum(v for _, _, v in samples.CAPEX_BUDGET) - 15000
         self.assertEqual([rows[r][:3] for r in ("Total accounts", "Project A", "Total with projects")],
-                         [[f"{total:,}", "5,000", "–"], ["30,000", "–", "–"], [f"{total + 42000:,}", "5,000", "–"]])
+                         [[f"${total:,}", "$5,000", "–"], ["$30,000", "–", "–"], [f"${total + 42000:,}", "$5,000", "–"]])
         grey = page.locator(".by-property tr.mut th").all_inner_texts()
         self.assertEqual([re.sub(r"\s+", " ", t).strip() for t in grey], ["1750-0190Roof Repairs"])
         page.select_option("#budget-year", other)
-        self.assertEqual({row[0]: row[1:4] for row in self.rows(page, ".by-property")}, {"1750-0030": ["–", "700", "–"], "Total accounts": ["–", "700", "–"], "Total with projects": ["–", "700", "–"]})
+        self.assertEqual({row[0]: row[1:4] for row in self.rows(page, ".by-property")}, {"1750-0030": ["–", "$700", "–"], "Total accounts": ["–", "$700", "–"], "Total with projects": ["–", "$700", "–"]})
         self.assertIn(f"CapEx budget {other}", self.text(page, "#setup table.big thead"))
 
     def test_no_files_yet_and_storage_down(self):

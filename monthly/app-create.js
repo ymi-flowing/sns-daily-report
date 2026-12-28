@@ -62,7 +62,7 @@ function monthRow(row){
   const more=earlier.length>0||status==="failed"||finalVersion&&status!=="final", isOpen=more&&create.open.has(code);
   const start=text=>h`<button type="button" class="btn sm" id="start-${code}" data-do="pick" data-code="${code}" aria-label="${text} ${what}" ${isLocked()?h`disabled`:""}>${text}</button>`;
   return h`<tr>${propertyCells(code)}<td class="l">${statusChip(status)}</td>
-      <td class="l mut">${more&&time?h`<button type="button" class="tg" id="earlier-${code}" data-do="earlier" data-code="${code}" aria-expanded="${isOpen}" title="Earlier runs">${time}<span class="unseen">, earlier runs</span>${icon("right")}</button>`:time}</td>
+      <td class="l mut">${more&&time?h`<button type="button" class="tg" id="earlier-${code}" data-do="earlier" data-code="${code}" aria-expanded="${isOpen}" data-hint="Earlier runs">${time}<span class="unseen">, earlier runs</span>${icon("right")}</button>`:time}</td>
       <td>${status==="none"?start("Create"):status==="failed"?start("Run again"):status==="running"?"":reportButtons(status==="final"?finalAddress(code,create.month,finalVersion):draftAddress(runId),what,code)}</td></tr>
     ${isOpen?earlierRows(row,what):""}`;
 }

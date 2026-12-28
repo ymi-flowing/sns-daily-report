@@ -54,7 +54,7 @@ class ExportTest(BrowserTest):
             self.assertAlmostEqual(t12["NET INCOME"][13].value, lines["NET INCOME"][-1], places=2)
             self.assertEqual(t12["HVAC Supplies/Repairs"][15].value, "=1+1 is a note")
             self.assertEqual(t12["HVAC Supplies/Repairs"][15].data_type, "s")
-            self.assertIn("Carpet Cleaning x 3 ($360)", t12["Carpet Cleaning"][15].value)
+            self.assertIn("3 x Carpet Cleaning = $360", t12["Carpet Cleaning"][15].value)
             residents = [r for r in wb["Delinquency"].iter_rows(values_only=True) if r[2] and str(r[2]).startswith("Example Resident")]
             self.assertEqual(len(residents), len(samples.RESIDENTS))
             self.assertIn(SNAPSHOT, wb["Delinquency"]["A5"].value)
@@ -86,7 +86,7 @@ class ExportTest(BrowserTest):
     def test_pdf_holds_whole_tables_with_every_row(self):
         """Looks at what is photographed for the PDF, with a stand-in for the library that takes the pictures."""
         page = self.open_served(self.html, width=390, init="""window.shots=[]; window.html2canvas=async(el,o)=>{ const box=el.getBoundingClientRect();
-            shots.push({cut:[...el.querySelectorAll("table")].filter(t=>t.getBoundingClientRect().right>box.right+1).length, hidden:[...el.querySelectorAll("tr[hidden]:not(.none)")].length,
+            shots.push({cut:[...el.querySelectorAll("table")].filter(t=>t.getBoundingClientRect().right>t.parentElement.getBoundingClientRect().right+1).length, hidden:[...el.querySelectorAll("tr[hidden]:not(.none)")].length,
               accounts:el.querySelectorAll("tr.acc").length, remarks:[...el.querySelectorAll("tr.remark")].map(r=>r.innerText.trim()), notes:[...el.querySelectorAll(".note span:first-child")].filter(n=>n.scrollWidth>n.clientWidth).length});
             const c=document.createElement("canvas"); c.width=box.width*o.scale; c.height=box.height*o.scale; return c; };""")
         self.export(page, "Report (PDF)")

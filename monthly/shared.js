@@ -27,21 +27,24 @@ const ICONS={
   alert:"M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z",
   down:"M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 11l5 5 5-5M12 4v12", check:"M5 13l4 4L19 7", moon:"M20.354 15.354A9 9 0 018.646 3.646 9 9 0 1020.354 15.354z",
   right:"M9 6l6 6-6 6", open:"M6 9l6 6 6-6", back:"M15 18l-6-6 6-6", find:"M21 21l-5-5m2-6a8 8 0 11-16 0 8 8 0 0116 0z",
-  full:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", close:"M6 6l12 12M18 6L6 18",
+  full:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", close:"M6 6l12 12M18 6L6 18", plus:"M12 5v14M5 12h14", minus:"M5 12h14",
   lock:"M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z",
+  pen:"M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4",
   file:"M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h6l6 6v10a2 2 0 01-2 2z"};
 const icon=name=>h`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 /* ---------- formatting ---------- */
 const WHOLE=new Intl.NumberFormat("en-US",{maximumFractionDigits:0}), CENTS=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const missing=v=>v==null||!isFinite(v);
-/* In tables: negatives in parentheses, a short dash for zero. */
-function money(v,cents){ if(missing(v))return "—"; const a=Math.abs(v); if(a<0.005)return "–"; const s=(cents?CENTS:WHOLE).format(a); return v<0?`(${s})`:s; }
-function usd(v,cents){ if(missing(v))return "—"; const s=(cents?CENTS:WHOLE).format(Math.abs(v)); return (v<0&&/[1-9]/.test(s)?"−$":"$")+s; }
-const signedUsd=v=>v<0?usd(v):"+"+usd(v);
-function pct(v,digits=1){ if(missing(v))return "—"; const s=(Math.abs(v)*100).toFixed(digits); return (v<0&&/[1-9]/.test(s)?"−":"")+s+"%"; }
+const MINUS="-\u00a0";   // "- $100", never broken over two lines
+const amount=(v,text)=>(v<0&&/[1-9]/.test(text)?MINUS:"")+"$"+text;
+/* In tables: a short dash for zero. The exact value goes along, for the sum of marked cells. */
+function money(v,cents){ if(missing(v))return "—"; return h`<data value="${v}">${Math.abs(v)<0.005?"–":amount(v,(cents?CENTS:WHOLE).format(Math.abs(v)))}</data>`; }
+function usd(v,cents){ return missing(v)?"—":amount(v,(cents?CENTS:WHOLE).format(Math.abs(v))); }
+const signedUsd=v=>v<0?usd(v):"+\u00a0"+usd(v);
+function pct(v,digits=1){ if(missing(v))return "—"; const s=(Math.abs(v)*100).toFixed(digits); return (v<0&&/[1-9]/.test(s)?"-":"")+s+"%"; }
 /* For charts: $237K, $1.2M */
-function kilo(v){ const a=Math.abs(v), s=a>=1e6?(a/1e6).toFixed(a>=1e7?0:1)+"M":a>=1e3?(a/1e3).toFixed(0)+"K":String(Math.round(a)); return (v<0?"−$":"$")+s; }
+function kilo(v){ const a=Math.abs(v), s=a>=1e6?(a/1e6).toFixed(a>=1e7?0:1)+"M":a>=1e3?(a/1e3).toFixed(0)+"K":String(Math.round(a)); return amount(v,s); }
 const onlyMonth=m=>FULL_MON[+m.slice(5)-1].replace(/^./,c=>c.toUpperCase());   // "2026-09" -> "September"
 const longMonth=m=>`${onlyMonth(m)} ${m.slice(0,4)}`;
 const shortMonth=m=>`${MON[+m.slice(5)-1]} ${m.slice(2,4)}`;
@@ -55,6 +58,47 @@ const section=(title,sub,body,tools)=>h`<section class="card clip"><div class="h
 const scroller=(label,table)=>h`<div class="scroll" tabindex="0" role="region" aria-label="${label}">${table}</div>`;
 const col=(text,cls="")=>h`<th scope="col" class="${cls}">${text}</th>`;
 const cell=(text,cls="")=>h`<td class="${cls}">${text}</td>`;
+/* A list to choose from. options: [value, text]. label: read out where no visible label stands next to it. The button only lets a long name end in dots. */
+const select=(id,options,value,label)=>h`<span class="sel"><select id="${id}" ${label?h`aria-label="${label}"`:""}><button><selectedcontent></selectedcontent></button>${options.map(([v,t])=>h`<option value="${v}" ${String(v)===String(value)?h`selected`:""}>${t}</option>`)}</select>${icon("open")}</span>`;
+/* A table that scrolls sideways cannot keep its own headings at the top of the page. While they are out of sight,
+   a copy of them stands below the navigation, as wide as the table and scrolled along with it. */
+const UNDER_NAV=10;
+function freezeHeads(){
+  const nav=$(".nav"), top=nav?nav.offsetHeight+8+UNDER_NAV:0;
+  for(const box of $$(".scroll")){
+    const head=$("thead",box), old=box.previousElementSibling?.matches(".frozen")?box.previousElementSibling:null; if(!head||box.closest("dialog"))continue;
+    const table=box.firstElementChild, at=table.getBoundingClientRect();
+    if(!at.height||at.top>=top||at.bottom<top+head.offsetHeight+30){ old?.remove(); continue; }
+    const widths=[...head.rows[head.rows.length-1].cells].map(c=>c.getBoundingClientRect().width), key=widths.join(); let copy=old;
+    if(!copy||copy.key!==key){
+      copy=document.createElement("div"); copy.className="frozen"; copy.key=key; copy.setAttribute("aria-hidden","true"); copy.style.top=top+"px"; copy.style.setProperty("--above",top+"px");
+      const inner=document.createElement("div"), twin=table.cloneNode(false), columns=document.createElement("colgroup"); twin.removeAttribute("id"); twin.style.cssText=`table-layout:fixed;width:${at.width}px`;
+      for(const w of widths){ const c=document.createElement("col"); c.style.width=w+"px"; columns.append(c); }
+      twin.append(columns,head.cloneNode(true)); for(const b of $$("button",twin))b.tabIndex=-1;
+      inner.append(twin); copy.append(inner); old?.remove(); box.before(copy);
+    }
+    copy.firstElementChild.scrollLeft=box.scrollLeft;
+  }
+}
+addEventListener("scroll",freezeHeads,{passive:true,capture:true}); addEventListener("resize",freezeHeads);
+/* The short label of a button that is only a picture, from data-hint: below it, or above it at the bottom of the screen.
+   Shows after a moment under the mouse, and at once with the keyboard. */
+let hintOver=null, hintLater=0, tabbed=false;   // tabbed: the focus moves because of the Tab key, not because something was closed
+function showHint(el){
+  if(!el.isConnected)return; let box=$("#hint"); if(!box){ box=document.createElement("div"); box.id="hint"; box.popover="manual"; box.setAttribute("aria-hidden","true"); document.body.append(box); }
+  hideHint(); box.textContent=el.dataset.hint; box.showPopover();
+  const at=el.getBoundingClientRect(), wide=box.offsetWidth, tall=box.offsetHeight;
+  box.style.left=Math.max(8,Math.min(at.left+(at.width-wide)/2,innerWidth-wide-8))+"px"; box.style.top=(at.bottom+8+tall+8<=innerHeight?at.bottom+8:at.top-tall-8)+"px";
+}
+function hideHint(){ clearTimeout(hintLater); const box=$("#hint"); if(box&&box.matches(":popover-open"))box.hidePopover(); }
+document.addEventListener("pointerover",e=>{
+  const el=e.pointerType==="touch"?null:e.target.closest("[data-hint]"); if(el===hintOver)return;
+  hideHint(); hintOver=el; if(el)hintLater=setTimeout(showHint,350,el);
+});
+document.documentElement.addEventListener("pointerleave",()=>{ hintOver=null; hideHint(); });
+document.addEventListener("keydown",e=>{ tabbed=e.key==="Tab"; },true);
+document.addEventListener("focusin",e=>{ const el=e.target.closest("[data-hint]"); if(el&&tabbed)showHint(el); });
+for(const kind of ["pointerdown","keydown","focusout","scroll"])document.addEventListener(kind,hideHint,{passive:true,capture:true});
 /* The message box of the page; its Close button runs the action "hush". */
 function say(text,bad){ const box=$("#message"); box.hidden=!text; box.classList.toggle("bad",!!bad); put(box,h`${bad?icon("alert"):""}<div class="grow">${text}</div><button type="button" class="link" data-do="hush">Close</button>`); }
 

@@ -27,10 +27,10 @@
     <button type="button" data-do="go" data-to="setup"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4"/></svg>Setup</button>
   </div></nav>
   <header class="card top">
-    <a class="btn sq" id="back" href="#setup" aria-label="Back to Setup" title="Back to Setup" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
-    <a class="home" href="/" title="Back to the Daily Report"><img class="ll" src="/monthly/templates/logo-light.png" alt="SNS Daily Report"><img class="ld" src="/monthly/templates/logo-dark.png" alt="SNS Daily Report"></a>
+    <a class="btn sq" id="back" href="#setup" aria-label="Back to Setup" data-hint="Back to Setup" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <a class="home" href="/" aria-label="Back to the Daily Report" data-hint="Back to the Daily Report"><img class="ll" src="/monthly/templates/logo-light.png" alt="SNS Daily Report"><img class="ld" src="/monthly/templates/logo-dark.png" alt="SNS Daily Report"></a>
     <div class="grow"><h1 id="title" tabindex="-1"></h1><p class="meta" id="meta" hidden></p></div>
-    <div class="acts"><button type="button" class="btn sq" id="theme" data-do="theme" aria-label="Switch light or dark" title="Light or dark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.354 15.354A9 9 0 018.646 3.646 9 9 0 1020.354 15.354z"/></svg></button></div>
+    <div class="acts"><button type="button" class="btn sq" id="theme" data-do="theme" aria-label="Switch light or dark" data-hint="Light or dark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.354 15.354A9 9 0 018.646 3.646 9 9 0 1020.354 15.354z"/></svg></button></div>
   </header>
   <div class="card notice" id="message" role="status" hidden></div>
   <main class="stack" id="view"></main>

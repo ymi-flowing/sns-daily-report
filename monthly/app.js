@@ -11,18 +11,17 @@ const app={properties:[],view:null,property:null,signedOut:false};
 const nameOf=code=>app.properties.find(p=>p.code===code)?.name||code;
 
 /* ---------- pieces ---------- */
-/* Draws only what changed: a refresh every few seconds must not move the focus, scroll a table back or restart the progress bar. */
+/* Draws only what changed: a refresh every few seconds must not move the focus, scroll a table back or restart the progress bar.
+   While a list is open, the focus is on one of its options. */
 function redraw(el,markup){
   const text=asHtml(markup); if(el.drawn===text)return;
-  const focused=el.contains(document.activeElement)&&document.activeElement.id, scrolled=$$(".scroll",el).map(s=>s.scrollLeft);
+  const at=document.activeElement, focused=el.contains(at)&&(at.closest("select")||at).id, scrolled=$$(".scroll",el).map(s=>s.scrollLeft);
   el.drawn=text; el.innerHTML=text;
   $$(".scroll",el).forEach((s,i)=>{ s.scrollLeft=scrolled[i]||0; });
   if(focused)document.getElementById(focused)?.focus({preventScroll:true});
 }
 /* For screen readers. The same words are said once. */
 function announce(text){ if($("#live").textContent!==text)$("#live").textContent=text; }
-/* options: [value, text]. label: read out where no visible label stands next to it. */
-const select=(id,options,value,label)=>h`<span class="sel"><select id="${id}" ${label?h`aria-label="${label}"`:""}>${options.map(([v,t])=>h`<option value="${v}" ${String(v)===String(value)?h`selected`:""}>${t}</option>`)}</select>${icon("open")}</span>`;
 const regionChip=region=>h`<span class="chip r-${region.split(".")[0]}">${region}</span>`;
 const propertyCells=code=>{ const p=app.properties.find(x=>x.code===code); return h`<th scope="row" class="key">${p.name}</th><td class="l">${regionChip(p.region)}</td>`; };
 const tryAgain=(message,action)=>h`<div class="empty" role="alert"><p>${sentence(message)}</p><button type="button" class="btn" id="try-again" data-do="${action}">Try again</button></div>`;
@@ -43,7 +42,7 @@ const draftAddress=run=>`/api/monthly_report?run=${encodeURIComponent(run)}`;
 const finalAddress=(code,month,version)=>`/api/monthly_report?final=${encodeURI(`${code}/${month}/${version}`)}`;
 /* key: tells the buttons of a table apart. */
 const openButton=(address,what,key)=>h`<a class="btn sm" id="open-${key}" data-do="open" href="${address}" aria-label="Open ${what}">Open</a>`;
-const reportButtons=(address,what,key)=>h`<span class="acts tight"><button type="button" class="btn sm sq" id="get-${key}" data-do="download" data-address="${address}" data-name="${what}" aria-label="Download ${what}" title="Download">${icon("down")}</button>${openButton(address,what,key)}</span>`;
+const reportButtons=(address,what,key)=>h`<span class="acts tight"><button type="button" class="btn sm sq" id="get-${key}" data-do="download" data-address="${address}" data-name="${what}" aria-label="Download ${what}" data-hint="Download">${icon("down")}</button>${openButton(address,what,key)}</span>`;
 Object.assign(ACTIONS,{
   /* The link does the rest. An error comes back as a page of its own, with the way back here. */
   open(el,e){ if(!(e.ctrlKey||e.metaKey||e.shiftKey))el.textContent="Opening"; },

@@ -1,13 +1,14 @@
 /* Notes: the ledger note by default, a person's own words instead of it, and the ledger lines behind both.
-   The side panel shows one account. Typed text that is not saved yet lives in `typed` until it is. */
+   A popup shows one account. Typed text that is not saved yet lives in `typed` until it is. */
 
 /* The rent line sits inside Gross Potential Rent, so both accounts share one note and one list of ledger lines. */
 const rentTogether=()=>ctx.S.combineRent&&!!data.t12&&data.t12.data.lines.some(l=>l.key==="4100-0001");
 const noteKey=code=>code==="4100-0001"&&rentTogether()?"4100-0010":code;
 const codesOf=key=>key==="4100-0010"&&rentTogether()?["4100-0010","4100-0001"]:[key];
+/* The ledger lines of these accounts, with the signs of the report. */
 function ledgerOf(codes){
-  const all=data.gl?codes.map(c=>data.gl.data.accounts[c]).filter(Boolean):[];
-  return all.length?{txns:all.flatMap(a=>a.txns),net:sum(all.map(a=>a.net))}:null;
+  const all=data.gl?codes.filter(c=>data.gl.data.accounts[c]).map(c=>[data.gl.data.accounts[c],ledgerSign(c)]):[];
+  return all.length?{txns:all.flatMap(([a,sign])=>a.txns.map(t=>({...t,net:t.net*sign}))),net:sum(all.map(([a,sign])=>a.net*sign))}:null;
 }
 /* People's own notes for the month on screen, by account. */
 function ownNotes(){ if(REPORT)return REPORT.notes; const all=ctx.S.notes=ctx.S.notes||{}; return all[ctx.period]=all[ctx.period]||{}; }
@@ -28,72 +29,93 @@ const noteCell=key=>h`<td class="l" data-note-cell="${key}">${noteButton(key)}</
 function noteButton(key){
   const {own,text,lines}=noteOf(key), waiting=unsaved().get(key);
   if(!text&&!waiting&&!lines.length)return canEdit()?h`<button type="button" class="note add" data-do="note" data-key="${key}">Add note</button>`:"";
-  return h`<button type="button" class="note" data-do="note" data-key="${key}"><span>${text||(lines.length?"Entries net to $0":"")}</span>${waiting?h` <span class="chip bad">${NOTE_STATES[waiting.state]}</span>`:own!=null?h` <span class="chip off">Edited</span>`:""}</button>`;
+  return h`<button type="button" class="note" data-do="note" data-key="${key}"><span>${noteWords(text||(lines.length?"Entries net to $0":""))}</span>${waiting?h` <span class="chip bad">${NOTE_STATES[waiting.state]}</span>`:own!=null?h` <span class="chip off">Edited</span>`:""}</button>`;
 }
-/* The report month's figure of an account. With ledger lines behind it, they show on hover and open with a click. */
+/* The report month's figure of an account. With ledger lines behind it, the note shows on hover and the lines open with a click. */
 function ledgerValue(key,value,codes=codesOf(key)){
   const ledger=ledgerOf(codes), month=ledger&&reportMonth("gl",data.gl.data);
   return ledger&&ledger.txns.length&&(!month||month===ctx.period)?h`<button type="button" class="led" data-do="note" data-key="${noteKey(key)}" data-ledger="${codes.join(",")}">${money(value)}</button>`:money(value);
 }
-const ledgerRow=t=>h`<tr><td>${t.date.slice(0,5)}</td><td class="l">${[t.vendor,t.desc].filter(Boolean).join(", ")}</td><td>${money(t.net,true)}</td></tr>`;
-function ledgerTip(codes){
-  const {txns,net}=ledgerOf(codes), more=txns.length-12;
-  return h`<strong>General Ledger</strong><table><tbody>${txns.slice(0,12).map(ledgerRow)}${more>0?h`<tr><td></td><td class="l">and ${plural(more,"more line")}</td><td></td></tr>`:""}<tr><td></td><td class="l"><strong>Together</strong></td><td><strong>${money(net,true)}</strong></td></tr></tbody></table>`;
-}
+/* A note as it is shown. The line that says how many more there are is quieter than the rest. */
+const noteWords=text=>text.split("\n").map((line,i)=>h`${i?"\n":""}${/^\+\d+ more$/.test(line)?h`<span class="left-out">${line}</span>`:line}`);
+/* On hover: the note as it is in the report. */
+const noteTip=key=>{ const {text,lines}=noteOf(key); return text||(lines.length?"Entries net to $0":"No note"); };
 function accountTitle(key){
   const lines=["t12","bv","cfs"].filter(k=>data[k]).flatMap(k=>data[k].data.lines), line=lines.find(l=>l.key===key);
   return line?(line.code?line.name:statementName(line)):ctx.capexNames[key]||key;
 }
 
-/* ---------- side panel ---------- */
-let side=null;   // {key, opener}
-const sideKey=()=>side&&side.key;
-function openNote(key,opener){
-  closeSide(false);
-  side={key,opener}; const note=noteOf(key), waiting=unsaved().get(key), editable=canEdit(), code=/^cf:/.test(key)?"":key;
+/* ---------- one account in a popup: its note, and the ledger lines behind the figure ---------- */
+let account=null;   // {key, opener, lines, sort: {by, down}, editing}; the note is locked until its pen is clicked
+const openKey=()=>account&&account.key;
+const LINE_COLUMNS={date:["Date","",t=>byDate(t.date)],vendor:["Vendor","l",t=>t.vendor],desc:["Description","l",t=>t.desc],net:["Amount","",t=>t.net]};
+function openAccount(key,opener){
+  closeAccount(false);
+  // two accounts can share a note, but a figure in the tables is of one of them
+  const shared=codesOf(key), codes=opener?.dataset.ledger?.split(",")||shared, shown=codes.length===1?codes[0]:key, ledger=ledgerOf(codes), lines=ledger?ledger.txns:[], editable=canEdit();
+  const waiting=unsaved().get(key), note=noteOf(key);
+  account={key,opener,lines,sort:null,editing:editable&&(!!waiting||!!opener?.classList.contains("add"))};
   const why=()=>page.finalizing?"The report is being saved as final.":REPORT.version?"This report is final, so notes can't be changed.":"Notes can only be changed in Monthly Reports.";
-  const panel=document.createElement("aside"); panel.id="side"; panel.className="side"; panel.tabIndex=-1; panel.setAttribute("role","dialog"); panel.setAttribute("aria-labelledby","side-title");
-  put(panel,h`<div class="acts" style="flex-wrap:nowrap;align-items:flex-start;margin:0"><div class="grow"><h2 id="side-title">${accountTitle(key)}</h2><p class="mut">${[code,longMonth(ctx.period)].filter(Boolean).join(", ")}</p></div>
-      <button type="button" class="btn sm sq" data-do="close-side" aria-label="Close" title="Close">${icon("close")}</button></div>
-    <label class="lab" for="note-text">Note in the report</label><textarea id="note-text" ${editable?"":h`readonly`}></textarea>
-    ${editable?h`<div class="acts"><button type="button" class="btn sm pri" id="note-save" data-do="save-note">Save note</button><span class="status" id="note-status" role="status"></span>
-        <button type="button" class="link" id="note-retry" data-do="save-note">Retry</button><button type="button" class="link" id="note-undo" data-do="undo-note">Undo my change</button>
-        <button type="button" class="link" id="note-ledger" data-do="ledger-note">Use the General Ledger note</button></div>
-      <p class="error" id="note-error"></p><div class="notice warn" id="note-clash" role="alert" hidden></div><div class="notice info" id="note-outdated" hidden>${outdatedNotice()}</div>`:h`<p class="mut" style="margin-top:8px">${why()}</p>`}
-    ${note.lines.length?h`<h3>General Ledger lines</h3><table><thead><tr>${col("Date")}${col("Vendor","l")}${col("Description","l")}${col("Amount")}</tr></thead>
-      <tbody>${note.lines.map(t=>h`<tr><td>${t.date}</td><td class="l">${t.vendor}</td><td class="l">${t.desc}</td><td>${money(t.net,true)}</td></tr>`)}</tbody></table>`:""}`);
-  document.body.append(panel);
-  const field=$("#note-text"); field.value=waiting?waiting.text:note.text; field.placeholder=note.fromLedger||(editable?"Write a note":"No note");
-  drawNoteState();
-  (editable&&!matchMedia("(hover:none)").matches?field:panel).focus();
+  const box=document.createElement("dialog"); box.id="account"; box.className="card account"; box.setAttribute("aria-labelledby","account-title");
+  put(box,h`<div class="head"><div class="grow"><h2 id="account-title">${accountTitle(shown)}</h2><p class="mut">${[/^cf:/.test(shown)?"":shown,longMonth(ctx.period)].filter(Boolean).join(", ")}</p></div>
+      <button type="button" class="btn sm sq" data-do="close-account" aria-label="Close" data-hint="Close">${icon("close")}</button></div>
+    <div class="write"><label class="lab" for="note-text" id="note-label">Note in the report${shared.length>1?`, shared by ${shared.map(accountTitle).join(" and ")}`:""}</label>
+      <div class="lock-box"><textarea id="note-text"></textarea><div class="shown" id="note-shown" role="group" aria-labelledby="note-label"></div>${editable?h`<button type="button" class="btn sm sq" id="note-edit" data-do="edit-note" aria-label="Edit the note" data-hint="Edit the note">${icon("pen")}</button>`:""}</div>
+      ${editable?h`<div class="acts"><button type="button" class="btn sm pri" id="note-save" data-do="save-note">Save note</button><span class="status" id="note-status" role="status"></span>
+          <button type="button" class="link" id="note-retry" data-do="save-note">Retry</button><button type="button" class="link" id="note-undo" data-do="undo-note">Cancel</button>
+          <button type="button" class="link" id="note-ledger" data-do="ledger-note">Use the General Ledger note</button></div>
+        <p class="error" id="note-error"></p><div class="notice warn" id="note-clash" role="alert" hidden></div><div class="notice info" id="note-outdated" hidden>${outdatedNotice()}</div>`:h`<p class="mut">${why()}</p>`}</div>
+    ${lines.length?h`<div class="lines" tabindex="0" role="region" aria-label="General Ledger lines"><table><thead><tr>${sortHeads(LINE_COLUMNS,"sort")}</tr></thead>
+      <tbody></tbody><tfoot><tr><td class="l" colspan="3">${plural(lines.length,"General Ledger line")}</td><td>${money(ledger.net,true)}</td></tr></tfoot></table></div>`:""}`);
+  let pressed=null; box.addEventListener("mousedown",e=>{ pressed=e.target; });   // selecting text may end beside the popup
+  box.addEventListener("click",e=>{ if(e.target===box&&pressed===box)closeAccount(); });
+  // with Escape: told a moment later, when the browser has given the focus back unless the button was drawn anew
+  box.addEventListener("close",()=>{ if($("#account")===box)closeAccount(document.activeElement===document.body); });
+  document.body.append(box); if(lines.length)drawLines();
+  $("#note-text").value=waiting?waiting.text:note.text;
+  drawNoteState(); box.showModal();
+  if(account.editing&&!matchMedia("(hover:none)").matches)$("#note-text").focus(); else if(editable&&!account.editing)$("#note-edit").focus();
 }
-function closeSide(giveBack=true){
-  if(!side)return; const {key,opener}=side, panel=$("#side"), hadFocus=panel.contains(document.activeElement); side=null; panel.remove();
-  if(giveBack&&hadFocus)(opener&&opener.isConnected?opener:$$("[data-note-cell]").find(el=>el.dataset.noteCell===key)?.firstElementChild)?.focus();
+function closeAccount(giveBack=true){
+  if(!account)return; const {key,opener}=account; account=null; clearMarks(); $("#account").remove();
+  if(giveBack)(opener&&opener.isConnected?opener:$$("[data-note-cell]").find(el=>el.dataset.noteCell===key)?.firstElementChild)?.focus();
 }
-/* Everything around the text field that changes while a note is typed and saved. The field itself is left alone. */
+function drawLines(){
+  const {lines,sort}=account; markSorted($("#account"),sort); clearMarks();
+  put($("#account tbody"),sortRows(lines,LINE_COLUMNS,sort).map(t=>h`<tr><td>${t.date}</td><td class="l">${t.vendor}</td><td class="l">${t.desc}</td><td>${money(t.net,true)}</td></tr>`));
+}
+/* Everything around the text field that changes while a note is typed and saved. The words in the field are left alone. */
 function drawNoteState(saved){
-  if(!side||!$("#note-save"))return;
-  const waiting=unsaved().get(side.key), state=waiting&&waiting.state, note=noteOf(side.key);
+  if(!account)return;
+  const {key,editing}=account, field=$("#note-text"), note=noteOf(key), waiting=unsaved().get(key), state=waiting&&waiting.state;
+  field.readOnly=field.hidden=!editing; field.placeholder=note.fromLedger||"Write a note"; $("#note-shown").hidden=editing; if(!editing)put($("#note-shown"),noteWords(noteTip(key)));
+  if(!$("#note-save"))return;
+  $("#note-edit").hidden=editing; $("#note-edit").disabled=page.finalizing;
   $("#note-status").textContent=waiting?(state==="typed"?"":state==="failed"?"Not saved.":NOTE_STATES[state]):saved?"Saved":"";
-  $("#note-save").hidden=state==="clash"; $("#note-save").disabled=page.finalizing;
-  $("#note-retry").hidden=state!=="failed"; $("#note-undo").hidden=!["typed","failed"].includes(state);
-  $("#note-ledger").hidden=note.own==null||!note.fromLedger||!!waiting;
+  $("#note-save").hidden=!editing||state==="clash"; $("#note-save").disabled=page.finalizing;
+  $("#note-retry").hidden=state!=="failed"; $("#note-undo").hidden=!editing||["saving","clash"].includes(state);
+  $("#note-ledger").hidden=!editing||note.own==null||!note.fromLedger||!!waiting;
   $("#note-outdated").hidden=!page.outdated;
   $("#note-error").textContent=(state==="failed"&&waiting.error)||"";
   const clash=$("#note-clash"); if(clash.hidden===(state==="clash")){ clash.hidden=state!=="clash";
     if(state==="clash")put(clash,h`<div><strong>${waiting.error}</strong><p>Their note, saved now:</p><blockquote>${waiting.theirs||"(no note)"}</blockquote><p>Yours is still in the field above.</p>
       <div class="acts"><button type="button" class="btn sm" data-do="keep-note" data-keep="mine">Keep mine</button><button type="button" class="btn sm" data-do="keep-note" data-keep="theirs">Keep theirs</button></div></div>`); }
 }
+/* Back to the stored words. */
+function lockNote(saved){
+  const wasHere=$("#account .write").contains(document.activeElement);
+  account.editing=false; $("#note-text").value=noteOf(account.key).text; drawNoteState(saved);
+  if(wasHere)$("#note-edit").focus();
+}
 function noteChanged(key,saved){
   for(const el of $$("[data-note-cell]"))if(el.dataset.noteCell===key)put(el,noteButton(key));
-  if(sideKey()===key){ if(saved)$("#note-text").value=noteOf(key).text; drawNoteState(saved); }
+  if(openKey()===key)saved?lockNote(true):drawNoteState();
   drawFinalState();
   const question=$("#question-text"); if(question)question.textContent=unsavedText(question.dataset.only);
 }
 document.addEventListener("input",e=>{
-  if(e.target.id!=="note-text"||!side)return;
-  const {key}=side, note=noteOf(key), notes=unsaved(), waiting=notes.get(key), text=e.target.value;
+  if(e.target.id!=="note-text"||!account)return;
+  const {key}=account, note=noteOf(key), notes=unsaved(), waiting=notes.get(key), text=e.target.value;
   if(waiting&&["saving","clash"].includes(waiting.state))waiting.text=text;   // sent text is compared when the answer comes
   else if(text.trim()===note.text||(!text.trim()&&note.own==null))notes.delete(key);
   else notes.set(key,{text,state:"typed",was:waiting&&waiting.was});
@@ -161,10 +183,12 @@ const leave=go=>()=>{ page.leaving=true; go(); };
 addEventListener("beforeunload",e=>{ if(anyUnsaved()&&!page.leaving)e.preventDefault(); });
 addEventListener("pageshow",()=>{ page.leaving=false; });   // also when the browser brings this page back
 Object.assign(ACTIONS,{
-  note(el){ closeMenus(); openNote(el.dataset.key,el); },
-  "close-side":()=>closeSide(),
-  "save-note":()=>saveNote(sideKey(),$("#note-text").value,unsaved().get(sideKey())?.was),
-  "undo-note"(){ const key=sideKey(); unsaved().delete(key); $("#note-text").value=noteOf(key).text; noteChanged(key); $("#note-text").focus(); },
-  "ledger-note"(){ $("#note-text").focus(); saveNote(sideKey(),""); },
-  "keep-note"(el){ const {text,theirs}=unsaved().get(sideKey()), keep=el.dataset.keep==="mine"?text:theirs; $("#note-text").value=keep; $("#note-text").focus(); saveNote(sideKey(),keep,theirs); },
+  note(el){ closeMenus(); hideTip(); openAccount(el.dataset.key,el); },
+  "close-account":()=>closeAccount(),
+  sort({dataset:{by}}){ account.sort=nextSort(account.sort,by,by==="net"); drawLines(); $("#account .lines").scrollTop=0; },
+  "edit-note"(){ account.editing=true; drawNoteState(); const field=$("#note-text"); field.focus(); field.setSelectionRange(field.value.length,field.value.length); },
+  "save-note":()=>saveNote(openKey(),$("#note-text").value,unsaved().get(openKey())?.was),
+  "undo-note"(){ const key=openKey(); unsaved().delete(key); lockNote(); noteChanged(key); },
+  "ledger-note"(){ $("#note-text").focus(); saveNote(openKey(),""); },
+  "keep-note"(el){ const {text,theirs}=unsaved().get(openKey()), keep=el.dataset.keep==="mine"?text:theirs; $("#note-text").value=keep; $("#note-text").focus(); saveNote(openKey(),keep,theirs); },
 });

@@ -438,6 +438,66 @@ class CreateTest(PageTest):
         page.wait_for_selector("#run .now:has-text('Download')")
         self.assertEqual(page.locator("#run .error").count(), 0)
 
+    def test_the_lists_open_in_the_look_of_the_other_pages(self):
+        page = self.open()
+        box = "s=>{ const c=getComputedStyle(s), p=getComputedStyle(s,'::picker(select)'); return {open:s.matches(':open'),field:[c.borderRadius,c.borderTopWidth,c.fontSize,c.fontWeight,c.color],list:[p.borderRadius,p.padding,p.scrollbarWidth,p.scrollbarColor,p.maxHeight.split('px')[0]]}; }"
+        seen = page.eval_on_selector("#month", box)
+        self.assertEqual(seen["field"], ["12px", "2px", "13px", "500", "rgb(51, 65, 85)"])
+        self.assertFalse(page.is_visible("#month option >> nth=3"))
+        page.click("#month")
+        self.assertTrue(page.eval_on_selector("#month", box)["open"])
+        option = page.locator("#month option").nth(3)
+        self.assertTrue(option.is_visible())
+        self.assertEqual(option.evaluate("o=>[getComputedStyle(o).padding,getComputedStyle(o).borderRadius,getComputedStyle(o).fontSize]"), ["7px 10px", "8px", "13px"])
+        # 25 months do not fit: the list scrolls by itself, with the thin scroll bar
+        self.assertEqual(page.eval_on_selector("#month", box)["list"][:4], ["12px", "8px", "thin", "rgb(203, 213, 225) rgba(0, 0, 0, 0)"])
+        self.assertLess(option.evaluate("o=>o.getBoundingClientRect().height"), 40)
+        chosen = option.get_attribute("value")
+        option.click()
+        page.wait_for_selector(f"#month-card h2:has-text('{long(chosen)}')")
+        self.assertEqual((page.input_value("#month"), page.eval_on_selector("#month", box)["open"]), (chosen, False))
+
+    def test_a_long_name_ends_before_the_arrow(self):
+        page = self.open("#history", "#f-property", width=390)
+        page.select_option("#f-property", "EAST")
+        shown, arrow, field = page.evaluate("""[...document.querySelectorAll('#f-property selectedcontent, .sel:has(#f-property) svg, #f-property')].sort((a,b)=>['SELECTEDCONTENT','svg','SELECT'].indexOf(a.tagName)-['SELECTEDCONTENT','svg','SELECT'].indexOf(b.tagName))
+            .map(e=>({text:e.textContent,left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right,cut:e.scrollWidth>e.clientWidth}))""")
+        self.assertEqual((shown["text"], shown["cut"]), (NAMES["EAST"], True))
+        self.assertLessEqual(shown["right"], arrow["left"])
+        self.assertLess(arrow["right"], field["right"])
+
+    def test_the_lists_open_downward_unless_there_is_no_room(self):
+        where = "s=>s.querySelector('option').getBoundingClientRect().top>s.getBoundingClientRect().bottom"
+        for height, below in ((760, True), (420, False)):
+            page = self.open(height=height, width=1100)
+            page.click("#month")
+            self.assertEqual(page.eval_on_selector("#month", where), below, height)
+
+    def test_buttons_have_our_own_hover_label(self):
+        self.draft("TV")
+        page = self.open()
+        self.assertEqual(page.locator("[title]").count(), 0)
+        page.locator("#month-card [data-do=download]").hover()
+        page.wait_for_selector("#hint:has-text('Download')")
+        page.hover("#theme")
+        page.wait_for_selector("#hint:has-text('Light or dark')")
+        page.hover("h1")
+        self.assertFalse(page.is_visible("#hint"))
+
+    def test_the_lists_work_with_the_keyboard(self):
+        page = self.open()
+        page.focus("#property")
+        page.keyboard.press("Enter")
+        self.assertTrue(page.eval_on_selector("#property", "s=>s.matches(':open')"))
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Escape")
+        self.assertEqual((page.input_value("#property"), page.eval_on_selector("#property", "s=>s.matches(':open')")), ("49thStr", False))
+        page.keyboard.press("Enter")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        self.assertEqual((page.input_value("#property"), page.evaluate("document.activeElement.id")), ("TV", "property"))
+
+
 
 FIGURES = {"noi": 120500, "net_income": -3200, "occupancy": 0.913, "delinquency": 8000}
 
@@ -456,12 +516,12 @@ class HistoryTest(PageTest):
         self.assertEqual(self.text(page, "h1"), "Report History")
         self.assertEqual(self.text(page, "#finals h2"), "Final reports 4")
         rows = self.shown(page)
-        self.assertEqual(rows[0], (NAMES["TV"], "Orlando", "November 2026", "$120,500", "−$3,200", "91.3%", "$8,000", f"Oct 17, {EVIL} 2 versions", "Open"))
+        self.assertEqual(rows[0], (NAMES["TV"], "Orlando", "November 2026", "$120,500", "- $3,200", "91.3%", "$8,000", f"Oct 17, {EVIL} 2 versions", "Open"))
         self.assertEqual([(r[0], r[2]) for r in rows[1:]], [(NAMES["SJ"], "November 2026"), (NAMES["TV"], "October 2026"), (NAMES["TV"], "November 2025")])
         self.assertEqual(rows[1][3:7], ("—",) * 4)
         self.assertEqual(page.locator("#view img").count(), 0)
         page.click("text=2 versions")
-        self.assertEqual(self.shown(page)[1], ("Version 1", "", "November 2026", "$99,000", "−$3,200", "91.3%", "$8,000", "Oct 17, Tali", "Open"))
+        self.assertEqual(self.shown(page)[1], ("Version 1", "", "November 2026", "$99,000", "- $3,200", "91.3%", "$8,000", "Oct 17, Tali", "Open"))
         self.assertIn("final=TV/2026-11/v1", page.locator("#finals tr.older a").get_attribute("href"))
         self.assertEqual(page.evaluate("document.activeElement.textContent"), "2 versions")
 

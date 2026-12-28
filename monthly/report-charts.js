@@ -25,24 +25,28 @@ function bar(x,width,zero,end,fill){
 }
 const valueLabel=(x,y,v,text,cls)=>h`<text class="${cls}" x="${x}" y="${v<0?y+14:y-6}" text-anchor="middle">${text}</text>`;
 
-function barChart({name,labels,values,show=kilo,exact=usd,under=[]}){
+const average=values=>{ const all=known(values); return all.length?sum(all)/all.length:null; };
+const averageLine=(v,y,f)=>missing(v)?"":h`<line class="avg" x1="${PLOT.side}" x2="${f.width-PLOT.side}" y1="${y(v)}" y2="${y(v)}" stroke="var(--c3)" stroke-width="1.6" stroke-dasharray="0.1 4.5" stroke-linecap="round" opacity=".85"/>`;
+/* mean: draws the average as a dotted line behind the bars. */
+function barChart({name,labels,values,show=kilo,exact=usd,under=[],mean}){
   const f=plotFrame(labels,under), y=zeroScale(values,f.bottom), width=Math.min(24,f.step*.6), last=labels.length-1;
-  return svg(name,f,f.lines,values.map((v,i)=>missing(v)?"":h`${bar(f.mid(i)-width/2,width,y(0),y(v),i===last?"--c1":"--c1soft")}${valueLabel(f.mid(i),y(v),v,show(v),i===last?"hi":"val")}`),
+  return svg(name,f,f.lines,mean?averageLine(average(values),y,f):"",values.map((v,i)=>missing(v)?"":bar(f.mid(i)-width/2,width,y(0),y(v),i===last?"--c1":"--c1soft")),
+    values.map((v,i)=>missing(v)?"":valueLabel(f.mid(i),y(v),v,show(v),(mean?"pt ":"")+(i===last?"hi":"val"))),
     f.names,f.hits(i=>`${name} ${exact(values[i])}`));
 }
 /* budget: one value per month. The same value all year is written once, otherwise under each month. */
-function lineChart({name,labels,values,budget=[],under=[],show=pct}){
+function lineChart({name,labels,values,budget=[],under=[],show=pct,mean}){
   const all=known([...values,...budget]); if(!all.length)return h`<p class="empty">No figures yet.</p>`;
   const steady=budgetIsSteady(budget), rows=known(budget).length&&!steady?[["Budget",budget.map(v=>missing(v)?"":show(v))],...under]:under;
   const f=plotFrame(labels,rows), room=(Math.max(...all)-Math.min(...all)||.01)*.25, high=Math.max(...all)+room, low=Math.min(...all)-room;
   const y=v=>PLOT.top+(f.bottom-PLOT.top)*(high-v)/(high-low), last=labels.length-1;
-  const dashes=budget.map((v,i)=>missing(v)?"":h`<line x1="${f.mid(i)-f.step/2}" x2="${f.mid(i)+f.step/2}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ink3)" stroke-width="1.5" stroke-dasharray="6 4"/>`);
+  const dashes=budget.map((v,i)=>missing(v)?"":h`<line x1="${f.mid(i)-f.step/2}" x2="${f.mid(i)+f.step/2}" y1="${y(v)}" y2="${y(v)}" stroke="var(--good)" stroke-width="1" stroke-dasharray="6 4"/>`);
   const segments=[]; values.forEach((v,i)=>{ if(missing(v))return; if(!i||missing(values[i-1]))segments.push([]); segments.at(-1).push(`${f.mid(i)},${y(v)}`); });
   const point=(v,i)=>{ if(missing(v))return "";
     const before=values[i-1], after=values[i+1], falls=before>v&&after<v, climbs=before<v&&after>v, dip=!(before<v)&&!(after<v)&&(before>v||after>v);
     return h`<circle cx="${f.mid(i)}" cy="${y(v)}" r="${i===last?5:4}" fill="var(--c1)" stroke="var(--card)" stroke-width="2"/>
       <text class="pt ${i===last?"hi":"val"}" x="${f.mid(i)+(falls?13:climbs?-13:0)}" y="${y(v)+(dip?19:-10)}" text-anchor="middle">${show(v)}</text>`; };
-  return svg(name,f,f.lines,dashes,steady?h`<text class="pt" x="${PLOT.side}" y="${y(budget[0])-7}">Budget ${show(budget[0])}</text>`:"",
+  return svg(name,f,f.lines,mean?averageLine(average(values),y,f):"",dashes,steady?h`<text class="pt" x="${PLOT.side}" y="${y(budget[0])-7}">Budget ${show(budget[0])}</text>`:"",
     segments.map(s=>h`<polyline points="${s.join(" ")}" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="round"/>`),values.map(point),f.names,
     f.hits(i=>[`${name} ${show(values[i])}`,steady&&`Budget ${show(budget[i])}`]));
 }
@@ -72,16 +76,34 @@ function funnelChart(steps){
 
 /* ---------- cards ---------- */
 const legend=items=>h`<div class="leg">${items.map(([name,color,cls])=>h`<span><i class="${cls||""}" style="${cls?"border-color":"background"}:var(${color})"></i>${name}</span>`)}</div>`;
-const chartCard=(title,sub,chart,{marks=[],wide}={})=>h`<section class="card chart ${wide?"wide":""}"><div class="head"><h2 class="grow">${title}${sub?h` <span>${sub}</span>`:""}</h2>${marks.length?legend(marks):""}
-  <button type="button" class="btn sm sq" data-do="full" aria-label="${title}, full screen" title="Full screen">${icon("full")}</button></div><div class="plot">${chart}</div></section>`;
+/* foot: [name, average] for the line below the chart. */
+const chartCard=(title,sub,chart,{marks=[],wide,foot=[]}={})=>h`<section class="card chart ${wide?"wide":""}"><div class="head"><h2 class="grow">${title}${sub?h` <span>${sub}</span>`:""}</h2>${marks.length?legend(marks):""}
+  <button type="button" class="btn sm sq" data-do="full" aria-label="${title}, full screen" data-hint="Full screen">${icon("full")}</button></div><div class="plot">${chart}</div>${foot.length?h`<p class="foot">Average by month: ${foot.map(([what,v],i)=>h`${i?", ":""}${what?`${what} `:""}<strong>${v}</strong>`)}</p>`:""}</section>`;
 function openFullScreen(card){
   const dialog=document.createElement("dialog"); dialog.className=`card full ${card.classList.contains("wide")?"wide":""}`; dialog.setAttribute("aria-label",$("h2",card).textContent);
   dialog.append(...[...card.children].map(c=>c.cloneNode(true)));
-  const close=$("[data-do=full]",dialog); close.dataset.do="full-close"; close.setAttribute("aria-label","Close full screen"); close.title="Close"; put(close,icon("close"));
+  const close=$("[data-do=full]",dialog); close.dataset.do="full-close"; close.setAttribute("aria-label","Close full screen"); close.dataset.hint="Close"; put(close,icon("close"));
+  const zoom=document.createElement("span"); zoom.className="acts tight"; zoom.id="zoom"; close.before(zoom); drawZoom(zoom,1);
+  dialog.addEventListener("wheel",e=>{ if(!e.ctrlKey)return; e.preventDefault(); zoomChart(dialog,e.deltaY<0?1:-1,e.clientX); },{passive:false});   // also a pinch on a touch pad
+  dialog.addEventListener("keydown",e=>{ const by={"+":1,"=":1,"-":-1,"0":0}[e.key]; if(by!=null&&!e.ctrlKey&&!e.metaKey)zoomChart(dialog,by); });
   dialog.addEventListener("close",()=>dialog.remove());
   document.body.append(dialog); dialog.showModal();
 }
 ACTIONS["full-close"]=el=>el.closest("dialog").close();
+const ZOOMS=[1,1.5,2,3,4];
+function drawZoom(box,now){
+  const button=(by,name,face,off)=>h`<button type="button" class="btn sm ${by?"sq":""}" id="zoom-${by}" data-do="zoom" data-by="${by}" aria-label="${name}" data-hint="${name}" ${off?h`disabled`:""}>${face}</button>`;
+  const had=box.contains(document.activeElement)&&document.activeElement.id; put(box,h`${button(-1,"Zoom out",icon("minus"),now===ZOOMS[0])}${button(0,"Fit to the screen",`${now*100}%`)}${button(1,"Zoom in",icon("plus"),now===ZOOMS.at(-1))}`);
+  if(had){ const again=document.getElementById(had); (again.disabled?$("#zoom-0"):again).focus(); }
+}
+/* by: a step in or out, 0 for all of the chart. What is at x, or else in the middle, stays where it is. */
+function zoomChart(dialog,by,x){
+  const plot=$(".plot",dialog), chart=$("svg",plot), now=+dialog.dataset.zoom||1, next=by?ZOOMS[Math.max(0,Math.min(ZOOMS.length-1,ZOOMS.indexOf(now)+by))]:1; if(next===now)return;
+  const box=plot.getBoundingClientRect(), at=x==null?box.width/2:x-box.left, there=(plot.scrollLeft+at)/plot.scrollWidth, width=chart.getBoundingClientRect().width/now*next; hideTip();
+  dialog.dataset.zoom=next; chart.style.cssText=next>1?`width:${width}px;min-width:${width}px;max-height:none`:""; drawZoom($("#zoom"),next);
+  plot.scrollLeft=there*plot.scrollWidth-at; plot.scrollTop=(plot.scrollHeight-plot.clientHeight)/2;
+}
+ACTIONS.zoom=el=>zoomChart(el.closest("dialog"),+el.dataset.by);
 
 /* The budget occupancy: from the leasing figures, and for the report month otherwise from the Budget Variance. */
 function budgetOccupancy({S,T,B}){
@@ -90,8 +112,8 @@ function budgetOccupancy({S,T,B}){
     const income=B&&B.L["4100-9999"], vacancy=B&&B.L["4200-0010"];
     return i===T.months.length-1&&income&&vacancy&&income.month.budget?1+vacancy.month.budget/income.month.budget:null; });
 }
-const occupancyChart=all=>lineChart({name:"Occupancy",labels:all.T.months.map(shortMonth),values:all.T.byMonth.map(m=>m.occupancy),budget:budgetOccupancy(all)});
-function occupancyLegend(all){ const budget=budgetOccupancy(all); return {marks:known(budget).length&&!budgetIsSteady(budget)?[["Budget, below each month","--ink3","dash"]]:[]}; }
+const occupancyChart=(all,mean)=>lineChart({name:"Occupancy",mean,labels:all.T.months.map(shortMonth),values:all.T.byMonth.map(m=>m.occupancy),budget:budgetOccupancy(all)});
+function occupancyLegend(all){ const budget=budgetOccupancy(all); return {marks:known(budget).length&&!budgetIsSteady(budget)?[["Budget","--good","dash"]]:[]}; }
 
 /* ---------- Charts tab ---------- */
 function viewCharts({S,T,B,C}){
@@ -99,11 +121,12 @@ function viewCharts({S,T,B,C}){
   const labels=T.months.map(shortMonth), row=k=>T.row(k), leasing=S.leasing||{}, of=f=>T.months.map(m=>{ const v=(leasing.months||{})[m]; return v&&v[f]!=null?v[f]:null; });
   const prospects=of("prospects"), signed=of("signed"), applicants=of("applicants"), renewals=of("renewals"), notices=of("ntv");
   const some=values=>values.some(v=>v!=null), where=REPORT?"Setup":"Files", series=[["Income",row("TOTAL INCOME"),"--c1"],["Expense",row("TOTAL EXPENSE"),"--c2"],["NOI",row("NET OPERATING INCOME"),"--c3"]];
-  const out=[chartCard("Income, expense and NOI","by month",groupChart({name:"Income, expense and NOI",labels,series}),{wide:true,marks:series.map(([n,,c])=>[n,c])}),
-    chartCard("Economic occupancy","against budget",occupancyChart({S,T,B}),occupancyLegend({S,T,B})),
-    chartCard("Vacancy loss","with % of rental income",barChart({name:"Vacancy loss",labels,values:row("4200-0010").map(v=>-v),under:[["Of rental income",T.byMonth.map(m=>pct(m.vacancy))]]})),
-    chartCard("Expense ratio",S.units?"expenses ÷ income, with yearly cost per unit below":"expenses ÷ income",lineChart({name:"Expense ratio",labels,values:T.byMonth.map(m=>m.opex),under:S.units?[["Per unit a year",row("TOTAL EXPENSE").map(v=>usd(v/S.units*12))]]:[]})),
-    S.equity?chartCard("Return on equity",`net income × 12, on ${usd(S.equity)}, with net income below`,barChart({name:"Return",labels,values:T.byMonth.map(m=>m.roe),show:v=>pct(v),exact:v=>pct(v,2),under:[["Net income",row("NET INCOME").map(kilo)]]}))
+  const line=["Average","--c3","thin"], vacancy=row("4200-0010").map(v=>-v), mean=(values,show)=>[["",show(average(values))]], {marks}=occupancyLegend({S,T,B}), ratio=f=>T.byMonth.map(m=>m[f]);
+  const out=[chartCard("Income, expense and NOI","by month",groupChart({name:"Income, expense and NOI",labels,series}),{wide:true,marks:series.map(([n,,c])=>[n,c]),foot:series.map(([n,values])=>[n,usd(average(values))])}),
+    chartCard("Economic occupancy","against budget",occupancyChart({S,T,B},true),{marks:[...marks,line],foot:mean(ratio("occupancy"),v=>pct(v))}),
+    chartCard("Vacancy loss","with % of rental income",barChart({name:"Vacancy loss",mean:true,labels,values:vacancy,under:[["Of rental income",T.byMonth.map(m=>pct(m.vacancy))]]}),{marks:[line],foot:[["",usd(average(vacancy))],["or",`${pct(average(ratio("vacancy")))} of rental income`]]}),
+    chartCard("Expense ratio",S.units?"expenses ÷ income, with yearly cost per unit below":"expenses ÷ income",lineChart({name:"Expense ratio",mean:true,labels,values:T.byMonth.map(m=>m.opex),under:S.units?[["Per unit a year",row("TOTAL EXPENSE").map(v=>usd(v/S.units*12))]]:[]}),{marks:[line],foot:mean(ratio("opex"),v=>pct(v))}),
+    S.equity?chartCard("Return on equity",`net income × 12, on ${usd(S.equity)}, with net income below`,barChart({name:"Return",mean:true,labels,values:T.byMonth.map(m=>m.roe),show:v=>pct(v),exact:v=>pct(v,2),under:[["Net income",row("NET INCOME").map(kilo)]]}),{marks:[line],foot:mean(ratio("roe"),v=>pct(v,2))})
       :h`<section class="card empty"><h2>Return on equity</h2><p>Enter the equity in ${where} to see this chart.</p></section>`];
   if(some(prospects)){
     const at=prospects.findLastIndex(v=>v!=null), p=prospects[at], a=applicants[at], s=signed[at], share=(x,y,of,digits=1)=>x!=null&&y?`${pct(x/y,digits)} of ${of}`:"";

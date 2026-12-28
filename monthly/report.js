@@ -1,7 +1,7 @@
 /* The report page: frame, formatting and the five tabs with tables.
    build_report.py puts engine.js, shared.js (what the Monthly page uses too), this file and the other
    report-*.js files into the report, in that order.
-   Charts are in report-charts.js, notes in report-notes.js, everything that talks to the app in
+   Charts are in report-charts.js, notes in report-notes.js, marked cells in report-marks.js, column widths in report-widths.js, everything that talks to the app in
    report-server.js, Excel and PDF in report-export.js, the stand-alone page in report-files.js. */
 
 /* The Delinquency is a snapshot of the day ResMan printed it, often later than the report's month. Without that line, the month it names. */
@@ -23,7 +23,8 @@ const KINDS={
 let REPORT=null, SERVED=false, appSettings=null;
 const data={t12:null,bv:null,cfs:null,dq:null,gl:null,capex:null};   // per report: {data, file, sheet}
 /* outdated: someone else changed the report since this page was opened, so what is stored is not what is shown. */
-const page={tab:"summary",open:new Set(),finalizing:false,outdated:false,leaving:false};
+/* residents: what is chosen above the delinquency table: {status, owed, late: sets of values, sort} */
+const page={tab:"summary",open:new Set(),residents:{},finalizing:false,outdated:false,leaving:false};
 let ctx=null;
 
 const canEdit=()=>!page.finalizing&&(REPORT?SERVED&&REPORT.mode==="draft":!!ctx);
@@ -91,7 +92,7 @@ function drawFrame(){
   put($("#meta"),h`<span>${facts}</span>${statusChip()}`);
   const back=$("#back"); back.hidden=!(REPORT&&SERVED); put(back,icon("back")); back.href="/monthly.html#"+(REPORT&&REPORT.version?"history":"create");
   put($("#actions"),h`${REPORT?"":switcher()}${ctx?downloadMenu():""}${REPORT&&canEdit()?finalMenu():""}
-    <button type="button" class="btn sq" id="theme" data-do="theme" aria-label="Switch light or dark" title="Light or dark">${icon("moon")}</button>`);
+    <button type="button" class="btn sq" id="theme" data-do="theme" aria-label="Switch light or dark" data-hint="Light or dark">${icon("moon")}</button>`);
   if(!REPORT)say(files.example?"This is a made-up example. Add your own files in the Files tab.":"");
   const list=ctx?warnings():[]; $("#warnings").hidden=!list.length;
   put($("#warnings"),h`${icon("alert")}<ul>${list.map(w=>h`<li>${w}</li>`)}</ul>`);
@@ -101,15 +102,17 @@ const VIEWS={summary:viewSummary,t12:viewT12,bva:viewBudget,cash:viewCash,del:vi
 const EMPTY=()=>h`<section class="card empty"><h2>No reports yet</h2><p>Add your ResMan files to see the report.</p><button type="button" class="btn" data-do="tab" data-tab="files">Go to Files</button></section>`;
 function drawView(){
   for(const b of $$("#tabs button"))b.dataset.tab===page.tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
-  hideTip();
+  hideTip(); $("dialog.table")?.back();
   put($("#view"),ctx||page.tab==="files"?VIEWS[page.tab](ctx):EMPTY());
+  addGrips();
   for(const card of $$("#view .card"))showRows(card);
+  freezeHeads();
   if(page.tab==="files")filesDrawn();
 }
 function render(){ ctx=compute(); drawFrame(); drawView(); }
 function selectTab(tab){
   if(!tabList().some(([key])=>key===tab))return;
-  page.tab=tab; closeSide(); drawView(); scrollTo(0,0); keepTab(tab);
+  page.tab=tab; closeAccount(); drawView(); scrollTo(0,0); keepTab(tab);
   $(`#tabs [data-tab="${tab}"]`).scrollIntoView({block:"nearest",inline:"nearest"});
 }
 /* The address remembers the tab, so a reload comes back to it. */
@@ -123,6 +126,16 @@ const cells=values=>values.map(v=>cell(money(v)));
 const separator=columns=>h`<tr class="sep"><td colspan="${columns}"></td></tr>`;
 const search=what=>h`<label class="search">${icon("find")}<input type="search" placeholder="${what}" aria-label="${what}"></label>`;
 const nothingFound=(columns,what)=>h`<tr class="none" hidden><th scope="row" colspan="${columns}">No ${what} matches.</th></tr>`;
+/* Tables that sort by a click on a heading. columns: key -> [name, class, what a row is sorted by]; sort: {by, down} or nothing yet. */
+const inOrder=new Intl.Collator("en",{numeric:true,sensitivity:"base"}).compare;
+const byDate=text=>String(text??"").replace(/^(..).(..).(.{4})$/,"$3$1$2");
+const sortHeads=(columns,action)=>Object.entries(columns).map(([by,[name,cls]])=>h`<th scope="col" class="${cls}"><button type="button" class="sort" data-do="${action}" data-by="${by}">${name}${icon("open")}</button></th>`);
+const nextSort=(sort,by,down=false)=>({by,down:sort&&sort.by===by?!sort.down:down});
+function sortRows(rows,columns,sort){
+  if(!sort)return rows; const of=columns[sort.by][2], way=sort.down?-1:1;
+  return [...rows].sort((a,b)=>{ const x=of(a), y=of(b); return typeof x==="number"&&typeof y==="number"?way*(x-y):!x-!y||way*inOrder(x,y); });   // empty ones last
+}
+function markSorted(box,sort){ for(const button of $$(".sort",box))sort&&sort.by===button.dataset.by?button.parentElement.setAttribute("aria-sort",sort.down?"descending":"ascending"):button.parentElement.removeAttribute("aria-sort"); }
 const accountName=l=>h`<span class="code">${l.code}</span>${l.name}`;
 const source=(...reports)=>h`<p class="foot">From ${reports.filter(Boolean).map((r,i)=>`${i?" and ":""}${r.file}${r.sheet?`, tab ${r.sheet}`:""}`)}. ${reports[0].data.basis||reports[0].data.asOf}</p>`;
 const usedBar=(share,over=share>1)=>h`<span class="bar"><i class="${over?"over":""}" style="width:${Math.max(0,Math.min(100,(share||0)*100)).toFixed(0)}%"></i></span>${pct(share,0)}`;
@@ -153,8 +166,21 @@ function groupedRows(lines,{columns,row,figures,blank=()=>cell("")}){
   return h`${out}${nothingFound(columns,"account")}`;
 }
 const accountTools=()=>h`${search("Find an account")}<button type="button" class="btn sm" data-do="expand">Expand all</button>`;
+/* A table over the whole screen: the card itself moves into a box there and back again, so everything in it keeps working. */
+const fullTool=h`<button type="button" class="btn sm sq" data-do="full-table" aria-label="Full screen" data-hint="Full screen">${icon("full")}</button>`;
+function fullTable(button){
+  const open=button.closest("dialog"); if(open){ open.back(); return; }
+  const card=button.closest(".card"), place=document.createElement("div"), box=document.createElement("dialog"), scroll=$(".scroll",card), sideways=scroll.scrollLeft;
+  const face=(name,picture)=>{ button.setAttribute("aria-label",name); button.dataset.hint=name; put(button,icon(picture)); };
+  clearMarks(); $(".frozen",card)?.remove(); place.style.height=card.offsetHeight+"px"; card.before(place);
+  box.className="card full table"; box.setAttribute("aria-label",$("h2",card).textContent); box.append(card); document.body.append(box); face("Close full screen","close"); box.showModal(); scroll.scrollLeft=sideways; button.focus();
+  box.back=()=>{ if(!box.isConnected)return; const at=scroll.scrollLeft; clearMarks(); hideTip(); face("Full screen","full"); if(place.isConnected)place.replaceWith(card); box.remove(); if(card.isConnected){ scroll.scrollLeft=at; button.focus({preventScroll:true}); freezeHeads(); } };
+  box.addEventListener("cancel",e=>{ e.preventDefault(); box.back(); }); box.addEventListener("close",box.back);   // Escape: at once, so that the page is never seen without its table
+}
 /* Shows the rows that belong on screen: those of open groups, or those that match the search. */
 function showRows(card){
+  clearMarks();
+  if($("#residents",card)){ drawResidents(); return; }
   const box=$(".search input",card), rows=$$("tbody tr",card); if(!rows.length)return;
   const q=box?box.value.trim().toLowerCase():"", found=new Set(); let hits=0;
   for(const tr of rows)if(tr.classList.contains("acc")){ const hit=!q||tr.textContent.toLowerCase().includes(q); if(hit){ hits++; found.add(tr.dataset.in); }
@@ -162,6 +188,7 @@ function showRows(card){
   for(const tr of rows)if(!tr.classList.contains("acc")){ const toggle=$(".tg",tr); if(tr.classList.contains("none")){ tr.hidden=!q||hits>0; continue; }
     tr.hidden=!!q&&!(toggle&&found.has(toggle.dataset.key)); if(toggle)toggle.setAttribute("aria-expanded",!!q||isOpen(toggle.dataset.key)); }
   const all=$("[data-do=expand]",card); if(all){ const open=$$(".tg",card).every(b=>isOpen(b.dataset.key)); all.textContent=open?"Collapse all":"Expand all"; all.setAttribute("aria-expanded",open); }
+  freezeHeads();
 }
 
 /* ---------- Summary ---------- */
@@ -173,7 +200,7 @@ function viewSummary({S,T,B,C,D,R,period}){
   const moved=before&&!missing(now.occupancy)&&!missing(before.occupancy)?now.occupancy-before.occupancy:null;
   const total=C&&C.has?C.total:null, yearly=total&&(total.ya||total.yb), used=total&&(total.ya?total.pctYA:total.pctY);
   const figures=strip([
-    ["Economic occupancy",pct(now.occupancy),moved==null?"":`${moved<0?"−":"+"}${Math.abs(moved*100).toFixed(2)} pts from ${onlyMonth(T.months.at(-2))}`,moved<0?"neg":"pos",`Vacancy ${pct(now.vacancy,2)}`],
+    ["Economic occupancy",pct(now.occupancy),moved==null?"":`${moved<0?"-":"+"}${Math.abs(moved*100).toFixed(2)} pts from ${onlyMonth(T.months.at(-2))}`,moved<0?"neg":"pos",`Vacancy ${pct(now.vacancy,2)}`],
     ["NOI",usd(now.noi),...against(now.noi,"NET OPERATING INCOME"),`Expenses are ${pct(now.opex)} of income`],
     ["Net income",usd(now.ni),...against(now.ni,"NET INCOME"),`${usd(now.niAnn)} a year at this pace`],
     ["Return on equity",pct(now.roe,2),S.equity?"This month × 12":"No equity entered","",S.equity?`${T.quarter.label} ${pct(T.quarter.roe,2)}, 12 months ${pct(T.t12.roe,2)}`:""],
@@ -190,13 +217,15 @@ function viewSummary({S,T,B,C,D,R,period}){
 function againstBudget(B,period){
   const lines=Object.keys(LINE_NAMES).map(k=>B.L[k]).filter(Boolean);
   const block=(l,b)=>b?h`${cell(money(b.actual))}${cell(money(b.budget))}${cell(money(b.variance),tone(l,b.variance))}`:h`<td colspan="3"></td>`;
-  return section("Against budget","",scroller("Against budget",h`<table><thead><tr class="band"><td></td><th scope="colgroup" colspan="3" class="r-Orlando">${onlyMonth(period).toUpperCase()}</th><th scope="colgroup" colspan="3" class="tot">YEAR TO DATE</th></tr>
+  return section("Against budget","",scroller("Against budget",h`<table class="dense"><thead><tr class="band"><td></td><th scope="colgroup" colspan="3" class="r-Orlando">${onlyMonth(period).toUpperCase()}</th><th scope="colgroup" colspan="3" class="tot">YEAR TO DATE</th></tr>
     <tr><td></td>${["Actual","Budget","Variance","Actual","Budget","Variance"].map(t=>col(t))}</tr></thead>
     <tbody>${lines.map(l=>h`<tr class="${/^NET/.test(l.key)?"sum":""}"><th scope="row">${lineName(l)}</th>${block(l,l.month)}${block(l,l.ytd)}</tr>`)}</tbody></table>`));
 }
 function biggestDifferences(B,period){
-  const row=l=>{ const good=tone(l,l.month.variance)==="pos"; return h`<tr><th scope="row" style="border-right:0">${l.name}</th>${cell(isIncome(l)?"Income":"Expense","mut")}<td class="${good?"pos":"neg"}" style="font-weight:600">${good?"Helped":"Hurt"} by ${usd(Math.abs(l.month.variance))}</td></tr>`; };
-  return section("Biggest differences",`${onlyMonth(period)} vs budget`,scroller("Biggest differences",h`<table><tbody>${B.biggest.filter(l=>Math.abs(l.month.variance)>=0.5).map(row)}</tbody></table>`));
+  const row=l=>{ const {actual,budget,variance}=l.month, effect=isIncome(l)?variance:-variance;
+    return h`<tr><th scope="row">${l.name}</th>${cell(isIncome(l)?"Income":"Expense","l mut")}${cells([actual,budget])}<td class="${effect>0?"pos":"neg"}" style="font-weight:600"><data value="${effect}">${signedUsd(effect)}</data></td></tr>`; };
+  return section("Biggest differences",`${onlyMonth(period)} vs budget`,h`${scroller("Biggest differences",h`<table><thead><tr>${col("Account")}${col("Type","l")}${col("Actual")}${col("Budget")}${col("Difference")}</tr></thead><tbody>${B.biggest.filter(l=>Math.abs(l.month.variance)>=0.5).map(row)}</tbody></table>`)}
+    <p class="foot">+ is good for net income, - is bad for it.</p>`);
 }
 
 /* ---------- T12 ---------- */
@@ -209,7 +238,7 @@ function viewT12({S,T,period}){
   const q=T.quarter, avg=T.avg5, change=T.mom, since=`Since ${onlyMonth(T.months.at(-2)||T.months.at(-1))}`, better=(v,good)=>Math.abs(v)<0.5?"":(v>0)===good?"pos":"neg";
   const ratio=(label,values,last,show=v=>pct(v,2))=>h`<tr><th scope="row">${label}</th>${values.map(v=>cell(show(v)))}${cell(show(last),"tot")}</tr>`;
   const heads=months.map(m=>col(m));
-  return h`${section("Trailing 12 months","",h`${scroller("Trailing 12 months",h`<table class="dense"><thead><tr>${col("Account")}${heads}${col("12 months","tot")}${col(`${onlyMonth(period)} notes`,"l")}</tr></thead><tbody>${body}</tbody></table>`)}${source(data.t12,data.gl)}`,accountTools())}
+  return h`${section("Trailing 12 months","",h`${scroller("Trailing 12 months",h`<table class="dense"><thead><tr>${col("Account")}${heads}${col("12 months","tot")}${col(`${onlyMonth(period)} notes`,"l")}</tr></thead><tbody>${body}</tbody></table>`)}${source(data.t12,data.gl)}`,h`${accountTools()}${fullTool}`)}
     ${strip([["Payroll",usd(avg.payroll),"5-month average"],["Maintenance & repairs",usd(avg.rm),"5-month average"],["Total expense",usd(avg.te),"5-month average"],
       ["Repairs per unit",usd(avg.rmPerUnit),S.units?"Per year, 5-month average":"No units entered"],["12-month return on equity",pct(T.t12.roe,2),S.equity?`${pct(T.t12.roeExcel,2)} by the old workbook method`:"No equity entered"]])}
     ${strip([[`${q.label} net income`,usd(q.ni),`${usd(q.ann)} a year (× 4)`],[`${q.label} return on equity`,pct(q.roe,2),S.equity?"Quarter × 4":"No equity entered"],
@@ -228,7 +257,7 @@ function viewBudget({S,T,B,R}){
   const heads=["Actual","Budget","Variance","%"], top=B.biggest[0];
   const table=h`<table><thead><tr class="band"><td></td><th scope="colgroup" colspan="4" class="r-Orlando">${(month?longMonth(month):bv.period).toUpperCase()}</th><th scope="colgroup" colspan="4" class="tot">YEAR TO DATE</th></tr>
     <tr>${col("Account")}${[...heads,...heads].map(t=>col(t))}</tr></thead><tbody>${body}</tbody></table>`;
-  return h`${section("Budget vs. actual","",h`${scroller("Budget vs. actual",table)}${source(data.bv)}`,accountTools())}
+  return h`${section("Budget vs. actual","",h`${scroller("Budget vs. actual",table)}${source(data.bv)}`,h`${accountTools()}${fullTool}`)}
     ${strip([["Economic occupancy",pct(B.occupancy),`Vacancy ${pct(B.vacancy,2)}`],["Vacancy loss",pct(B.vacEq,2),"Of equity, month × 12"],["Loss to lease",pct(B.ltlEq,2),"Of equity, month × 12"],
       ["Largest variance",top?usd(top.month.variance):"—",top?top.name:"",top?tone(top,top.month.variance):""]])}
     ${R?h`${returnsCard(R,S,[...R.rows,...averageRows(R,S)])}${windowsCard(R,S)}`:T?"":h`<p class="mut">Add the T12 to see the cash-on-cash return.</p>`}`;
@@ -324,26 +353,83 @@ function viewCapexTab({C,period}){
 /* ---------- Delinquency ---------- */
 const STATUS_CHIPS={"Current":"good","Pending Renewal":"info","Notice to Vacate":"warn","Under Eviction":"bad"};
 const RESIDENT_GROUPS=["Current residents","Under eviction","Former residents","Other"];
+/* The steps of the Delinquency dashboard, each from this figure on. */
+const OWED=[[0,"Up to $100"],[100,"$100 to $500"],[500,"$500 to $1,000"],[1000,"$1,000 to $2,500"],[2500,"$2,500 to $5,000"],[5000,"$5,000 or more"]];
+const LATE=[[0,"Never late"],[1,"Late 1 or 2 times"],[3,"Late 3 to 5 times"],[6,"Late 6 to 10 times"],[11,"Late 11 to 20 times"],[21,"Late 21 times or more"]];
+const stepOf=(steps,v)=>(steps.findLast(([from])=>v>=from)||steps[0])[0];
+const statusOf=r=>r.status||"No status", groupOf=r=>GROUP[r.status]||"Other";
+const RESIDENT_COLUMNS={unit:["Unit","",r=>r.unit],resident:["Resident","l",r=>r.resident],status:["Status","l",statusOf],total:["Owed","",r=>r.total],previous_balance:["Owed before","",r=>r.previous_balance],
+  net_change:["Change","",r=>r.net_change],times_late:["Times late","",r=>r.times_late],lease_end:["Lease end","",r=>byDate(r.lease_end)],move_out:["Move out","",r=>byDate(r.move_out)]};
+/* One line, whatever it holds: a long text ends in dots and shows in full on hover. */
+const cut=text=>text?h`<div class="cut" tabindex="0" data-tip="${text}">${text}</div>`:"";
+function residentRows(groups,together){
+  const sums=(name,rows,cls)=>h`<tr class="${cls}"><th scope="row" colspan="2">${name} <span class="mut">${name==="All accounts"?rows.length:plural(rows.length,"account")}</span></th><td></td>${cells(["total","previous_balance","net_change"].map(k=>sum(rows.map(r=>r[k]))))}<td colspan="4"></td></tr>`;
+  const resident=r=>h`<tr class="acc"><th scope="row" class="key">${r.unit}</th><td class="l">${cut(r.resident)}</td><td class="l"><span class="chip ${STATUS_CHIPS[r.status]||"off"}">${statusOf(r)}</span></td>
+    <td class="tot">${money(r.total)}</td>${cells([r.previous_balance,r.net_change])}${cell(r.times_late)}${cell(r.lease_end)}${cell(r.move_out)}<td class="l gap rest" data-tip="${r.notes||""}"><div class="two-lines" ${r.notes?h`tabindex="0"`:""}>${r.notes}</div></td></tr>`;
+  return groups.length?h`${groups.map(([name,rows])=>h`${sums(name,rows,"grp")}${rows.map(resident)}`)}${separator(10)}${sums(together,groups.flatMap(([,rows])=>rows),"sum")}`
+    :h`<tr class="none"><th scope="row" colspan="10">No account matches.</th></tr>`;
+}
+/* Drawn with everyone in it, as the PDF needs it. drawResidents() then narrows it on the page. */
 function viewDelinquency({D,period}){
   if(!D)return need("dq");
-  const d=data.dq.data, t=D.totals, groups=RESIDENT_GROUPS.filter(g=>D.groups[g]), sums=rows=>["total","previous_balance","net_change"].map(k=>sum(rows.map(r=>r[k])));
-  const resident=r=>h`<tr class="acc"><th scope="row" class="key">${r.unit}</th>${cell(r.resident,"l")}<td class="l"><span class="chip ${STATUS_CHIPS[r.status]||"off"}">${r.status||"—"}</span></td>
-    <td class="tot">${money(r.total)}</td>${cells([r.previous_balance,r.net_change])}${cell(r.times_late)}${cell(r.lease_end)}${cell(r.move_out)}<td class="l gap"><div class="long">${r.notes}</div></td></tr>`;
-  const total=(name,values)=>h`<tr class="sum"><th scope="row">${name}</th><td></td><td></td>${cells(values)}<td colspan="4"></td></tr>`;
-  const body=groups.map((g,i)=>h`${i?separator(10):""}${D.groups[g].rows.map(resident)}${total(g,sums(D.groups[g].rows))}`);
-  const table=h`<table class="narrow"><thead><tr>${col("Unit")}${col("Resident","l")}${col("Status","l")}${col("Owed")}${col("Owed before")}${col("Change")}${col("Times late")}${col("Lease end")}${col("Move out")}${col("Notes","l gap")}</tr></thead>
-    <tbody>${body}${separator(10)}${total("All accounts",[t.total,t.previous_balance,t.net_change])}${nothingFound(10,"account")}</tbody></table>`;
+  const d=data.dq.data, t=D.totals, groups=RESIDENT_GROUPS.filter(g=>D.groups[g]), order=Object.keys(GROUP);
+  const statuses=groups.map(g=>[g,[...new Set(D.groups[g].rows.map(statusOf))].sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(s=>[s,s])]);
+  const steps=(all,of)=>[["",all.filter(([from])=>d.residents.some(r=>stepOf(all,of(r))===from))]];
+  const table=h`<table class="narrow residents"><thead><tr>${sortHeads(RESIDENT_COLUMNS,"sort-residents")}${col("Notes","l gap")}</tr></thead><tbody id="residents">${residentRows(groups.map(g=>[g,D.groups[g].rows]),"All accounts")}</tbody></table>`;
   return h`${strip([["Total owed",usd(t.total),`${pct(D.pctRent)} of ${onlyMonth(period)} rent`,"",`${plural(t.count,"account")}, ${usd(D.avg)} on average`],...groups.map(g=>[g,usd(D.groups[g].total),plural(D.groups[g].count,"account")])])}
-    ${section("Accounts",[t.count,snapshotDay(d)].filter(Boolean).join(", "),h`${scroller("Accounts",table)}<p class="foot">From ${data.dq.file}${data.dq.sheet?`, tab ${data.dq.sheet}`:""}. ${d.asOf}. ${d.printed?`${d.printed}. `:""}${D.ok&&d.footer?"The accounts match ResMan's total.":""}</p>`,search("Find a unit or resident"))}`;
+    ${section("Accounts",[t.count,snapshotDay(d)].filter(Boolean).join(", "),h`<div class="acts fil">${multi("status","Status",statuses)}${multi("owed","Amount owed",steps(OWED,r=>r.total))}
+        ${multi("late","Times late",steps(LATE,r=>r.times_late))}<button type="button" class="link" id="clear-residents" data-do="clear-residents" hidden>Clear all</button></div>
+      ${scroller("Accounts",table)}<p class="foot">From ${data.dq.file}${data.dq.sheet?`, tab ${data.dq.sheet}`:""}. ${d.asOf}. ${d.printed?`${d.printed}. `:""}${D.ok&&d.footer?"The accounts match ResMan's total.":""}</p>`,search("Find a unit or resident"))}`;
+}
+/* A filter of several choices, as on the Daily Report pages. groups: [name, [[value, text], ...]]; a named group of more than one gets a box for all of it. */
+const chosen=key=>page.residents[key]??=new Set();
+function multi(key,name,groups){
+  const box=([value,text],inside)=>h`<label class="${inside?"in":""}"><input type="checkbox" value="${value}" data-filter="${key}" ${chosen(key).has(String(value))?h`checked`:""}>${text}</label>`;
+  return h`<div class="multi"><button type="button" class="multi-open" id="d-${key}" popovertarget="d-${key}-list">${name}<span class="count" ${chosen(key).size?"":h`hidden`}>${chosen(key).size}</span>${icon("open")}</button>
+    <div class="multi-list" id="d-${key}-list" popover role="group" aria-label="${name}"><div class="multi-all"><button type="button" data-do="multi-all" data-key="${key}">All</button><button type="button" data-do="multi-none" data-key="${key}">None</button></div>
+    ${groups.map(([group,options])=>group&&options.length>1?h`<div><label><input type="checkbox" data-filter="${key}" data-whole>${group}</label>${options.map(o=>box(o,true))}</div>`:options.map(o=>box(o)))}</div></div>`;
+}
+/* Boxes, badge and table follow what is chosen. */
+function choicesChanged(){
+  for(const box of $$("[data-filter]:not([data-whole])"))box.checked=chosen(box.dataset.filter).has(box.value);
+  for(const whole of $$("[data-whole]")){ const inside=$$(".in input",whole.closest("div")), on=inside.filter(b=>b.checked).length; whole.checked=on===inside.length; whole.indeterminate=on>0&&!whole.checked; }
+  for(const key of ["status","owed","late"]){ const badge=$(`#d-${key} .count`); badge.textContent=chosen(key).size; badge.hidden=!chosen(key).size; }
+}
+document.addEventListener("change",e=>{
+  const {filter,whole}=e.target.dataset; if(!filter)return;
+  for(const box of whole==null?[e.target]:$$(".in input",e.target.closest("div")))e.target.checked?chosen(filter).add(box.value):chosen(filter).delete(box.value);
+  drawResidents();
+});
+/* Below its button, or above it where there is more room. */
+document.addEventListener("beforetoggle",e=>{
+  const list=e.target; if(e.newState!=="open"||!list.matches(".multi-list"))return;
+  const at=list.previousElementSibling.getBoundingClientRect(), below=innerHeight-at.bottom-18, above=at.top-18, up=below<220&&above>below;
+  Object.assign(list.style,{left:Math.max(12,Math.min(at.left,innerWidth-292))+scrollX+"px",top:up?"auto":at.bottom+6+scrollY+"px",bottom:up?document.documentElement.clientHeight-at.top-scrollY+6+"px":"auto",maxHeight:Math.min(420,up?above:Math.max(180,below))+"px"});
+},true);
+function drawResidents(){
+  const {D}=ctx, {sort}=page.residents, card=$("#residents").closest(".card"), q=$(".search input",card).value.trim().toLowerCase(), passes=(key,value)=>!chosen(key).size||chosen(key).has(String(value));
+  const isWanted=r=>passes("status",statusOf(r))&&passes("owed",stepOf(OWED,r.total))&&passes("late",stepOf(LATE,r.times_late))
+    &&(!q||[r.unit,r.resident,statusOf(r),r.notes].join(" ").toLowerCase().includes(q));
+  const groups=RESIDENT_GROUPS.filter(g=>D.groups[g]).map(g=>[g,sortRows(D.groups[g].rows.filter(isWanted),RESIDENT_COLUMNS,sort)]).filter(([,rows])=>rows.length);
+  const count=sum(groups.map(([,rows])=>rows.length)), narrowed=count<D.totals.count; choicesChanged();
+  put($("#residents"),residentRows(groups,narrowed?"Shown":"All accounts")); markSorted(card,sort);
+  $("h2 span",card).textContent=[narrowed?`${count} of ${D.totals.count}`:count,snapshotDay(data.dq.data)].filter(Boolean).join(", ");
+  $("#clear-residents").hidden=!q&&!["status","owed","late"].some(key=>chosen(key).size); clearMarks(); freezeHeads();
 }
 
-/* ---------- tips: chart months and ledger lines ---------- */
+
+/* ---------- tips: chart months and notes ---------- */
+const HAS_TIP="[data-tip]:not([data-tip='']),[data-ledger],.note:not(.add),.sized tbody th";
+/* Beside the pointer: to its right, or to its left where the right side has no room. */
 function showTip(el,x,y){
-  const tip=$("#tip"); if(tip.source!==el){ tip.source=el; el.dataset.tip?tip.textContent=el.dataset.tip:put(tip,ledgerTip(el.dataset.ledger.split(","))); tip.hidden=false; }
-  tip.style.left=Math.max(8,Math.min(x+14,innerWidth-tip.offsetWidth-8))+"px";
-  tip.style.top=(y-tip.offsetHeight-10>8?y-tip.offsetHeight-10:Math.min(y+18,Math.max(8,innerHeight-tip.offsetHeight-8)))+"px";
+  const tip=$("#tip"); if(el.matches(".cut,th")&&el.scrollWidth<=el.clientWidth){ hideTip(); return; }   // all of it can be read already
+  if(tip.source!==el){ hideTip(); tip.source=el; const text=el.dataset.tip||(el.matches("th")?el.textContent:noteTip(el.dataset.key)), [month,...figures]=text.split("\n");
+    put(tip,el.matches(".hit")?h`<strong>${month}</strong>\n${figures.join("\n")}`:el.dataset.key?noteWords(text):text); tip.showPopover(); }   // shown anew, it is above an open full screen
+  const wide=tip.offsetWidth, tall=tip.offsetHeight, right=x+14;
+  tip.style.left=Math.max(8,right+wide+8<=innerWidth?right:x-14-wide)+"px";
+  tip.style.top=(y-tall-10>8?y-tall-10:Math.min(y+18,Math.max(8,innerHeight-tall-8)))+"px";
 }
-function hideTip(){ const tip=$("#tip"); tip.hidden=true; tip.source=null; }
+function hideTip(){ const tip=$("#tip"); if(tip.source)tip.hidePopover(); tip.source=null; }
 
 /* ---------- menus ---------- */
 function closeMenus(except){ for(const pop of $$(".pop"))if(pop!==except&&!pop.hidden){ const button=pop.previousElementSibling; if(pop.contains(document.activeElement))button.focus(); pop.hidden=true; button.setAttribute("aria-expanded","false"); } }
@@ -359,6 +445,11 @@ const ACTIONS={
   menu(el){ const pop=el.nextElementSibling, opening=pop.hidden; closeMenus(); if(!opening)return; if(el.id==="mark-final")drawFinal();
     pop.hidden=false; el.setAttribute("aria-expanded","true"); $("input:not(:disabled),button:not(:disabled)",pop)?.focus(); },
   full:el=>openFullScreen(el.closest(".card")),
+  "full-table":fullTable,
+  "sort-residents"({dataset:{by}}){ page.residents.sort=nextSort(page.residents.sort,by,["total","previous_balance","net_change","times_late"].includes(by)); drawResidents(); },
+  "clear-residents"(el){ const {sort}=page.residents; page.residents={sort}; $(".search input",el.closest(".card")).value=""; drawResidents(); $("#d-status").focus(); },
+  "multi-all"(el){ for(const box of $$("[value]",el.closest(".multi-list")))chosen(el.dataset.key).add(box.value); drawResidents(); },
+  "multi-none"(el){ chosen(el.dataset.key).clear(); drawResidents(); },
 };
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-do]"), pop=e.target.closest(".pw");
@@ -369,12 +460,12 @@ document.addEventListener("input",e=>{ if(e.target.closest(".search"))showRows(e
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape"||e.defaultPrevented||$("dialog[open]"))return;   // an open dialog closes itself
   hideTip();
-  if($$(".pop").some(p=>!p.hidden)){ if(!page.finalizing)closeMenus(); } else closeSide();
+  if($$(".pop").some(p=>!p.hidden)){ if(!page.finalizing)closeMenus(); } else closeAccount();
 });
 document.addEventListener("focusin",e=>{ const pop=$$(".pop").find(p=>!p.hidden); if(pop&&!page.finalizing&&!pop.parentElement.contains(e.target)&&!e.target.closest("dialog"))closeMenus();
-  const el=e.target.closest("[data-ledger]"); if(el&&el.matches(":focus-visible")){ const r=el.getBoundingClientRect(); showTip(el,r.left,r.top); } });
+  const el=e.target.closest(HAS_TIP); if(el&&tabbed){ const r=el.getBoundingClientRect(); showTip(el,r.left,r.top); } });
 document.addEventListener("focusout",hideTip);
-document.addEventListener("mousemove",e=>{ const el=e.target.closest&&e.target.closest("[data-tip],[data-ledger]"); if(el)showTip(el,e.clientX,e.clientY); else if($("#tip")&&!$("#tip").hidden)hideTip(); });
+document.addEventListener("mousemove",e=>{ const el=e.target.closest&&e.target.closest(HAS_TIP); if(el)showTip(el,e.clientX,e.clientY); else if($("#tip"))hideTip(); });
 document.addEventListener("scroll",()=>hideTip(),{passive:true,capture:true});
 
 /* ---------- start ---------- */

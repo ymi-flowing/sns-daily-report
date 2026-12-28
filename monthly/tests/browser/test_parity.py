@@ -44,10 +44,10 @@ READ = """root=>{ const text=el=>el?el.innerText.replace(/\\s+/g," ").trim():"",
       if(!(name in rows)){ rows[name]=cells.map(text); tones[name]=cells.map(c=>c.matches(".good,.pos")?"good":c.matches(".bad,.neg")?"bad":""); } }
     return {title:text(card&&card.querySelector("h2")),heads:[...t.tHead?.rows??[]].at(-1)?[...[...t.tHead.rows].at(-1).cells].map(text):[],rows,tones}; });
   for(const t of root.querySelectorAll("svg title")){ const m=t.textContent.match(/^(.+?) · (.+): (.+)$/); if(m)points[m[1]+"|"+m[2]]=m[3]; }
-  for(const hit of root.querySelectorAll("[data-tip]")){ const [month,...lines]=hit.dataset.tip.split("\\n"); for(const l of lines){ const m=l.match(/^(.*?) ([−$\\d–—].*)$/); if(m)points[month+"|"+m[1]]??=m[2]; } }
+  for(const hit of root.querySelectorAll("[data-tip]")){ const [month,...lines]=hit.dataset.tip.split("\\n"); for(const l of lines){ const m=l.match(/^(.*?) ([−$\\d–—-].*)$/); if(m)points[month+"|"+m[1]]??=m[2]; } }
   return {figures,tables,points}; }"""
 
-N = r"([−+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?%?)"
+N = r"((?:[−+-]\s?)?\$?\d+(?:,\d{3})*(?:\.\d+)?%?)"
 # old label: [(where in the old text, new label, where in the new text)]; None is the large value itself
 FIGURES = {
     "summary": {
@@ -103,6 +103,18 @@ def numbers(text):
     return {int(whole(Decimal(n))) for n in found}
 
 
+def as_now(code, short):
+    """An old note, "Filing fee × 2 ($620) · Writ ($90)", the way it is written today: a line for each, and income as plus."""
+    def line(part):
+        m = re.fullmatch(r"(.+?)(?: × (\d+))? \((−?)(\$[\d,]+)\)", part)
+        if not m:
+            return part
+        minus = bool(m[3]) == (code[0] in "67" or code.startswith("1750"))
+        return f"{m[2] + ' x ' if m[2] else ''}{m[1]} = {'- ' if minus else ''}{m[4]}"
+    lines = [line(part) for part in short.split(" · ")]
+    return " ".join(x if x.startswith("+") else f"• {x}" for x in lines) if len(lines) > 1 else lines[0]
+
+
 def whole(number, places=0):
     return number.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
 
@@ -114,7 +126,7 @@ def shown(text):
         return None
     if text == "–":
         return Decimal(0), 0, ""
-    m = re.fullmatch(r"(\()?([−+-]?)\$?(\d+(?:,\d{3})*)(\.\d+)?([%KkM]?)\)?", text)
+    m = re.fullmatch(r"(\()?(?:([−+-])\s?)?\$?(\d+(?:,\d{3})*)(\.\d+)?([%KkM]?)\)?", text)
     if not m:
         return text
     number = Decimal(m[3].replace(",", "") + (m[4] or ""))
@@ -301,7 +313,7 @@ class ParityTest(BrowserTest):
         biggest = self.table(new["summary"], "Biggest differences")["rows"]
         variances = {label: Decimal(str(round(amounts[-1] - budget, 2))) for label, amounts, budget in samples.lines()}
         self.assertEqual(len(biggest), 5)
-        for name, (kind, text) in biggest.items():
+        for name, (kind, actual, budget, effect) in biggest.items():
             with self.subTest(difference=name):
                 label = next(v for v in variances if v.endswith(" " + name))
                 variance = variances[label]
@@ -310,7 +322,8 @@ class ParityTest(BrowserTest):
                 else:
                     self.assertEqual(shown(before[label[:9]][2])[0], whole(variance))
                 income = label[0] in "45"
-                self.assertEqual((kind, text), ("Income" if income else "Expense", f"{'Helped' if (variance > 0) == income else 'Hurt'} by ${abs(whole(variance)):,}"))
+                self.assertEqual((kind, re.sub(r"\s", " ", effect)), ("Income" if income else "Expense", f"{'+' if (variance > 0) == income else '-'} ${abs(whole(variance)):,}"))
+                self.assertAlmostEqual(shown(actual)[0] - shown(budget)[0], variance, delta=1)
 
     def test_every_line_of_the_cash_flow(self):
         old, new = self.read_both()
@@ -351,7 +364,7 @@ class ParityTest(BrowserTest):
                         self.same(a[column], b[name], f"{label}, {column}", places=0 if money else None)
                 elif len(cells) > 3:  # the totals: before, change, owed. Now: owed, before, change
                     name = "All accounts" if label.startswith("All") else label.removeprefix("Total ").capitalize()
-                    amounts = after["rows"][name][2:5]
+                    amounts = next(cells for label, cells in after["rows"].items() if label.startswith(name + " "))[1:4]
                     self.same_row(cells[1:4], [amounts[1], amounts[2], amounts[0]], label, places=0)
 
     def test_every_month_of_the_charts(self):
@@ -382,11 +395,17 @@ class ParityTest(BrowserTest):
             for note in notes:
                 with self.subTest(code=note["code"]):
                     cell = new.locator(f'[data-note-cell="{note["code"]}"]')
-                    self.assertEqual(cell.inner_text().strip(), note["short"])
+                    shown_now, before = re.sub(r"\s+", " ", cell.inner_text()).strip(), as_now(note["code"], note["short"])
+                    if before.endswith(" +1 more"):  # that one is written out now
+                        shown_now, before = shown_now[:len(before) - 8], before[:-8]
+                    self.assertEqual(shown_now, before)
                     cell.locator("button").click()
-                    lines = new.locator("#side tbody tr").evaluate_all(
+                    lines = new.locator("#account tbody tr").evaluate_all(
                         "rows=>rows.map(tr=>[...tr.cells].map(c=>c.textContent.trim()).filter(Boolean).join(' '))")
-                    self.assertEqual(lines, note["lines"])
+                    # amounts look different now, and income is plus
+                    plain = [re.sub(r"-\s\$([\d,.]+)$", r"(\1)", line).replace("$", "") for line in lines]
+                    turned = [re.sub(r"\(([\d,.]+)\)$|([\d,.]+)$", lambda m: m[1] or f"({m[2]})", line) for line in note["lines"]]
+                    self.assertEqual(plain, note["lines"] if note["code"][0] in "67" or note["code"].startswith("1750") else turned)
                     new.keyboard.press("Escape")
 
 

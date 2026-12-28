@@ -44,6 +44,7 @@ class ReportFlowTest(WithReport):
         self.assertEqual(answer.headers["content-encoding"], "gzip")
 
         self.open_note(page)
+        page.click("#note-edit")
         page.fill("#note-text", NOTE)
         page.click("#note-save")
         page.wait_for_selector("#note-status:has-text('Saved')")  # wait_for_function needs eval, which is not allowed
@@ -77,10 +78,11 @@ class ReportFlowTest(WithReport):
         page = self.signed_in()
         page.goto(f"{self.site}/api/monthly_report?run={run}")
         self.open_note(page)
+        page.click("#note-edit")
         page.fill("#note-text", NOTE)
         page.click("#note-save")
         page.wait_for_selector("#note-status:has-text('Saved')")
-        page.click("[data-do=close-side]")
+        page.click("[data-do=close-account]")
         page.click("#mark-final")
         page.fill("#final-name", "<b>Dana</b>")
         page.click("#final-save")
