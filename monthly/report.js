@@ -1,7 +1,7 @@
 /* The report page: frame, formatting and the five tabs with tables.
    build_report.py puts engine.js, shared.js (what the Monthly page uses too), this file and the other
    report-*.js files into the report, in that order.
-   Charts are in report-charts.js, notes in report-notes.js, marked cells in report-marks.js, everything that talks to the app in
+   Charts are in report-charts.js, notes in report-notes.js, marked cells in report-marks.js, column widths in report-widths.js, everything that talks to the app in
    report-server.js, Excel and PDF in report-export.js, the stand-alone page in report-files.js. */
 
 /* The Delinquency is a snapshot of the day ResMan printed it, often later than the report's month. Without that line, the month it names. */
@@ -104,6 +104,7 @@ function drawView(){
   for(const b of $$("#tabs button"))b.dataset.tab===page.tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
   hideTip(); $("dialog.table")?.back();
   put($("#view"),ctx||page.tab==="files"?VIEWS[page.tab](ctx):EMPTY());
+  addGrips();
   for(const card of $$("#view .card"))showRows(card);
   freezeHeads();
   if(page.tab==="files")filesDrawn();
@@ -418,11 +419,11 @@ function drawResidents(){
 
 
 /* ---------- tips: chart months and notes ---------- */
-const HAS_TIP="[data-tip],[data-ledger],.note:not(.add)";
+const HAS_TIP="[data-tip],[data-ledger],.note:not(.add),.sized tbody th";
 /* Beside the pointer: to its right, or to its left where the right side has no room. */
 function showTip(el,x,y){
-  const tip=$("#tip"); if(el.matches(".cut")&&el.scrollWidth<=el.clientWidth){ hideTip(); return; }   // all of it can be read already
-  if(tip.source!==el){ hideTip(); tip.source=el; const text=el.dataset.tip||noteTip(el.dataset.key), [month,...figures]=text.split("\n");
+  const tip=$("#tip"); if(el.matches(".cut,th")&&el.scrollWidth<=el.clientWidth){ hideTip(); return; }   // all of it can be read already
+  if(tip.source!==el){ hideTip(); tip.source=el; const text=el.dataset.tip||(el.matches("th")?el.textContent:noteTip(el.dataset.key)), [month,...figures]=text.split("\n");
     put(tip,el.matches(".hit")?h`<strong>${month}</strong>\n${figures.join("\n")}`:text); tip.showPopover(); }   // shown anew, it is above an open full screen
   const wide=tip.offsetWidth, tall=tip.offsetHeight, right=x+14;
   tip.style.left=Math.max(8,right+wide+8<=innerWidth?right:x-14-wide)+"px";

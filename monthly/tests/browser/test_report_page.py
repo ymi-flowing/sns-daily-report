@@ -590,7 +590,7 @@ class ReportPageTest(BrowserTest):
                 self.status(page, "Saved")
                 page.keyboard.press("Escape")
             page.click("#theme")
-            self.assertEqual(set(page.evaluate("storageUse")), {"getItem monthly-theme", "setItem monthly-theme"})
+            self.assertEqual(set(page.evaluate("storageUse")), {"getItem monthly-theme", "setItem monthly-theme", "getItem monthly-column-widths"})  # looks only, no data
             self.assertEqual(page.evaluate("localStorage.getItem('monthly-theme')"), "dark")
 
     def test_delinquency_is_a_dated_snapshot(self):
@@ -1000,6 +1000,63 @@ class ReportPageTest(BrowserTest):
         self.assertEqual(page.evaluate("scrollY"), there)
         self.assertEqual(page.get_attribute("#view .scroll th:has-text('Unit')", "aria-sort"), "ascending")
         self.assertEqual(page.get_attribute(".frozen th:has-text('Unit')", "aria-sort"), "ascending")
+
+    def test_the_first_column_can_be_made_wider(self):
+        page = self.draft()
+        self.go(page, "bva")
+        page.click("[data-do=expand]")
+        table = '#view [aria-label="Budget vs. actual"] table'
+        wide = lambda: round(page.locator(f"{table} tbody tr:first-child>:first-child").bounding_box()["width"])
+
+        def drag(by, grip=f"{table} .grip"):
+            box = page.locator(grip).bounding_box()
+            x, y = box["x"] + 6, box["y"] + 10
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + by / 2, y)
+            page.mouse.move(x + by, y)
+            page.mouse.up()
+
+        first = wide()
+        drag(120)
+        self.assertAlmostEqual(wide(), first + 120, delta=2)
+        drag(-first - 60)  # far too narrow: it stops
+        self.assertAlmostEqual(wide(), 110, delta=1)
+        heights = page.evaluate("[...new Set([...document.querySelectorAll('#view tr.acc')].map(r=>Math.round(r.getBoundingClientRect().height)))]")
+        self.assertEqual(len(heights), 1)
+        page.locator(f'tr:has(.code:text-is("{HVAC}")) th').hover()
+        self.assertIn("HVAC Supplies/Repairs", page.inner_text("#tip"))  # the name that no longer fits
+        # another tab and a reload
+        self.go(page, "t12")
+        self.go(page, "bva")
+        self.assertAlmostEqual(wide(), 110, delta=1)
+        page.reload()
+        self.go(page, "bva")
+        self.assertAlmostEqual(wide(), 110, delta=1)
+        page.focus(f"{table} .grip")
+        page.keyboard.press("ArrowRight")
+        self.assertAlmostEqual(wide(), 126, delta=1)
+        # from the headings that stay in sight
+        page.click("[data-do=expand]")
+        page.mouse.move(700, 500)
+        page.mouse.wheel(0, 900)
+        page.wait_for_selector(".frozen table")
+        drag(100, ".frozen .grip")
+        self.assertAlmostEqual(wide(), 226, delta=2)
+        lefts = page.evaluate("""()=>['.frozen','#view [aria-label="Budget vs. actual"]'].map(r=>[...document.querySelectorAll(r+' thead tr:last-child>*')].map(c=>Math.round(c.getBoundingClientRect().left)))""")
+        self.assertTrue(len(lefts[0]) == len(lefts[1]) and all(abs(a - b) <= 1 for a, b in zip(*lefts)), lefts)
+        page.mouse.wheel(0, -5000)
+        page.wait_for_function("!document.querySelector('.frozen')")
+        page.locator(f"{table} .grip").dblclick()
+        self.assertAlmostEqual(wide(), first, delta=1)
+        self.assertEqual(page.evaluate("Object.keys(widths).length"), 0)
+        self.go(page, "del")  # begins with unit numbers
+        self.assertEqual(page.locator(".grip").count(), 0)
+        for tab in ("summary", "t12", "bva", "cash"):
+            self.go(page, tab)
+            with self.subTest(tab=tab):
+                self.assertGreater(page.locator("#view .grip").count(), 0)
+                self.assertEqual(page.locator("#view .grip").count(), page.locator("#view .scroll thead").count())
 
     def test_tables_in_full_screen(self):
         self.answer(NOTES, Answer(body={"rev": "rev-1"}))

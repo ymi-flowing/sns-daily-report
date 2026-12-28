@@ -190,6 +190,14 @@ tr:has(+ .remark)>*{border-bottom-color:transparent}
 .bar i{position:absolute;left:0;top:0;height:6px;border-radius:3px;background:var(--c1)}
 .bar i.over{background:var(--bad)}
 
+/* the first column, made wider or narrower by hand */
+table.sized tr>:first-child:not([colspan]){width:var(--first);min-width:var(--first);max-width:var(--first);overflow:hidden;text-overflow:ellipsis}
+.grip{position:absolute;inset:0 0 0 auto;width:11px;cursor:col-resize;touch-action:none}
+.grip::after{content:"";position:absolute;inset:26% 3px 26% auto;width:2px;border-radius:2px;background:var(--line2);transition:background-color .15s}
+.grip:hover::after,.grip:focus-visible::after,.sizing .grip::after{inset-block:0;background:var(--accent)}
+.grip:focus-visible{outline-offset:-2px}
+.sizing,.sizing *{cursor:col-resize!important;user-select:none}
+
 /* one resident a line, all lines of one height */
 .residents tbody tr:not(.sep)>*{height:40px;padding-block:0;white-space:nowrap}
 .residents .grp>*{background:var(--sub)}

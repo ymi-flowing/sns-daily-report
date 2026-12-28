@@ -127,7 +127,7 @@ The numbers are the ones used since the first version.
 - R12. Sticky slim header, filter box per table, the note on hover over a figure, zebra rows and row hover, compact
   mode, good contrast in dark mode. The delinquency table has filters and lines of one height.
   Headings stay below the navigation while the page scrolls. Marked cells show their sum, average and count
-  (`report-marks.js`).
+  (`report-marks.js`). The first column can be made wider or narrower (`report-widths.js`).
 - R13. Say which required reports are missing, and in each empty tab what it needs.
 - R14. Excel dates can arrive just before midnight: move each date to midday before reading it (`fixD`).
 - R15. One report of each kind per file. A visible tab beats a hidden one.
