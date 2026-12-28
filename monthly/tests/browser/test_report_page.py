@@ -1001,6 +1001,50 @@ class ReportPageTest(BrowserTest):
         self.assertEqual(page.get_attribute("#view .scroll th:has-text('Unit')", "aria-sort"), "ascending")
         self.assertEqual(page.get_attribute(".frozen th:has-text('Unit')", "aria-sort"), "ascending")
 
+    def test_tables_in_full_screen(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-1"}))
+        for tab, width in (("t12", 1440), ("bva", 1440), ("t12", 390)):
+            page = self.draft({"width": width, "height": 700})
+            self.go(page, tab)
+            with self.subTest(tab=tab, width=width):
+                page.evaluate("scrollTo(0,200)")
+                there = page.evaluate("scrollY")
+                rows = page.locator("#view .card:has([data-do=full-table]) tbody tr").count()
+                page.locator("#view [data-do=full-table]").evaluate("b=>b.click()")
+                box = page.locator("dialog.table").bounding_box()
+                self.assertGreater(box["width"] * box["height"], width * 700 * .85)
+                self.assertEqual(page.locator("dialog.table tbody tr").count(), rows)
+                page.click("dialog.table [data-do=expand]")
+                page.locator("dialog.table .scroll").evaluate("el=>{ el.scrollTop=600; }")
+                heads = page.locator("dialog.table thead").bounding_box()
+                scroll = page.locator("dialog.table .scroll").bounding_box()
+                self.assertAlmostEqual(heads["y"], scroll["y"], delta=1)  # the headings stay
+                page.fill("dialog.table .search input", "hvac")
+                self.assertEqual(page.locator("dialog.table tr.acc:visible").count(), 1)
+                figure = page.locator("dialog.table tr.acc:visible .led")
+                figure.click()  # a popup opens above it
+                self.assertIn("HVAC Supplies/Repairs", page.inner_text("#account h2"))
+                self.type_note(page, "From the full screen")
+                page.click("#note-save")
+                self.status(page, "Saved")
+                page.keyboard.press("Escape")
+                self.assertFalse(page.is_visible("#account"))
+                self.assertTrue(page.is_visible("dialog.table"))
+                page.fill("dialog.table .search input", "")
+                cells = page.locator("dialog.table tr.acc:visible td:has(data):not(:has(button))")
+                cells.nth(0).click()
+                cells.nth(1).click(modifiers=["Control"])
+                self.assertEqual(self.marked(page)[0]["Count"], "2")
+                self.assertTrue(page.is_visible("dialog.table #marks"))
+                page.keyboard.press("Escape")
+                self.assertEqual((page.locator("dialog").count(), page.locator("#view tbody tr").count() >= rows, page.is_visible("#marks")), (0, True, False))
+                self.assertEqual((page.evaluate("scrollY"), page.evaluate("document.activeElement.dataset.do")), (there, "full-table"))
+                if tab == "t12":
+                    self.assertIn("From the full screen", page.locator(f'[data-note-cell="{HVAC}"]').inner_text())
+                page.locator("#view [data-do=full-table]").click()  # and once more, closed with its button
+                page.click("dialog.table [data-do=full-table]")
+                self.assertEqual(page.locator("dialog").count(), 0)
+
     def test_a_full_screen_chart_zooms(self):
         page = self.draft()
         self.go(page, "charts")

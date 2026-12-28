@@ -102,7 +102,7 @@ const VIEWS={summary:viewSummary,t12:viewT12,bva:viewBudget,cash:viewCash,del:vi
 const EMPTY=()=>h`<section class="card empty"><h2>No reports yet</h2><p>Add your ResMan files to see the report.</p><button type="button" class="btn" data-do="tab" data-tab="files">Go to Files</button></section>`;
 function drawView(){
   for(const b of $$("#tabs button"))b.dataset.tab===page.tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
-  hideTip();
+  hideTip(); $("dialog.table")?.back();
   put($("#view"),ctx||page.tab==="files"?VIEWS[page.tab](ctx):EMPTY());
   for(const card of $$("#view .card"))showRows(card);
   freezeHeads();
@@ -165,6 +165,17 @@ function groupedRows(lines,{columns,row,figures,blank=()=>cell("")}){
   return h`${out}${nothingFound(columns,"account")}`;
 }
 const accountTools=()=>h`${search("Find an account")}<button type="button" class="btn sm" data-do="expand">Expand all</button>`;
+/* A table over the whole screen: the card itself moves into a box there and back again, so everything in it keeps working. */
+const fullTool=h`<button type="button" class="btn sm sq" data-do="full-table" aria-label="Full screen" data-hint="Full screen">${icon("full")}</button>`;
+function fullTable(button){
+  const open=button.closest("dialog"); if(open){ open.back(); return; }
+  const card=button.closest(".card"), place=document.createElement("div"), box=document.createElement("dialog"), scroll=$(".scroll",card), sideways=scroll.scrollLeft;
+  const face=(name,picture)=>{ button.setAttribute("aria-label",name); button.dataset.hint=name; put(button,icon(picture)); };
+  clearMarks(); $(".frozen",card)?.remove(); place.style.height=card.offsetHeight+"px"; card.before(place);
+  box.className="card full table"; box.setAttribute("aria-label",$("h2",card).textContent); box.append(card); document.body.append(box); face("Close full screen","close"); box.showModal(); scroll.scrollLeft=sideways; button.focus();
+  box.back=()=>{ if(!box.isConnected)return; const at=scroll.scrollLeft; clearMarks(); hideTip(); face("Full screen","full"); if(place.isConnected)place.replaceWith(card); box.remove(); if(card.isConnected){ scroll.scrollLeft=at; button.focus({preventScroll:true}); freezeHeads(); } };
+  box.addEventListener("cancel",e=>{ e.preventDefault(); box.back(); }); box.addEventListener("close",box.back);   // Escape: at once, so that the page is never seen without its table
+}
 /* Shows the rows that belong on screen: those of open groups, or those that match the search. */
 function showRows(card){
   clearMarks();
@@ -226,7 +237,7 @@ function viewT12({S,T,period}){
   const q=T.quarter, avg=T.avg5, change=T.mom, since=`Since ${onlyMonth(T.months.at(-2)||T.months.at(-1))}`, better=(v,good)=>Math.abs(v)<0.5?"":(v>0)===good?"pos":"neg";
   const ratio=(label,values,last,show=v=>pct(v,2))=>h`<tr><th scope="row">${label}</th>${values.map(v=>cell(show(v)))}${cell(show(last),"tot")}</tr>`;
   const heads=months.map(m=>col(m));
-  return h`${section("Trailing 12 months","",h`${scroller("Trailing 12 months",h`<table class="dense"><thead><tr>${col("Account")}${heads}${col("12 months","tot")}${col(`${onlyMonth(period)} notes`,"l")}</tr></thead><tbody>${body}</tbody></table>`)}${source(data.t12,data.gl)}`,accountTools())}
+  return h`${section("Trailing 12 months","",h`${scroller("Trailing 12 months",h`<table class="dense"><thead><tr>${col("Account")}${heads}${col("12 months","tot")}${col(`${onlyMonth(period)} notes`,"l")}</tr></thead><tbody>${body}</tbody></table>`)}${source(data.t12,data.gl)}`,h`${accountTools()}${fullTool}`)}
     ${strip([["Payroll",usd(avg.payroll),"5-month average"],["Maintenance & repairs",usd(avg.rm),"5-month average"],["Total expense",usd(avg.te),"5-month average"],
       ["Repairs per unit",usd(avg.rmPerUnit),S.units?"Per year, 5-month average":"No units entered"],["12-month return on equity",pct(T.t12.roe,2),S.equity?`${pct(T.t12.roeExcel,2)} by the old workbook method`:"No equity entered"]])}
     ${strip([[`${q.label} net income`,usd(q.ni),`${usd(q.ann)} a year (× 4)`],[`${q.label} return on equity`,pct(q.roe,2),S.equity?"Quarter × 4":"No equity entered"],
@@ -245,7 +256,7 @@ function viewBudget({S,T,B,R}){
   const heads=["Actual","Budget","Variance","%"], top=B.biggest[0];
   const table=h`<table><thead><tr class="band"><td></td><th scope="colgroup" colspan="4" class="r-Orlando">${(month?longMonth(month):bv.period).toUpperCase()}</th><th scope="colgroup" colspan="4" class="tot">YEAR TO DATE</th></tr>
     <tr>${col("Account")}${[...heads,...heads].map(t=>col(t))}</tr></thead><tbody>${body}</tbody></table>`;
-  return h`${section("Budget vs. actual","",h`${scroller("Budget vs. actual",table)}${source(data.bv)}`,accountTools())}
+  return h`${section("Budget vs. actual","",h`${scroller("Budget vs. actual",table)}${source(data.bv)}`,h`${accountTools()}${fullTool}`)}
     ${strip([["Economic occupancy",pct(B.occupancy),`Vacancy ${pct(B.vacancy,2)}`],["Vacancy loss",pct(B.vacEq,2),"Of equity, month × 12"],["Loss to lease",pct(B.ltlEq,2),"Of equity, month × 12"],
       ["Largest variance",top?usd(top.month.variance):"—",top?top.name:"",top?tone(top,top.month.variance):""]])}
     ${R?h`${returnsCard(R,S,[...R.rows,...averageRows(R,S)])}${windowsCard(R,S)}`:T?"":h`<p class="mut">Add the T12 to see the cash-on-cash return.</p>`}`;
@@ -433,6 +444,7 @@ const ACTIONS={
   menu(el){ const pop=el.nextElementSibling, opening=pop.hidden; closeMenus(); if(!opening)return; if(el.id==="mark-final")drawFinal();
     pop.hidden=false; el.setAttribute("aria-expanded","true"); $("input:not(:disabled),button:not(:disabled)",pop)?.focus(); },
   full:el=>openFullScreen(el.closest(".card")),
+  "full-table":fullTable,
   "sort-residents"({dataset:{by}}){ page.residents.sort=nextSort(page.residents.sort,by,["total","previous_balance","net_change","times_late"].includes(by)); drawResidents(); },
   "clear-residents"(el){ const {sort}=page.residents; page.residents={sort}; $(".search input",el.closest(".card")).value=""; drawResidents(); $("#d-status").focus(); },
   "multi-all"(el){ for(const box of $$("[value]",el.closest(".multi-list")))chosen(el.dataset.key).add(box.value); drawResidents(); },

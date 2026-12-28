@@ -203,7 +203,7 @@ tr:has(+ .remark)>*{border-bottom-color:transparent}
 .frozen>div{position:absolute;inset:0 -1px auto;overflow:hidden;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 8px 12px -10px rgba(15,23,42,.35)}
 
 /* marked cells and what they come to */
-#view td:has(data),#account tbody td:has(data){cursor:cell}
+#view td:has(data),dialog.table td:has(data),#account tbody td:has(data){cursor:cell}
 td.marked{background:color-mix(in srgb,var(--accent) 24%,var(--card))!important}
 /* a rounded bar like the navigation, at the other end of the screen */
 .marks{position:fixed;inset:auto 0 14px;z-index:40;display:flex;pointer-events:none}
@@ -292,6 +292,11 @@ dialog.ask::backdrop{background:rgba(15,23,42,.5)}
 .lock{width:40px;height:40px;flex:none;border-radius:12px;background:var(--tint);color:var(--accent-ink);display:grid;place-items:center}
 dialog.full{width:calc(100vw - 32px);height:calc(100vh - 32px);max-width:none;max-height:none;padding:0;box-shadow:var(--pop)}
 dialog.full[open]{display:flex;flex-direction:column}
+/* a table over the whole screen scrolls inside its box, below its own headings */
+dialog.table{overflow:hidden}
+dialog.table>.card{flex:1;min-height:0;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none}
+dialog.table .scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+dialog.table thead{position:sticky;top:0;z-index:3}
 dialog.full::backdrop{background:rgba(15,23,42,.5)}
 dialog.full .plot{flex:1;min-height:0;display:grid;align-items:safe center;overflow:auto}
 dialog.full .plot svg{max-height:100%}
@@ -344,7 +349,7 @@ html.pdf .wrap{max-width:none;margin:0;padding:0}
 html.pdf .card{box-shadow:none}
 html.pdf .scroll,html.pdf .plot{overflow:visible}
 html.pdf tr>:first-child{position:static}
-html.pdf .fil,html.pdf .search,html.pdf .sort svg,html.pdf .tg svg,html.pdf .note.add,html.pdf .note .chip.bad,html.pdf [data-do=expand],html.pdf [data-do=full]{display:none}
+html.pdf .fil,html.pdf .search,html.pdf .sort svg,html.pdf .tg svg,html.pdf .note.add,html.pdf .note .chip.bad,html.pdf [data-do=expand],html.pdf [data-do=full],html.pdf [data-do=full-table]{display:none}
 html.pdf .note{height:auto;width:300px;max-width:none;padding:7px 0}
 html.pdf .note>span:first-child{white-space:pre-line}
 html.pdf .led{text-decoration:none}

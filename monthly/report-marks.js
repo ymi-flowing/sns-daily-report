@@ -8,7 +8,7 @@ function figureOf(td){
   const exact=$("data",td), text=td.textContent.trim(); if(exact)return {unit:"$",value:+exact.value};
   return /^-?[\d.]+%$/.test(text)?{unit:"%",value:parseFloat(text)/100}:/^\d+$/.test(text)?{unit:"",value:+text}:null;
 }
-const figureCell=target=>{ const td=target.closest("#view td,#account tbody td"); return td&&figureOf(td)?td:null; };
+const figureCell=target=>{ const td=target.closest("#view td,dialog.table td,#account tbody td"); return td&&figureOf(td)?td:null; };
 const tableOf=el=>el&&el.isConnected?el.closest("table"):null;
 /* Every figure in the rectangle between two cells, whatever columns the rows are made of. */
 function cellsBetween(a,b){
