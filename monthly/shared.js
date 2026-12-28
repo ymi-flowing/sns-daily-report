@@ -58,11 +58,11 @@ const section=(title,sub,body,tools)=>h`<section class="card clip"><div class="h
 const scroller=(label,table)=>h`<div class="scroll" tabindex="0" role="region" aria-label="${label}">${table}</div>`;
 const col=(text,cls="")=>h`<th scope="col" class="${cls}">${text}</th>`;
 const cell=(text,cls="")=>h`<td class="${cls}">${text}</td>`;
-/* A list to choose from. options: [value, text, class]. label: read out where no visible label stands next to it. The button only lets a long name end in dots. */
-const select=(id,options,value,label)=>h`<span class="sel"><select id="${id}" ${label?h`aria-label="${label}"`:""}><button><selectedcontent></selectedcontent></button>${options.map(([v,t,cls])=>h`<option value="${v}" ${cls?h`class="${cls}"`:""} ${String(v)===String(value)?h`selected`:""}>${t}</option>`)}</select>${icon("open")}</span>`;
+/* A list to choose from. options: [value, text]. label: read out where no visible label stands next to it. The button only lets a long name end in dots. */
+const select=(id,options,value,label)=>h`<span class="sel"><select id="${id}" ${label?h`aria-label="${label}"`:""}><button><selectedcontent></selectedcontent></button>${options.map(([v,t])=>h`<option value="${v}" ${String(v)===String(value)?h`selected`:""}>${t}</option>`)}</select>${icon("open")}</span>`;
 /* A table that scrolls sideways cannot keep its own headings at the top of the page. While they are out of sight,
    a copy of them stands below the navigation, as wide as the table and scrolled along with it. */
-const UNDER_NAV=6;
+const UNDER_NAV=10;
 function freezeHeads(){
   const nav=$(".nav"), top=nav?nav.offsetHeight+8+UNDER_NAV:0;
   for(const box of $$(".scroll")){
@@ -81,6 +81,24 @@ function freezeHeads(){
   }
 }
 addEventListener("scroll",freezeHeads,{passive:true,capture:true}); addEventListener("resize",freezeHeads);
+/* The short label of a button that is only a picture, from data-hint: below it, or above it at the bottom of the screen.
+   Shows after a moment under the mouse, and at once with the keyboard. */
+let hintOver=null, hintLater=0, tabbed=false;   // tabbed: the focus moves because of the Tab key, not because something was closed
+function showHint(el){
+  if(!el.isConnected)return; let box=$("#hint"); if(!box){ box=document.createElement("div"); box.id="hint"; box.popover="manual"; box.setAttribute("aria-hidden","true"); document.body.append(box); }
+  hideHint(); box.textContent=el.dataset.hint; box.showPopover();
+  const at=el.getBoundingClientRect(), wide=box.offsetWidth, tall=box.offsetHeight;
+  box.style.left=Math.max(8,Math.min(at.left+(at.width-wide)/2,innerWidth-wide-8))+"px"; box.style.top=(at.bottom+8+tall+8<=innerHeight?at.bottom+8:at.top-tall-8)+"px";
+}
+function hideHint(){ clearTimeout(hintLater); const box=$("#hint"); if(box&&box.matches(":popover-open"))box.hidePopover(); }
+document.addEventListener("pointerover",e=>{
+  const el=e.pointerType==="touch"?null:e.target.closest("[data-hint]"); if(el===hintOver)return;
+  hideHint(); hintOver=el; if(el)hintLater=setTimeout(showHint,350,el);
+});
+document.documentElement.addEventListener("pointerleave",()=>{ hintOver=null; hideHint(); });
+document.addEventListener("keydown",e=>{ tabbed=e.key==="Tab"; },true);
+document.addEventListener("focusin",e=>{ const el=e.target.closest("[data-hint]"); if(el&&tabbed)showHint(el); });
+for(const kind of ["pointerdown","keydown","focusout","scroll"])document.addEventListener(kind,hideHint,{passive:true,capture:true});
 /* The message box of the page; its Close button runs the action "hush". */
 function say(text,bad){ const box=$("#message"); box.hidden=!text; box.classList.toggle("bad",!!bad); put(box,h`${bad?icon("alert"):""}<div class="grow">${text}</div><button type="button" class="link" data-do="hush">Close</button>`); }
 

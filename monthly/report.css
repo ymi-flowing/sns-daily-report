@@ -57,7 +57,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 
 /* ---------- cards ---------- */
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0}
-.clip{overflow:clip}
+.clip{overflow:clip;overflow-clip-margin:4px}
 .top{display:flex;align-items:center;gap:14px;padding:16px 20px;flex-wrap:wrap}
 .top img{width:56px;height:44px;object-fit:contain}
 .dark .ll,html:not(.dark) .ld{display:none}
@@ -115,13 +115,32 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
   .sel select::picker(select){margin-block:6px;min-width:max(280px,anchor-size(width));max-width:calc(100vw - 24px);max-height:max(180px,min(420px,100% - 12px));position-try-order:normal;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;
     padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink2);box-shadow:var(--menu)}
   .sel option{gap:8px;padding:7px 10px;border-radius:8px;font-size:13px;font-weight:400}
-  .sel option.in{padding-left:26px}
   .sel option::checkmark{content:"✓";flex:0 0 16px;text-align:center;font-size:11px;font-weight:900;line-height:1;color:var(--edge2)}
   .sel option:hover,.sel option:focus-visible{background:var(--hover)}
   .sel option:focus-visible{outline-offset:-2px}
 }
 .fil .sel select{min-width:180px}
+/* a filter of several choices: the values of .multi-trigger, .multi-panel and .multi-item of the Daily Report pages */
+.multi-open{display:inline-flex;align-items:center;gap:8px;height:44px;min-width:180px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink2);font-size:13px;font-weight:500;transition:border-color .15s}
+.multi-open:hover{border-color:var(--edge)}
+.multi:has(:popover-open) .multi-open{border-color:var(--edge2);background:var(--ctl)}
+.multi-open svg{width:12px;height:12px;margin-left:auto;opacity:.5;stroke-width:2.5}
+.multi .count{background:var(--btn);color:#fff;font-size:10px;font-weight:700;line-height:1.4;border-radius:10px;padding:2px 7px}
+.multi-list{position:absolute;inset:auto;margin:0;min-width:280px;max-width:calc(100vw - 24px);padding:8px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink2);box-shadow:var(--menu)}
+.multi-list label{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;font-size:13px;white-space:nowrap;cursor:pointer}
+.multi-list label:hover{background:var(--hover)}
+.multi-list .in{padding-left:32px}
+.multi-list input{appearance:none;width:16px;height:16px;flex:none;margin:0;display:grid;place-items:center;border:1.5px solid var(--edge);border-radius:4px;cursor:pointer}
+.multi-list input:hover{border-color:var(--edge2)}
+.multi-list input::after{font-size:11px;font-weight:900;line-height:1;color:var(--edge2)}
+.multi-list input:checked::after{content:"✓"}
+.multi-list input:indeterminate::after{content:"–"}
+.multi-all{display:flex;justify-content:space-between;padding:6px 10px 6px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.multi-all button{border:0;padding:0;background:none;color:var(--accent-ink);font-size:11px;font-weight:600}
 .head+.fil{padding:12px 16px;border-bottom:1px solid var(--line)}
+/* boxes that show on hover: figures of a chart, a note, the name of a button */
+#tip,#hint{position:fixed;inset:auto;margin:0;width:max-content;max-width:min(460px,calc(100vw - 16px));overflow:hidden;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pop);padding:6px 10px;font-size:12px;color:var(--ink2);white-space:pre-line;overflow-wrap:anywhere}
+#hint{font-weight:600}
 .lab{font-size:12px;font-weight:600;color:var(--ink3);display:block;margin-bottom:6px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;line-height:1.4}
 .chip.good{background:var(--goodbg);color:var(--good)}
@@ -178,19 +197,21 @@ tr:has(+ .remark)>*{border-bottom-color:transparent}
 .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
 .rest .cut{max-width:none}
 
-/* the copy of the headings that stays below the navigation, with the page's color above it */
+/* the copy of the headings that stays below the navigation: the rounded top of the card, and the color of the page from there to the top of the screen */
 .frozen{position:sticky;height:0;z-index:20}
-.frozen::before{content:"";position:absolute;inset:auto -1px 0;height:var(--above);background:var(--page)}
-.frozen>div{position:absolute;inset:0 0 auto;overflow:hidden;background:var(--card);border-top:1px solid var(--line);box-shadow:0 6px 12px -8px rgba(15,23,42,.35)}
+.frozen::before{content:"";position:absolute;inset:calc(-1*var(--above)) -4px auto;height:calc(var(--above) + 18px);background:var(--page)}
+.frozen>div{position:absolute;inset:0 -1px auto;overflow:hidden;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 8px 12px -10px rgba(15,23,42,.35)}
 
 /* marked cells and what they come to */
 #view td:has(data),#account tbody td:has(data){cursor:cell}
 td.marked{background:color-mix(in srgb,var(--accent) 24%,var(--card))!important}
-.marks{position:fixed;inset:auto 0 0;z-index:40;background:var(--card);border-top:1px solid var(--line2);box-shadow:0 -6px 20px -8px rgba(15,23,42,.3)}
-dialog .marks{position:static;box-shadow:none}
-.marks>div{max-width:1600px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;justify-content:flex-end}
+/* a rounded bar like the navigation, at the other end of the screen */
+.marks{position:fixed;inset:auto 0 14px;z-index:40;display:flex;pointer-events:none}
+.marks>div{pointer-events:auto;margin:0 auto;max-width:calc(100vw - 24px);padding:9px 18px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;justify-content:center;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--pop)}
+dialog .marks{position:static;padding:10px 0}
+dialog .marks>div{box-shadow:var(--shadow)}
 .marks dl{display:flex;gap:4px 20px;margin:0;flex-wrap:wrap}
-.marks dl+dl{border-left:1px solid var(--line2);padding-left:28px}
+.marks dl+dl{border-left:1px solid var(--line2);padding-left:24px}
 .marks dl>div{display:flex;gap:6px;align-items:baseline}
 .marks dt{font-size:12px;color:var(--ink3)}
 .marks dd{margin:0;font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -289,8 +310,8 @@ dialog.full .plot svg{max-height:100%}
 .hit:hover{fill:var(--ink);fill-opacity:.05}
 .leg{display:flex;gap:6px 16px;font-size:12px;color:var(--ink2);flex-wrap:wrap}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.leg i.thin{height:0;width:14px;border-radius:0;border-top:1.5px solid;vertical-align:3px}
 .leg i.dash{height:0;width:14px;border-radius:0;border-top:2px dashed;vertical-align:3px}
-#tip{position:fixed;inset:auto;margin:0;width:max-content;overflow:hidden;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pop);padding:6px 10px;font-size:12px;color:var(--ink2);white-space:pre-line;max-width:min(460px,calc(100vw - 16px));overflow-wrap:anywhere}
 
 /* ---------- the report: notes ---------- */
 .note{display:flex;align-items:center;gap:8px;max-width:230px;background:none;border:0;padding:0;height:33px;text-align:left;font-size:12px;color:var(--ink2)}
@@ -325,7 +346,7 @@ html.pdf .scroll,html.pdf .plot{overflow:visible}
 html.pdf tr>:first-child{position:static}
 html.pdf .fil,html.pdf .search,html.pdf .sort svg,html.pdf .tg svg,html.pdf .note.add,html.pdf .note .chip.bad,html.pdf [data-do=expand],html.pdf [data-do=full]{display:none}
 html.pdf .note{height:auto;width:300px;max-width:none;padding:7px 0}
-html.pdf .note>span:first-child{white-space:normal}
+html.pdf .note>span:first-child{white-space:pre-line}
 html.pdf .led{text-decoration:none}
 html.pdf .residents .cut{white-space:normal;overflow:visible;padding-block:7px;min-width:190px}
 html.pdf .residents .rest{max-width:none;min-width:320px}
@@ -363,7 +384,8 @@ html.pdf .remark span{position:static;max-width:none}
   .narrow tbody th{min-width:92px}
   tr.acc.in th{padding-left:34px}
   .code{display:block}
-  .fil .sel{flex:1 1 40%}
+  .fil .sel,.multi{flex:1 1 40%}
+  .multi-open{width:100%;min-width:0}
   .fil .sel select{min-width:0}
   .residents .rest{max-width:none}
   .cut{max-width:150px}

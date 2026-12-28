@@ -473,6 +473,17 @@ class CreateTest(PageTest):
             page.click("#month")
             self.assertEqual(page.eval_on_selector("#month", where), below, height)
 
+    def test_buttons_have_our_own_hover_label(self):
+        self.draft("TV")
+        page = self.open()
+        self.assertEqual(page.locator("[title]").count(), 0)
+        page.locator("#month-card [data-do=download]").hover()
+        page.wait_for_selector("#hint:has-text('Download')")
+        page.hover("#theme")
+        page.wait_for_selector("#hint:has-text('Light or dark')")
+        page.hover("h1")
+        self.assertFalse(page.is_visible("#hint"))
+
     def test_the_lists_work_with_the_keyboard(self):
         page = self.open()
         page.focus("#property")

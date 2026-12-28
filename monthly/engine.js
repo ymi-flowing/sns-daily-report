@@ -108,7 +108,11 @@ function parseGL(rows){
   }
   return {property:str(rows[0]&&rows[0][0]),basis:str(rows[3]&&rows[3][0]),accounts};
 }
-/* Turns an account's GL lines into a short note, in the style "Carpet Cleaning × 5 ($575)". */
+/* The ledger holds debits as plus and credits as minus. Turned so, the lines of an account add up to its figure in the
+   report: income and what comes in are plus, and so are expenses and CapEx, which the report shows as money spent. */
+const ledgerSign=code=>/^(6|7|1750)/.test(code)?1:-1;
+/* Turns an account's GL lines into a short note, a line for each kind of entry: "5 x Carpet Cleaning = $575". */
+const noteLine=g=>`${g.count>1?`${g.count} x `:""}${g.desc} = ${g.net<0?"-\u00a0$":"$"}${Math.abs(g.net).toLocaleString("en-US",{maximumFractionDigits:0})}`;
 function glNote(acc){
   if(!acc)return null; const groups={};
   for(const t of acc.txns){
@@ -118,9 +122,8 @@ function glNote(acc){
     const g=groups[k]=groups[k]||{desc:d,net:0,count:0,units:new Set()}; g.net+=t.net; if(!/^voided/i.test(t.desc))g.count++; if(unit)g.units.add(unit);
   }
   const list=Object.values(groups).filter(g=>Math.abs(g.net)>=0.005).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
-  const fmt=g=>`${g.desc}${g.count>1?` × ${g.count}`:""} (${(g.net<0?"-\u00a0$":"$")+Math.abs(g.net).toLocaleString("en-US",{maximumFractionDigits:0})})`;
-  const top=list.slice(0,4).map(fmt); if(list.length>4)top.push(`+${list.length-4} more`);
-  return {short:top.join(" · "),groups:list,net:acc.net};
+  const most=list.length>5?4:5, top=list.slice(0,most).map(noteLine); if(list.length>most)top.push(`+${list.length-most} more`);
+  return {short:top.length>1?top.map(line=>"• "+line).join("\n"):top.join(""),groups:list,net:acc.net};
 }
 const FULL_MON=["january","february","march","april","may","june","july","august","september","october","november","december"];
 /* Leasing tab (like 'General' in the monthly workbook): rows labelled Prosp, Lease Signed, Occu - Budget, Renewal, NTV under a Date row. */
@@ -367,4 +370,4 @@ function reportWarnings(state){
   return out;
 }
 /*ENGINE-END*/
-if(typeof module!=="undefined"&&module.exports)module.exports={ACCOUNT_RE,MONTH_HDR_RE,MON,NAMED,isDate,fixD,num,str,labelOf,makeLine,findHdr,ym,monthName,parseT12,varPct,parseBV,DQF,fmtCellDate,parseDQ,parseCapex,parseCOC,parseGL,glNote,FULL_MON,parseLeasing,parseConversion,parseRenewTargets,detect,div,sum,t12Calc,bvCalc,parseCFS,cfsCapex,parseCapexBudget,prefRates,prefFor,parseRates,parsePropertyBook,STOP,toks,namesMatch,capexCalc,GROUP,dqCalc,returnsCalc,BLANK_SETTINGS,useEqRow,useCapexColumn,decodeAddr,reviveCell,wbFromEmbedded,sameName,fromSheets,stateEqRow,stateCapex,typedValue,typedBudgetOf,copyOf,buildSettings,reportWarnings};
+if(typeof module!=="undefined"&&module.exports)module.exports={ACCOUNT_RE,MONTH_HDR_RE,MON,NAMED,isDate,fixD,num,str,labelOf,makeLine,findHdr,ym,monthName,parseT12,varPct,parseBV,DQF,fmtCellDate,parseDQ,parseCapex,parseCOC,parseGL,glNote,noteLine,ledgerSign,FULL_MON,parseLeasing,parseConversion,parseRenewTargets,detect,div,sum,t12Calc,bvCalc,parseCFS,cfsCapex,parseCapexBudget,prefRates,prefFor,parseRates,parsePropertyBook,STOP,toks,namesMatch,capexCalc,GROUP,dqCalc,returnsCalc,BLANK_SETTINGS,useEqRow,useCapexColumn,decodeAddr,reviveCell,wbFromEmbedded,sameName,fromSheets,stateEqRow,stateCapex,typedValue,typedBudgetOf,copyOf,buildSettings,reportWarnings};

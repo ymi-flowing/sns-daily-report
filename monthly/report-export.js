@@ -14,7 +14,7 @@ function addSheet(XLSX,book,name,rows,widths,usual=MONEY){
 /* A note for Excel: a person's own words, or every group of ledger lines. */
 function fullNote(key){
   const own=ownNotes()[key]; if(own!=null)return own;
-  const ledger=ledgerOf(codesOf(key)); return ledger?glNote(ledger).groups.map(g=>`${g.desc}${g.count>1?` x ${g.count}`:""} (${usd(g.net)})`).join("; "):"";
+  const ledger=ledgerOf(codesOf(key)); return ledger?glNote(ledger).groups.map(noteLine).join("; "):"";
 }
 function buildWorkbook(XLSX){
   const {S,T,B,C,D,R,period,name,capexNames}=ctx, book=XLSX.utils.book_new(), notes=`Notes (${longMonth(period)})`;

@@ -108,7 +108,9 @@ The numbers are the ones used since the first version.
 - R3. The old workbook has mistakes; the app calculates correctly: returns use the report's own month (not
   the one before), trailing-12 ROE is shown plain with the workbook's way beside it, year-to-date and quarter
   are calculated live, bad debt % is positive.
-- R4. T12 notes come from the ledger's Description column, per account. Every note can be edited by hand,
+- R4. T12 notes come from the ledger's Description column, per account. A line for each
+  kind of entry: "24 x Late Fee Charges = $6,000". Ledger lines carry the sign of the figure in the report
+  (`ledgerSign`), so income is plus. Every note can be edited by hand,
   per property and month, and is marked "edited". Clicking a note or a figure opens a popup: the ledger
   lines, sortable by column, and the note, locked until its pen is clicked.
 - R5. No 5-month average column in the T12 table. The 5-month averages tile stays.

@@ -5,9 +5,10 @@
 const rentTogether=()=>ctx.S.combineRent&&!!data.t12&&data.t12.data.lines.some(l=>l.key==="4100-0001");
 const noteKey=code=>code==="4100-0001"&&rentTogether()?"4100-0010":code;
 const codesOf=key=>key==="4100-0010"&&rentTogether()?["4100-0010","4100-0001"]:[key];
+/* The ledger lines of these accounts, with the signs of the report. */
 function ledgerOf(codes){
-  const all=data.gl?codes.map(c=>data.gl.data.accounts[c]).filter(Boolean):[];
-  return all.length?{txns:all.flatMap(a=>a.txns),net:sum(all.map(a=>a.net))}:null;
+  const all=data.gl?codes.filter(c=>data.gl.data.accounts[c]).map(c=>[data.gl.data.accounts[c],ledgerSign(c)]):[];
+  return all.length?{txns:all.flatMap(([a,sign])=>a.txns.map(t=>({...t,net:t.net*sign}))),net:sum(all.map(([a,sign])=>a.net*sign))}:null;
 }
 /* People's own notes for the month on screen, by account. */
 function ownNotes(){ if(REPORT)return REPORT.notes; const all=ctx.S.notes=ctx.S.notes||{}; return all[ctx.period]=all[ctx.period]||{}; }
@@ -55,9 +56,9 @@ function openAccount(key,opener){
   const why=()=>page.finalizing?"The report is being saved as final.":REPORT.version?"This report is final, so notes can't be changed.":"Notes can only be changed in Monthly Reports.";
   const box=document.createElement("dialog"); box.id="account"; box.className="card account"; box.setAttribute("aria-labelledby","account-title");
   put(box,h`<div class="head"><div class="grow"><h2 id="account-title">${accountTitle(shown)}</h2><p class="mut">${[/^cf:/.test(shown)?"":shown,longMonth(ctx.period)].filter(Boolean).join(", ")}</p></div>
-      <button type="button" class="btn sm sq" data-do="close-account" aria-label="Close" title="Close">${icon("close")}</button></div>
+      <button type="button" class="btn sm sq" data-do="close-account" aria-label="Close" data-hint="Close">${icon("close")}</button></div>
     <div class="write"><label class="lab" for="note-text">Note in the report${shared.length>1?`, shared by ${shared.map(accountTitle).join(" and ")}`:""}</label>
-      <div class="lock-box"><textarea id="note-text"></textarea>${editable?h`<button type="button" class="btn sm sq" id="note-edit" data-do="edit-note" aria-label="Edit the note" title="Edit the note">${icon("pen")}</button>`:""}</div>
+      <div class="lock-box"><textarea id="note-text"></textarea>${editable?h`<button type="button" class="btn sm sq" id="note-edit" data-do="edit-note" aria-label="Edit the note" data-hint="Edit the note">${icon("pen")}</button>`:""}</div>
       ${editable?h`<div class="acts"><button type="button" class="btn sm pri" id="note-save" data-do="save-note">Save note</button><span class="status" id="note-status" role="status"></span>
           <button type="button" class="link" id="note-retry" data-do="save-note">Retry</button><button type="button" class="link" id="note-undo" data-do="undo-note">Cancel</button>
           <button type="button" class="link" id="note-ledger" data-do="ledger-note">Use the General Ledger note</button></div>
@@ -182,8 +183,7 @@ addEventListener("pageshow",()=>{ page.leaving=false; });   // also when the bro
 Object.assign(ACTIONS,{
   note(el){ closeMenus(); hideTip(); openAccount(el.dataset.key,el); },
   "close-account":()=>closeAccount(),
-  /* The first click on Amount puts the biggest on top, which for credits is the lowest number. */
-  sort({dataset:{by}}){ account.sort=nextSort(account.sort,by,by==="net"&&sum(account.lines.map(t=>t.net))>=0); drawLines(); $("#account .lines").scrollTop=0; },
+  sort({dataset:{by}}){ account.sort=nextSort(account.sort,by,by==="net"); drawLines(); $("#account .lines").scrollTop=0; },
   "edit-note"(){ account.editing=true; drawNoteState(); const field=$("#note-text"); field.focus(); field.setSelectionRange(field.value.length,field.value.length); },
   "save-note":()=>saveNote(openKey(),$("#note-text").value,unsaved().get(openKey())?.was),
   "undo-note"(){ const key=openKey(); unsaved().delete(key); lockNote(); noteChanged(key); },

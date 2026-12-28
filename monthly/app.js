@@ -42,7 +42,7 @@ const draftAddress=run=>`/api/monthly_report?run=${encodeURIComponent(run)}`;
 const finalAddress=(code,month,version)=>`/api/monthly_report?final=${encodeURI(`${code}/${month}/${version}`)}`;
 /* key: tells the buttons of a table apart. */
 const openButton=(address,what,key)=>h`<a class="btn sm" id="open-${key}" data-do="open" href="${address}" aria-label="Open ${what}">Open</a>`;
-const reportButtons=(address,what,key)=>h`<span class="acts tight"><button type="button" class="btn sm sq" id="get-${key}" data-do="download" data-address="${address}" data-name="${what}" aria-label="Download ${what}" title="Download">${icon("down")}</button>${openButton(address,what,key)}</span>`;
+const reportButtons=(address,what,key)=>h`<span class="acts tight"><button type="button" class="btn sm sq" id="get-${key}" data-do="download" data-address="${address}" data-name="${what}" aria-label="Download ${what}" data-hint="Download">${icon("down")}</button>${openButton(address,what,key)}</span>`;
 Object.assign(ACTIONS,{
   /* The link does the rest. An error comes back as a page of its own, with the way back here. */
   open(el,e){ if(!(e.ctrlKey||e.metaKey||e.shiftKey))el.textContent="Opening"; },

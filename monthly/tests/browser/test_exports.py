@@ -54,7 +54,7 @@ class ExportTest(BrowserTest):
             self.assertAlmostEqual(t12["NET INCOME"][13].value, lines["NET INCOME"][-1], places=2)
             self.assertEqual(t12["HVAC Supplies/Repairs"][15].value, "=1+1 is a note")
             self.assertEqual(t12["HVAC Supplies/Repairs"][15].data_type, "s")
-            self.assertIn("Carpet Cleaning x 3 ($360)", t12["Carpet Cleaning"][15].value)
+            self.assertIn("3 x Carpet Cleaning = $360", t12["Carpet Cleaning"][15].value)
             residents = [r for r in wb["Delinquency"].iter_rows(values_only=True) if r[2] and str(r[2]).startswith("Example Resident")]
             self.assertEqual(len(residents), len(samples.RESIDENTS))
             self.assertIn(SNAPSHOT, wb["Delinquency"]["A5"].value)

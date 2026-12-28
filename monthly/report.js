@@ -23,7 +23,7 @@ const KINDS={
 let REPORT=null, SERVED=false, appSettings=null;
 const data={t12:null,bv:null,cfs:null,dq:null,gl:null,capex:null};   // per report: {data, file, sheet}
 /* outdated: someone else changed the report since this page was opened, so what is stored is not what is shown. */
-/* residents: what is chosen above the delinquency table: {status, owed, late, sort} */
+/* residents: what is chosen above the delinquency table: {status, owed, late: sets of values, sort} */
 const page={tab:"summary",open:new Set(),residents:{},finalizing:false,outdated:false,leaving:false};
 let ctx=null;
 
@@ -92,7 +92,7 @@ function drawFrame(){
   put($("#meta"),h`<span>${facts}</span>${statusChip()}`);
   const back=$("#back"); back.hidden=!(REPORT&&SERVED); put(back,icon("back")); back.href="/monthly.html#"+(REPORT&&REPORT.version?"history":"create");
   put($("#actions"),h`${REPORT?"":switcher()}${ctx?downloadMenu():""}${REPORT&&canEdit()?finalMenu():""}
-    <button type="button" class="btn sq" id="theme" data-do="theme" aria-label="Switch light or dark" title="Light or dark">${icon("moon")}</button>`);
+    <button type="button" class="btn sq" id="theme" data-do="theme" aria-label="Switch light or dark" data-hint="Light or dark">${icon("moon")}</button>`);
   if(!REPORT)say(files.example?"This is a made-up example. Add your own files in the Files tab.":"");
   const list=ctx?warnings():[]; $("#warnings").hidden=!list.length;
   put($("#warnings"),h`${icon("alert")}<ul>${list.map(w=>h`<li>${w}</li>`)}</ul>`);
@@ -360,27 +360,54 @@ function residentRows(groups,together){
 /* Drawn with everyone in it, as the PDF needs it. drawResidents() then narrows it on the page. */
 function viewDelinquency({D,period}){
   if(!D)return need("dq");
-  const d=data.dq.data, t=D.totals, groups=RESIDENT_GROUPS.filter(g=>D.groups[g]), {status="",owed="",late=""}=page.residents;
-  const statuses=groups.flatMap(g=>{ const inside=[...new Set(D.groups[g].rows.map(statusOf))].sort((a,b)=>Object.keys(GROUP).indexOf(a)-Object.keys(GROUP).indexOf(b)); return inside.length>1?[[g,g],...inside.map(s=>[s,s,"in"])]:[[inside[0],inside[0]]]; });
-  const steps=(all,of)=>all.filter(([from])=>d.residents.some(r=>stepOf(all,of(r))===from));
+  const d=data.dq.data, t=D.totals, groups=RESIDENT_GROUPS.filter(g=>D.groups[g]), order=Object.keys(GROUP);
+  const statuses=groups.map(g=>[g,[...new Set(D.groups[g].rows.map(statusOf))].sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(s=>[s,s])]);
+  const steps=(all,of)=>[["",all.filter(([from])=>d.residents.some(r=>stepOf(all,of(r))===from))]];
   const table=h`<table class="narrow residents"><thead><tr>${sortHeads(RESIDENT_COLUMNS,"sort-residents")}${col("Notes","l gap")}</tr></thead><tbody id="residents">${residentRows(groups.map(g=>[g,D.groups[g].rows]),"All accounts")}</tbody></table>`;
   return h`${strip([["Total owed",usd(t.total),`${pct(D.pctRent)} of ${onlyMonth(period)} rent`,"",`${plural(t.count,"account")}, ${usd(D.avg)} on average`],...groups.map(g=>[g,usd(D.groups[g].total),plural(D.groups[g].count,"account")])])}
-    ${section("Accounts",[t.count,snapshotDay(d)].filter(Boolean).join(", "),h`<div class="acts fil">${select("d-status",[["","All statuses"],...statuses],status,"Status")}${select("d-owed",[["","Any amount"],...steps(OWED,r=>r.total)],owed,"Amount owed")}
-        ${select("d-late",[["","Any times late"],...steps(LATE,r=>r.times_late)],late,"Times late")}<button type="button" class="link" id="clear-residents" data-do="clear-residents" hidden>Clear all</button></div>
+    ${section("Accounts",[t.count,snapshotDay(d)].filter(Boolean).join(", "),h`<div class="acts fil">${multi("status","Status",statuses)}${multi("owed","Amount owed",steps(OWED,r=>r.total))}
+        ${multi("late","Times late",steps(LATE,r=>r.times_late))}<button type="button" class="link" id="clear-residents" data-do="clear-residents" hidden>Clear all</button></div>
       ${scroller("Accounts",table)}<p class="foot">From ${data.dq.file}${data.dq.sheet?`, tab ${data.dq.sheet}`:""}. ${d.asOf}. ${d.printed?`${d.printed}. `:""}${D.ok&&d.footer?"The accounts match ResMan's total.":""}</p>`,search("Find a unit or resident"))}`;
 }
+/* A filter of several choices, as on the Daily Report pages. groups: [name, [[value, text], ...]]; a named group of more than one gets a box for all of it. */
+const chosen=key=>page.residents[key]??=new Set();
+function multi(key,name,groups){
+  const box=([value,text],inside)=>h`<label class="${inside?"in":""}"><input type="checkbox" value="${value}" data-filter="${key}" ${chosen(key).has(String(value))?h`checked`:""}>${text}</label>`;
+  return h`<div class="multi"><button type="button" class="multi-open" id="d-${key}" popovertarget="d-${key}-list">${name}<span class="count" ${chosen(key).size?"":h`hidden`}>${chosen(key).size}</span>${icon("open")}</button>
+    <div class="multi-list" id="d-${key}-list" popover role="group" aria-label="${name}"><div class="multi-all"><button type="button" data-do="multi-all" data-key="${key}">All</button><button type="button" data-do="multi-none" data-key="${key}">None</button></div>
+    ${groups.map(([group,options])=>group&&options.length>1?h`<div><label><input type="checkbox" data-filter="${key}" data-whole>${group}</label>${options.map(o=>box(o,true))}</div>`:options.map(o=>box(o)))}</div></div>`;
+}
+/* Boxes, badge and table follow what is chosen. */
+function choicesChanged(){
+  for(const box of $$("[data-filter]:not([data-whole])"))box.checked=chosen(box.dataset.filter).has(box.value);
+  for(const whole of $$("[data-whole]")){ const inside=$$(".in input",whole.closest("div")), on=inside.filter(b=>b.checked).length; whole.checked=on===inside.length; whole.indeterminate=on>0&&!whole.checked; }
+  for(const key of ["status","owed","late"]){ const badge=$(`#d-${key} .count`); badge.textContent=chosen(key).size; badge.hidden=!chosen(key).size; }
+}
+document.addEventListener("change",e=>{
+  const {filter,whole}=e.target.dataset; if(!filter)return;
+  for(const box of whole==null?[e.target]:$$(".in input",e.target.closest("div")))e.target.checked?chosen(filter).add(box.value):chosen(filter).delete(box.value);
+  drawResidents();
+});
+/* Below its button, or above it where there is more room. */
+document.addEventListener("beforetoggle",e=>{
+  const list=e.target; if(e.newState!=="open"||!list.matches(".multi-list"))return;
+  const at=list.previousElementSibling.getBoundingClientRect(), below=innerHeight-at.bottom-18, above=at.top-18, up=below<220&&above>below;
+  Object.assign(list.style,{left:Math.max(12,Math.min(at.left,innerWidth-292))+scrollX+"px",top:up?"auto":at.bottom+6+scrollY+"px",bottom:up?document.documentElement.clientHeight-at.top-scrollY+6+"px":"auto",maxHeight:Math.min(420,up?above:Math.max(180,below))+"px"});
+},true);
 function drawResidents(){
-  const {D}=ctx, {status,owed,late,sort}=page.residents, card=$("#residents").closest(".card"), q=$(".search input",card).value.trim().toLowerCase(), narrowed=!!(status||owed||late||q);
-  const isWanted=r=>(!status||[statusOf(r),groupOf(r)].includes(status))&&(!owed||stepOf(OWED,r.total)===+owed)&&(!late||stepOf(LATE,r.times_late)===+late)
+  const {D}=ctx, {sort}=page.residents, card=$("#residents").closest(".card"), q=$(".search input",card).value.trim().toLowerCase(), passes=(key,value)=>!chosen(key).size||chosen(key).has(String(value));
+  const isWanted=r=>passes("status",statusOf(r))&&passes("owed",stepOf(OWED,r.total))&&passes("late",stepOf(LATE,r.times_late))
     &&(!q||[r.unit,r.resident,statusOf(r),r.notes].join(" ").toLowerCase().includes(q));
   const groups=RESIDENT_GROUPS.filter(g=>D.groups[g]).map(g=>[g,sortRows(D.groups[g].rows.filter(isWanted),RESIDENT_COLUMNS,sort)]).filter(([,rows])=>rows.length);
+  const count=sum(groups.map(([,rows])=>rows.length)), narrowed=count<D.totals.count; choicesChanged();
   put($("#residents"),residentRows(groups,narrowed?"Shown":"All accounts")); markSorted(card,sort);
-  const count=sum(groups.map(([,rows])=>rows.length)); $("h2 span",card).textContent=[narrowed?`${count} of ${D.totals.count}`:count,snapshotDay(data.dq.data)].filter(Boolean).join(", ");
-  $("#clear-residents").hidden=!narrowed; clearMarks(); freezeHeads();
+  $("h2 span",card).textContent=[narrowed?`${count} of ${D.totals.count}`:count,snapshotDay(data.dq.data)].filter(Boolean).join(", ");
+  $("#clear-residents").hidden=!q&&!["status","owed","late"].some(key=>chosen(key).size); clearMarks(); freezeHeads();
 }
-document.addEventListener("change",e=>{ const key=e.target.id.match(/^d-(status|owed|late)$/)?.[1]; if(key){ page.residents[key]=e.target.value; drawResidents(); } });
+
 
 /* ---------- tips: chart months and notes ---------- */
+const HAS_TIP="[data-tip],[data-ledger],.note:not(.add)";
 /* Beside the pointer: to its right, or to its left where the right side has no room. */
 function showTip(el,x,y){
   const tip=$("#tip"); if(el.matches(".cut")&&el.scrollWidth<=el.clientWidth){ hideTip(); return; }   // all of it can be read already
@@ -407,7 +434,9 @@ const ACTIONS={
     pop.hidden=false; el.setAttribute("aria-expanded","true"); $("input:not(:disabled),button:not(:disabled)",pop)?.focus(); },
   full:el=>openFullScreen(el.closest(".card")),
   "sort-residents"({dataset:{by}}){ page.residents.sort=nextSort(page.residents.sort,by,["total","previous_balance","net_change","times_late"].includes(by)); drawResidents(); },
-  "clear-residents"(el){ const {sort}=page.residents, card=el.closest(".card"); page.residents={sort}; for(const list of $$(".fil select",card))list.value=""; $(".search input",card).value=""; drawResidents(); $("#d-status").focus(); },
+  "clear-residents"(el){ const {sort}=page.residents; page.residents={sort}; $(".search input",el.closest(".card")).value=""; drawResidents(); $("#d-status").focus(); },
+  "multi-all"(el){ for(const box of $$("[value]",el.closest(".multi-list")))chosen(el.dataset.key).add(box.value); drawResidents(); },
+  "multi-none"(el){ chosen(el.dataset.key).clear(); drawResidents(); },
 };
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-do]"), pop=e.target.closest(".pw");
@@ -421,9 +450,9 @@ document.addEventListener("keydown",e=>{
   if($$(".pop").some(p=>!p.hidden)){ if(!page.finalizing)closeMenus(); } else closeAccount();
 });
 document.addEventListener("focusin",e=>{ const pop=$$(".pop").find(p=>!p.hidden); if(pop&&!page.finalizing&&!pop.parentElement.contains(e.target)&&!e.target.closest("dialog"))closeMenus();
-  const el=e.target.closest("[data-tip],[data-ledger]"); if(el&&el.matches(":focus-visible")){ const r=el.getBoundingClientRect(); showTip(el,r.left,r.top); } });
+  const el=e.target.closest(HAS_TIP); if(el&&tabbed){ const r=el.getBoundingClientRect(); showTip(el,r.left,r.top); } });
 document.addEventListener("focusout",hideTip);
-document.addEventListener("mousemove",e=>{ const el=e.target.closest&&e.target.closest("[data-tip],[data-ledger]"); if(el)showTip(el,e.clientX,e.clientY); else if($("#tip"))hideTip(); });
+document.addEventListener("mousemove",e=>{ const el=e.target.closest&&e.target.closest(HAS_TIP); if(el)showTip(el,e.clientX,e.clientY); else if($("#tip"))hideTip(); });
 document.addEventListener("scroll",()=>hideTip(),{passive:true,capture:true});
 
 /* ---------- start ---------- */

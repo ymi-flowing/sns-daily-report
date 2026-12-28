@@ -103,6 +103,18 @@ def numbers(text):
     return {int(whole(Decimal(n))) for n in found}
 
 
+def as_now(code, short):
+    """An old note, "Filing fee × 2 ($620) · Writ ($90)", the way it is written today: a line for each, and income as plus."""
+    def line(part):
+        m = re.fullmatch(r"(.+?)(?: × (\d+))? \((−?)(\$[\d,]+)\)", part)
+        if not m:
+            return part
+        minus = bool(m[3]) == (code[0] in "67" or code.startswith("1750"))
+        return f"{m[2] + ' x ' if m[2] else ''}{m[1]} = {'- ' if minus else ''}{m[4]}"
+    lines = [line(part) for part in short.split(" · ")]
+    return " ".join(f"• {x}" for x in lines) if len(lines) > 1 else lines[0]
+
+
 def whole(number, places=0):
     return number.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
 
@@ -383,11 +395,17 @@ class ParityTest(BrowserTest):
             for note in notes:
                 with self.subTest(code=note["code"]):
                     cell = new.locator(f'[data-note-cell="{note["code"]}"]')
-                    self.assertEqual(cell.inner_text().strip().replace("-\u00a0$", "−$"), note["short"])  # minus values are written another way now
+                    shown_now, before = re.sub(r"\s+", " ", cell.inner_text()).strip(), as_now(note["code"], note["short"])
+                    if before.endswith("• +1 more"):  # that one is written out now
+                        shown_now, before = shown_now[:len(before) - 9], before[:-9]
+                    self.assertEqual(shown_now, before)
                     cell.locator("button").click()
                     lines = new.locator("#account tbody tr").evaluate_all(
                         "rows=>rows.map(tr=>[...tr.cells].map(c=>c.textContent.trim()).filter(Boolean).join(' '))")
-                    self.assertEqual([re.sub(r"-\s\$([\d,.]+)", r"(\1)", line).replace("$", "") for line in lines], note["lines"])  # amounts look different now
+                    # amounts look different now, and income is plus
+                    plain = [re.sub(r"-\s\$([\d,.]+)$", r"(\1)", line).replace("$", "") for line in lines]
+                    turned = [re.sub(r"\(([\d,.]+)\)$|([\d,.]+)$", lambda m: m[1] or f"({m[2]})", line) for line in note["lines"]]
+                    self.assertEqual(plain, note["lines"] if note["code"][0] in "67" or note["code"].startswith("1750") else turned)
                     new.keyboard.press("Escape")
 
 

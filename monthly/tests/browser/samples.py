@@ -52,7 +52,7 @@ RESIDENTS = [  # unit, status, net change, previous balance, times late, note
     ("905", "Under Eviction", 1310.45, 1000, 5, "3-day notice posted"), ("401", "Former", 0, 4120.15, 4, "Ready for collections"),
     ("1207", "Evicted", 395.3, 2300, 9, ""), ("606", "Cancelled", 140, 0, 0, "Application fee")]
 LEDGER = [  # account, lines: vendor, description, amount
-    ("4200-0010 Vacancy Loss", [("", "Vacancy", -29400.5), ("", "Vacancy move-in proration", 1210.25)]),
+    ("4200-0010 Vacancy Loss", [("", "Vacancy", 29400.5), ("", "Vacancy move-in proration", -1210.25)]),
     ("6100-0140 Eviction Expense", [("County Clerk", "Filing fee", 310), ("County Clerk", "Filing fee", 310), ("County Clerk", "Writ", 90)]),
     ("6500-0020 HVAC Supplies/Repairs", [("Cool Air", "Unit #214 - Compressor", 1480), ("Cool Air", "Unit #1015 - Capacitor", 65), ("Cool Air", "Unit #318 - Capacitor", 65)]),
     ("6500-0040 Plumbing Repairs/Supplies", [("Pipe Works", "Main line jetting", 950), ("Pipe Works", "Voided Main line jetting", -950)]),
