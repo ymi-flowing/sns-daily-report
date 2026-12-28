@@ -200,11 +200,14 @@ table.sized tr>:first-child:not([colspan]){width:var(--first);min-width:var(--fi
 
 /* one resident a line, all lines of one height */
 .residents tbody tr:not(.sep)>*{height:46px;padding-block:0;white-space:nowrap}
-.residents tr>*{padding-inline:8px}
+.residents tr>*{padding-inline:7px}
+.residents thead th{white-space:normal;height:44px;line-height:1.25;vertical-align:middle}
+.residents thead th:not(.l) .sort{text-align:right}
+.residents .sort{height:auto}
 .residents tr>:first-child{padding-left:14px}
 .residents .grp>*{background:var(--sub)}
-.residents .rest{width:44%;max-width:0}
-.residents .gap{padding-left:20px}
+.residents .rest{width:44%;min-width:180px;max-width:0}
+.residents .gap{padding-left:16px}
 .residents th[colspan]{border-right:0}
 .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
 .two-lines{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
@@ -373,6 +376,13 @@ html.pdf .residents .rest{max-width:none;min-width:320px}
 html.pdf .remark span{position:static;max-width:none}
 
 /* ---------- smaller screens ---------- */
+/* the notes get a third line. Not 1200, the width the PDF is drawn at */
+@media(max-width:1199px){
+  .residents tbody tr:not(.sep)>*{height:60px}
+  .two-lines{-webkit-line-clamp:3}
+  .cut{max-width:118px}
+  .residents .chip{font-size:11px;padding:3px 8px}
+}
 @media(max-width:1000px){
   .two{grid-template-columns:minmax(0,1fr)}
   .strip{grid-template-columns:repeat(3,minmax(0,1fr))}

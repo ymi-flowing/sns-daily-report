@@ -996,7 +996,7 @@ class ReportPageTest(BrowserTest):
         page.mouse.wheel(0, 460)
         page.wait_for_selector(".frozen table")
         there, button = page.evaluate("scrollY"), page.locator(".frozen th:has-text('Unit') .sort").bounding_box()
-        page.mouse.click(button["x"] + 8, button["y"] + 15)  # sorts from there too, and the page stays where it is
+        page.mouse.click(button["x"] + 8, button["y"] + button["height"] / 2)  # sorts from there too, and the page stays where it is
         self.assertEqual(page.evaluate("scrollY"), there)
         self.assertEqual(page.get_attribute("#view .scroll th:has-text('Unit')", "aria-sort"), "ascending")
         self.assertEqual(page.get_attribute(".frozen th:has-text('Unit')", "aria-sort"), "ascending")
@@ -1267,14 +1267,18 @@ class ReportPageTest(BrowserTest):
         self.assertEqual(units(), {g: sorted(u, key=int, reverse=True) for g, u in before.items()})
 
     def test_delinquency_rows_have_one_height(self):
-        for width in (1440, 390):
+        for width, height in ((1440, 46), (957, 60), (390, 60)):
             page = self.draft({"width": width})
             self.go(page, "del")
             with self.subTest(width=width):
+                self.assertGreaterEqual(page.locator("#residents .rest").first.bounding_box()["width"], 180)  # never squeezed away
                 heights = page.evaluate("[...new Set([...document.querySelectorAll('#residents tr:not(.sep)')].map(r=>Math.round(r.getBoundingClientRect().height)))]")
-                self.assertEqual(heights, [46])
+                self.assertEqual(heights, [height])
+        page = self.draft({"width": 945})  # a window of 960 with its scroll bar: everything is in sight
+        self.go(page, "del")
+        self.assertLessEqual(*page.evaluate("(t=>[t.offsetWidth,t.parentElement.clientWidth])(document.querySelector('.residents'))"))
         note = page.locator("#residents .rest", has_text="Hearing on October 12")
-        self.assertEqual(note.locator(".two-lines").evaluate("el=>[el.clientHeight<=34,el.clientHeight>20]"), [True, True])  # two lines of it
+        self.assertEqual(note.locator(".two-lines").evaluate("el=>[el.clientHeight<=51,el.clientHeight>20]"), [True, True])  # more than one line of it
         note.scroll_into_view_if_needed()
         note.hover()
         self.assertIn("full balance is due before the hearing.", page.inner_text("#tip"))
