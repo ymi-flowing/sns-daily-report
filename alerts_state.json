@@ -28,10 +28,6 @@
       "firstSeen": "2026-12-26",
       "lastMsg": "Past Available Date"
     },
-    "AP|ntvList|121b10c5-f6a0-4581-824b-889d1bef640e": {
-      "firstSeen": "2026-12-28",
-      "lastMsg": "5 business days to get ready"
-    },
     "AP|vacantNotReadyList|42dcd949-b239-4c52-8f53-afac6fc27dc8": {
       "firstSeen": "2026-12-28",
       "lastMsg": "Past Available Date"
@@ -68,25 +64,13 @@
       "firstSeen": "2026-12-25",
       "lastMsg": "Past Available Date"
     },
-    "MOC|ntvList|113f7345-e743-4f9f-9309-42627e0b3d19": {
+    "MOC|insufficientNoticeList|21ca2717-066a-4e26-823f-775eed82ce23": {
       "firstSeen": "2026-12-28",
-      "lastMsg": "Available 205 business days before move-out"
+      "lastMsg": "Lease ends in 46d \u2014 renewal not signed"
     },
-    "MOC|ntvList|59acac8c-e998-4312-897e-a72cc054b1cc": {
+    "MOC|insufficientNoticeList|390546cc-b139-4125-bc80-78c8013d5ad4": {
       "firstSeen": "2026-12-28",
-      "lastMsg": "Available 308 business days before move-out"
-    },
-    "MOC|ntvList|c3520717-69bd-454f-b341-6e588e3a05f4": {
-      "firstSeen": "2026-12-28",
-      "lastMsg": "Available 122 business days before move-out"
-    },
-    "MOC|ntvList|e5873791-ca63-40d2-a196-f1a80b511a83": {
-      "firstSeen": "2026-12-28",
-      "lastMsg": "6 business days to get ready \u2022 Classic Unit - please update the unit type"
-    },
-    "MOC|ntvList|ea6120bc-f12b-433a-bda4-4cdf3b8593d1": {
-      "firstSeen": "2026-12-28",
-      "lastMsg": "Available 329 business days before move-out"
+      "lastMsg": "Lease ends in 46d \u2014 renewal not signed"
     },
     "MOC|vacantNotReadyList|95203f8c-30f8-40e3-a6ef-63ad5ace2998": {
       "firstSeen": "2026-12-25",
@@ -104,14 +88,6 @@
       "firstSeen": "2026-12-24",
       "lastMsg": "Lease ends in 11d \u2014 renewal not signed"
     },
-    "MUSO|pendingInRealUnitList|045cecc4-8738-4f79-8a19-edd616146918": {
-      "firstSeen": "2026-12-27",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "MUSO|pendingInRealUnitList|ef39dcac-9e5b-4abe-bdc0-4403814132e8": {
-      "firstSeen": "2026-12-27",
-      "lastMsg": "Pending applicant in a real unit"
-    },
     "MUSO|vacantNotReadyList|da9a4b5d-4ad5-4353-aa64-879e55e40325": {
       "firstSeen": "2026-12-24",
       "lastMsg": "Past Available Date"
@@ -124,9 +100,13 @@
       "firstSeen": "2026-12-28",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
     },
-    "ORT|ntvList|6cd4dab3-2207-42c4-b2b9-55832dfe1a9a": {
-      "firstSeen": "2026-12-27",
-      "lastMsg": "9 business days to get ready"
+    "ORT|ntvList|fc47ed4d-a214-446a-aa17-45f958501740": {
+      "firstSeen": "2026-12-28",
+      "lastMsg": "5 business days to get ready"
+    },
+    "ORT|pendingInRealUnitList|fedb72d0-8de1-40b0-80a7-c3892cb20b8d": {
+      "firstSeen": "2026-12-28",
+      "lastMsg": "Pending applicant in a real unit"
     },
     "ORT|vacantNotReadyList|be1ccb7b-de47-4958-8d35-7df5d6877494": {
       "firstSeen": "2026-12-16",
