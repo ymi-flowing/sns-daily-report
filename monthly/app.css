@@ -59,7 +59,6 @@ tr.older>*{background:var(--sub)}
 .filters{padding:16px}
 .beside{margin:0}
 .fil .from{flex-basis:260px}
-.fil .sel select{min-width:180px}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 .fields.start{align-items:start}
 .checks{padding-top:0}
@@ -96,8 +95,6 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
   .steps{grid-template-columns:minmax(0,1fr)}
   .steps li{display:flex;align-items:center;gap:10px}
   .steps li::before{width:40px;margin:0}
-  .fil .sel{flex:1 1 40%}
-  .fil .sel select{min-width:0}
   .fil .beside+.sel{flex:1 1 30%}
   .save p{flex-basis:100%}
   .save p:empty{display:none}

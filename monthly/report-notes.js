@@ -45,9 +45,7 @@ function accountTitle(key){
 /* ---------- one account in a popup: its note, and the ledger lines behind the figure ---------- */
 let account=null;   // {key, opener, lines, sort: {by, down}, editing}; the note is locked until its pen is clicked
 const openKey=()=>account&&account.key;
-/* name, class, and what the column is sorted by */
-const LINE_COLUMNS={date:["Date","",t=>t.date.replace(/^(..).(..).(.{4})$/,"$3$1$2")],vendor:["Vendor","l",t=>t.vendor],desc:["Description","l",t=>t.desc],net:["Amount","",t=>t.net]};
-const inOrder=new Intl.Collator("en",{numeric:true,sensitivity:"base"}).compare;
+const LINE_COLUMNS={date:["Date","",t=>byDate(t.date)],vendor:["Vendor","l",t=>t.vendor],desc:["Description","l",t=>t.desc],net:["Amount","",t=>t.net]};
 function openAccount(key,opener){
   closeAccount(false);
   // two accounts can share a note, but a figure in the tables is of one of them
@@ -64,7 +62,7 @@ function openAccount(key,opener){
           <button type="button" class="link" id="note-retry" data-do="save-note">Retry</button><button type="button" class="link" id="note-undo" data-do="undo-note">Cancel</button>
           <button type="button" class="link" id="note-ledger" data-do="ledger-note">Use the General Ledger note</button></div>
         <p class="error" id="note-error"></p><div class="notice warn" id="note-clash" role="alert" hidden></div><div class="notice info" id="note-outdated" hidden>${outdatedNotice()}</div>`:h`<p class="mut">${why()}</p>`}</div>
-    ${lines.length?h`<div class="lines" tabindex="0" role="region" aria-label="General Ledger lines"><table><thead><tr>${Object.entries(LINE_COLUMNS).map(([by,[name,cls]])=>h`<th scope="col" class="${cls}"><button type="button" class="sort" data-do="sort" data-by="${by}">${name}${icon("open")}</button></th>`)}</tr></thead>
+    ${lines.length?h`<div class="lines" tabindex="0" role="region" aria-label="General Ledger lines"><table><thead><tr>${sortHeads(LINE_COLUMNS,"sort")}</tr></thead>
       <tbody></tbody><tfoot><tr><td class="l" colspan="3">${plural(lines.length,"General Ledger line")}</td><td>${money(ledger.net,true)}</td></tr></tfoot></table></div>`:""}`);
   let pressed=null; box.addEventListener("mousedown",e=>{ pressed=e.target; });   // selecting text may end beside the popup
   box.addEventListener("click",e=>{ if(e.target===box&&pressed===box)closeAccount(); });
@@ -80,10 +78,8 @@ function closeAccount(giveBack=true){
   if(giveBack)(opener&&opener.isConnected?opener:$$("[data-note-cell]").find(el=>el.dataset.noteCell===key)?.firstElementChild)?.focus();
 }
 function drawLines(){
-  const {lines,sort}=account, of=sort&&LINE_COLUMNS[sort.by][2], way=sort&&sort.down?-1:1;
-  const sorted=!sort?lines:[...lines].sort((a,b)=>{ const x=of(a), y=of(b); return typeof x==="number"?way*(x-y):!x-!y||way*inOrder(x,y); });   // empty ones last
-  for(const button of $$("#account .sort"))sort&&sort.by===button.dataset.by?button.parentElement.setAttribute("aria-sort",sort.down?"descending":"ascending"):button.parentElement.removeAttribute("aria-sort");
-  put($("#account tbody"),sorted.map(t=>h`<tr><td>${t.date}</td><td class="l">${t.vendor}</td><td class="l">${t.desc}</td><td>${money(t.net,true)}</td></tr>`));
+  const {lines,sort}=account; markSorted($("#account"),sort);
+  put($("#account tbody"),sortRows(lines,LINE_COLUMNS,sort).map(t=>h`<tr><td>${t.date}</td><td class="l">${t.vendor}</td><td class="l">${t.desc}</td><td>${money(t.net,true)}</td></tr>`));
 }
 /* Everything around the text field that changes while a note is typed and saved. The words in the field are left alone. */
 function drawNoteState(saved){
@@ -187,7 +183,7 @@ Object.assign(ACTIONS,{
   note(el){ closeMenus(); hideTip(); openAccount(el.dataset.key,el); },
   "close-account":()=>closeAccount(),
   /* The first click on Amount puts the biggest on top, which for credits is the lowest number. */
-  sort({dataset:{by}}){ const was=account.sort; account.sort={by,down:was&&was.by===by?!was.down:by==="net"&&sum(account.lines.map(t=>t.net))>=0}; drawLines(); $("#account .lines").scrollTop=0; },
+  sort({dataset:{by}}){ account.sort=nextSort(account.sort,by,by==="net"&&sum(account.lines.map(t=>t.net))>=0); drawLines(); $("#account .lines").scrollTop=0; },
   "edit-note"(){ account.editing=true; drawNoteState(); const field=$("#note-text"); field.focus(); field.setSelectionRange(field.value.length,field.value.length); },
   "save-note":()=>saveNote(openKey(),$("#note-text").value,unsaved().get(openKey())?.was),
   "undo-note"(){ const key=openKey(); unsaved().delete(key); lockNote(); noteChanged(key); },

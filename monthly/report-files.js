@@ -102,7 +102,7 @@ function applyWaiting(){
   saveSettings(); files.news=news.length?`Settings updated from your workbook: ${news.join(", ")}.`:"";
 }
 /* Another property or month on screen. A popup that is still open belongs to the one before; its text stays on that one's shelf. */
-function useSet(key){ closeAccount(false); Object.assign(files,{current:key,example:false,news:"",removing:false}); for(const kind in data)data[kind]=files.sets[key][kind]||null; store(LAST_KEY,key); }
+function useSet(key){ closeAccount(false); Object.assign(files,{current:key,example:false,news:"",removing:false}); page.residents={}; for(const kind in data)data[kind]=files.sets[key][kind]||null; store(LAST_KEY,key); }
 function showSet(key){ useSet(key); render(); }
 function tell(message,bad=false){ Object.assign(files,{message,bad}); render(); }
 
@@ -111,8 +111,7 @@ function switcher(){
   const keys=Object.keys(files.sets); if(!keys.length)return "";
   const [name,month]=files.example||!files.current?[null,null]:splitKey(files.current), names=[...new Set(keys.map(k=>splitKey(k)[0]))].sort((a,b)=>a.localeCompare(b));
   const months=keys.filter(k=>splitKey(k)[0]===name).map(k=>splitKey(k)[1]).sort().reverse();
-  const pick=(id,label,options,value)=>h`<span class="sel"><select id="${id}" aria-label="${label}">${options.map(([v,t])=>h`<option value="${v}" ${v===value?h`selected`:""}>${t}</option>`)}</select>${icon("open")}</span>`;
-  return h`${names.length>1||!name?pick("pick-property","Property",[...(name?[]:[["","Choose a property"]]),...names.map(n=>[n,n])],name||""):""}${months.length>1?pick("pick-month","Month",months.map(m=>[m,longMonth(m)]),month):""}`;
+  return h`${names.length>1||!name?select("pick-property",[...(name?[]:[["","Choose a property"]]),...names.map(n=>[n,n])],name||"","Property"):""}${months.length>1?select("pick-month",months.map(m=>[m,longMonth(m)]),month,"Month"):""}`;
 }
 document.addEventListener("change",e=>{
   if(e.target.id==="pick-property"&&e.target.value)showSet(Object.keys(files.sets).filter(k=>splitKey(k)[0]===e.target.value).sort().at(-1));
@@ -152,7 +151,7 @@ function checklist({name,period}){
 function settingsForm({S,name,period,capexNames}){
   const year=period.slice(0,4), months=Array.from({length:12},(_,i)=>ym(year,i+1)), L=S.leasing||{}, round=v=>v==null?"":Math.round(v*10000)/10000, percent=v=>v==null?"":round(v*100);
   const field=(id,label,value,type="number")=>h`<div><label class="lab" for="${id}">${label}</label><input class="inp" id="${id}" type="${type}" ${type==="number"?h`step="any"`:""} value="${value}"></div>`;
-  const choose=(id,label,options,value)=>h`<div><label class="lab" for="${id}">${label}</label><span class="sel"><select id="${id}">${options.map(([v,t])=>h`<option value="${v}" ${v===(value||"")?h`selected`:""}>${t}</option>`)}</select>${icon("open")}</span></div>`;
+  const choose=(id,label,options,value)=>h`<div><label class="lab" for="${id}">${label}</label>${select(id,options,value||"")}</div>`;
   const grid=(title,heads,rows)=>scroller(title,h`<table class="inputs"><thead><tr><td></td>${heads.map(m=>col(m))}</tr></thead><tbody>${rows}</tbody></table>`);
   const input=(label,about,value)=>h`<td><input class="inp" type="number" step="any" aria-label="${label}" ${about} value="${value}"></td>`;
   const codes=[...new Set([...Object.keys(S.capexBudget||{}),...Object.keys(data.capex?data.capex.data.accounts:{}),...(data.cfs?data.cfs.data.lines.filter(l=>/^1750/.test(l.code||"")).map(l=>l.code):[])])].sort(), pref=prefFor(S,period), projects=Object.entries(S.capexProjects||{});

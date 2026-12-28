@@ -386,7 +386,7 @@ class ParityTest(BrowserTest):
                     cell.locator("button").click()
                     lines = new.locator("#account tbody tr").evaluate_all(
                         "rows=>rows.map(tr=>[...tr.cells].map(c=>c.textContent.trim()).filter(Boolean).join(' '))")
-                    self.assertEqual(lines, note["lines"])
+                    self.assertEqual([line.replace("$", "") for line in lines], note["lines"])  # amounts have a dollar sign now
                     new.keyboard.press("Escape")
 
 

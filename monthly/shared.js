@@ -36,8 +36,8 @@ const icon=name=>h`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d
 /* ---------- formatting ---------- */
 const WHOLE=new Intl.NumberFormat("en-US",{maximumFractionDigits:0}), CENTS=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const missing=v=>v==null||!isFinite(v);
-/* In tables: negatives in parentheses, a short dash for zero. */
-function money(v,cents){ if(missing(v))return "—"; const a=Math.abs(v); if(a<0.005)return "–"; const s=(cents?CENTS:WHOLE).format(a); return v<0?`(${s})`:s; }
+/* In tables: with a dollar sign, negatives in parentheses, a short dash for zero. */
+function money(v,cents){ if(missing(v))return "—"; const a=Math.abs(v); if(a<0.005)return "–"; const s="$"+(cents?CENTS:WHOLE).format(a); return v<0?`(${s})`:s; }
 function usd(v,cents){ if(missing(v))return "—"; const s=(cents?CENTS:WHOLE).format(Math.abs(v)); return (v<0&&/[1-9]/.test(s)?"−$":"$")+s; }
 const signedUsd=v=>v<0?usd(v):"+"+usd(v);
 function pct(v,digits=1){ if(missing(v))return "—"; const s=(Math.abs(v)*100).toFixed(digits); return (v<0&&/[1-9]/.test(s)?"−":"")+s+"%"; }
@@ -56,6 +56,8 @@ const section=(title,sub,body,tools)=>h`<section class="card clip"><div class="h
 const scroller=(label,table)=>h`<div class="scroll" tabindex="0" role="region" aria-label="${label}">${table}</div>`;
 const col=(text,cls="")=>h`<th scope="col" class="${cls}">${text}</th>`;
 const cell=(text,cls="")=>h`<td class="${cls}">${text}</td>`;
+/* A list to choose from. options: [value, text, class]. label: read out where no visible label stands next to it. The button only lets a long name end in dots. */
+const select=(id,options,value,label)=>h`<span class="sel"><select id="${id}" ${label?h`aria-label="${label}"`:""}><button><selectedcontent></selectedcontent></button>${options.map(([v,t,cls])=>h`<option value="${v}" ${cls?h`class="${cls}"`:""} ${String(v)===String(value)?h`selected`:""}>${t}</option>`)}</select>${icon("open")}</span>`;
 /* The message box of the page; its Close button runs the action "hush". */
 function say(text,bad){ const box=$("#message"); box.hidden=!text; box.classList.toggle("bad",!!bad); put(box,h`${bad?icon("alert"):""}<div class="grow">${text}</div><button type="button" class="link" data-do="hush">Close</button>`); }
 

@@ -114,10 +114,13 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
   .sel select::picker(select){margin-block:6px;min-width:max(280px,anchor-size(width));max-width:calc(100vw - 24px);max-height:max(180px,min(420px,100% - 12px));position-try-order:normal;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;
     padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink2);box-shadow:var(--menu)}
   .sel option{gap:8px;padding:7px 10px;border-radius:8px;font-size:13px;font-weight:400}
+  .sel option.in{padding-left:26px}
   .sel option::checkmark{content:"✓";flex:0 0 16px;text-align:center;font-size:11px;font-weight:900;line-height:1;color:var(--edge2)}
   .sel option:hover,.sel option:focus-visible{background:var(--hover)}
   .sel option:focus-visible{outline-offset:-2px}
 }
+.fil .sel select{min-width:180px}
+.head+.fil{padding:12px 16px;border-bottom:1px solid var(--line)}
 .lab{font-size:12px;font-weight:600;color:var(--ink3);display:block;margin-bottom:6px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;line-height:1.4}
 .chip.good{background:var(--goodbg);color:var(--good)}
@@ -166,6 +169,13 @@ tr:has(+ .remark)>*{border-bottom-color:transparent}
 .bar{display:inline-block;position:relative;width:84px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-right:8px;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;height:6px;border-radius:3px;background:var(--c1)}
 .bar i.over{background:var(--bad)}
+
+/* one resident a line, all lines of one height */
+.residents tbody tr:not(.sep)>*{height:40px;padding-block:0;white-space:nowrap}
+.residents .grp>*{background:var(--sub)}
+.residents .rest{width:38%;max-width:0}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+.rest .cut{max-width:none}
 
 /* ---------- strip of figures ---------- */
 .strip{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));margin:0}
@@ -217,7 +227,7 @@ dialog.account::backdrop{background:rgba(15,23,42,.5)}
 .lines thead th{position:sticky;top:0;z-index:1;padding-block:0}
 .lines tfoot td{position:sticky;bottom:0;background:var(--sub);font-weight:700;color:var(--ink);border-top:1px solid var(--line)}
 .sort{display:inline-flex;align-items:center;gap:4px;height:38px;border:0;padding:0;background:none;font-weight:600}
-.lines th:last-child .sort{flex-direction:row-reverse}
+th:not(.l,:first-child) .sort{flex-direction:row-reverse}
 .sort:hover{color:var(--ink)}
 .sort svg{width:12px;height:12px;opacity:0;transition:transform .15s}
 .sort:hover svg{opacity:.5}
@@ -261,11 +271,7 @@ dialog.full .plot svg{max-height:100%}
 .leg{display:flex;gap:6px 16px;font-size:12px;color:var(--ink2);flex-wrap:wrap}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .leg i.dash{height:0;width:14px;border-radius:0;border-top:2px dashed;vertical-align:3px}
-#tip{position:fixed;z-index:90;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pop);padding:6px 10px;font-size:12px;color:var(--ink2);white-space:pre-line;max-width:min(460px,calc(100vw - 16px));overflow-wrap:anywhere}
-#tip table{margin:4px 0}
-#tip tr>*{height:auto;padding:3px 0 3px 10px;background:none;position:static;border-right:0;vertical-align:top}
-#tip tr>:first-child{padding-left:0}
-#tip td.l{white-space:normal}
+#tip{position:fixed;inset:auto;margin:0;width:max-content;overflow:hidden;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pop);padding:6px 10px;font-size:12px;color:var(--ink2);white-space:pre-line;max-width:min(460px,calc(100vw - 16px));overflow-wrap:anywhere}
 
 /* ---------- the report: notes ---------- */
 .note{display:flex;align-items:center;gap:8px;max-width:230px;background:none;border:0;padding:0;height:33px;text-align:left;font-size:12px;color:var(--ink2)}
@@ -276,7 +282,6 @@ tr:hover .note.add,.note.add:focus-visible{opacity:1}
 .note .chip{padding:0 7px;font-size:11px;flex:none}
 .led{background:none;border:0;padding:0;height:32px;font-weight:inherit;color:inherit;text-decoration:underline dotted var(--line2);text-underline-offset:4px}
 .led:hover{color:var(--accent-ink);text-decoration-color:currentColor}
-.long{white-space:normal;min-width:260px;max-width:520px;padding-block:7px;overflow-wrap:anywhere}
 #note-clash{display:block}
 #note-clash blockquote{margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--card);color:var(--ink);white-space:pre-wrap}
 
@@ -299,10 +304,12 @@ html.pdf .wrap{max-width:none;margin:0;padding:0}
 html.pdf .card{box-shadow:none}
 html.pdf .scroll,html.pdf .plot{overflow:visible}
 html.pdf tr>:first-child{position:static}
-html.pdf .search,html.pdf .tg svg,html.pdf .note.add,html.pdf .note .chip.bad,html.pdf [data-do=expand],html.pdf [data-do=full]{display:none}
+html.pdf .fil,html.pdf .search,html.pdf .sort svg,html.pdf .tg svg,html.pdf .note.add,html.pdf .note .chip.bad,html.pdf [data-do=expand],html.pdf [data-do=full]{display:none}
 html.pdf .note{height:auto;width:300px;max-width:none;padding:7px 0}
 html.pdf .note>span:first-child{white-space:normal}
 html.pdf .led{text-decoration:none}
+html.pdf .residents .cut{white-space:normal;overflow:visible;padding-block:7px;min-width:190px}
+html.pdf .residents .rest{max-width:none;min-width:320px}
 html.pdf .remark span{position:static;max-width:none}
 
 /* ---------- smaller screens ---------- */
@@ -337,6 +344,11 @@ html.pdf .remark span{position:static;max-width:none}
   .narrow tbody th{min-width:92px}
   tr.acc.in th{padding-left:34px}
   .code{display:block}
+  .fil .sel{flex:1 1 40%}
+  .fil .sel select{min-width:0}
+  .residents .rest{max-width:none}
+  .cut{max-width:150px}
+  .rest .cut{max-width:260px}
   .tg{height:auto;text-align:left}
 }
 @media(hover:none){.note.add{opacity:1}}

@@ -3,7 +3,7 @@
 const exportName=ending=>`${ctx.name.replace(/[^\w &-]+/g,"").trim()} - Report ${ctx.period||""}.${ending}`;
 
 /* ---------- Excel ---------- */
-const MONEY='#,##0;(#,##0);"-"', EXACT='#,##0.00;(#,##0.00);"-"', SHARE="0.00%", COUNT="0";
+const MONEY='$#,##0;($#,##0);"-"', EXACT='$#,##0.00;($#,##0.00);"-"', SHARE="0.00%", COUNT="0";
 /* A row whose numbers have another format than money: one format, or {column: format}. */
 const formatted=(format,...values)=>Object.assign(values,{format});
 function addSheet(XLSX,book,name,rows,widths,usual=MONEY){

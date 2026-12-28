@@ -23,7 +23,8 @@ const KINDS={
 let REPORT=null, SERVED=false, appSettings=null;
 const data={t12:null,bv:null,cfs:null,dq:null,gl:null,capex:null};   // per report: {data, file, sheet}
 /* outdated: someone else changed the report since this page was opened, so what is stored is not what is shown. */
-const page={tab:"summary",open:new Set(),finalizing:false,outdated:false,leaving:false};
+/* residents: what is chosen above the delinquency table: {status, owed, late, sort} */
+const page={tab:"summary",open:new Set(),residents:{},finalizing:false,outdated:false,leaving:false};
 let ctx=null;
 
 const canEdit=()=>!page.finalizing&&(REPORT?SERVED&&REPORT.mode==="draft":!!ctx);
@@ -123,6 +124,16 @@ const cells=values=>values.map(v=>cell(money(v)));
 const separator=columns=>h`<tr class="sep"><td colspan="${columns}"></td></tr>`;
 const search=what=>h`<label class="search">${icon("find")}<input type="search" placeholder="${what}" aria-label="${what}"></label>`;
 const nothingFound=(columns,what)=>h`<tr class="none" hidden><th scope="row" colspan="${columns}">No ${what} matches.</th></tr>`;
+/* Tables that sort by a click on a heading. columns: key -> [name, class, what a row is sorted by]; sort: {by, down} or nothing yet. */
+const inOrder=new Intl.Collator("en",{numeric:true,sensitivity:"base"}).compare;
+const byDate=text=>String(text??"").replace(/^(..).(..).(.{4})$/,"$3$1$2");
+const sortHeads=(columns,action)=>Object.entries(columns).map(([by,[name,cls]])=>h`<th scope="col" class="${cls}"><button type="button" class="sort" data-do="${action}" data-by="${by}">${name}${icon("open")}</button></th>`);
+const nextSort=(sort,by,down=false)=>({by,down:sort&&sort.by===by?!sort.down:down});
+function sortRows(rows,columns,sort){
+  if(!sort)return rows; const of=columns[sort.by][2], way=sort.down?-1:1;
+  return [...rows].sort((a,b)=>{ const x=of(a), y=of(b); return typeof x==="number"&&typeof y==="number"?way*(x-y):!x-!y||way*inOrder(x,y); });   // empty ones last
+}
+function markSorted(box,sort){ for(const button of $$(".sort",box))sort&&sort.by===button.dataset.by?button.parentElement.setAttribute("aria-sort",sort.down?"descending":"ascending"):button.parentElement.removeAttribute("aria-sort"); }
 const accountName=l=>h`<span class="code">${l.code}</span>${l.name}`;
 const source=(...reports)=>h`<p class="foot">From ${reports.filter(Boolean).map((r,i)=>`${i?" and ":""}${r.file}${r.sheet?`, tab ${r.sheet}`:""}`)}. ${reports[0].data.basis||reports[0].data.asOf}</p>`;
 const usedBar=(share,over=share>1)=>h`<span class="bar"><i class="${over?"over":""}" style="width:${Math.max(0,Math.min(100,(share||0)*100)).toFixed(0)}%"></i></span>${pct(share,0)}`;
@@ -155,6 +166,7 @@ function groupedRows(lines,{columns,row,figures,blank=()=>cell("")}){
 const accountTools=()=>h`${search("Find an account")}<button type="button" class="btn sm" data-do="expand">Expand all</button>`;
 /* Shows the rows that belong on screen: those of open groups, or those that match the search. */
 function showRows(card){
+  if($("#residents",card)){ drawResidents(); return; }
   const box=$(".search input",card), rows=$$("tbody tr",card); if(!rows.length)return;
   const q=box?box.value.trim().toLowerCase():"", found=new Set(); let hits=0;
   for(const tr of rows)if(tr.classList.contains("acc")){ const hit=!q||tr.textContent.toLowerCase().includes(q); if(hit){ hits++; found.add(tr.dataset.in); }
@@ -324,26 +336,55 @@ function viewCapexTab({C,period}){
 /* ---------- Delinquency ---------- */
 const STATUS_CHIPS={"Current":"good","Pending Renewal":"info","Notice to Vacate":"warn","Under Eviction":"bad"};
 const RESIDENT_GROUPS=["Current residents","Under eviction","Former residents","Other"];
+/* The steps of the Delinquency dashboard, each from this figure on. */
+const OWED=[[0,"Up to $100"],[100,"$100 to $500"],[500,"$500 to $1,000"],[1000,"$1,000 to $2,500"],[2500,"$2,500 to $5,000"],[5000,"$5,000 or more"]];
+const LATE=[[0,"Never late"],[1,"Late 1 or 2 times"],[3,"Late 3 to 5 times"],[6,"Late 6 to 10 times"],[11,"Late 11 to 20 times"],[21,"Late 21 times or more"]];
+const stepOf=(steps,v)=>(steps.findLast(([from])=>v>=from)||steps[0])[0];
+const statusOf=r=>r.status||"No status", groupOf=r=>GROUP[r.status]||"Other";
+const RESIDENT_COLUMNS={unit:["Unit","",r=>r.unit],resident:["Resident","l",r=>r.resident],status:["Status","l",statusOf],total:["Owed","",r=>r.total],previous_balance:["Owed before","",r=>r.previous_balance],
+  net_change:["Change","",r=>r.net_change],times_late:["Times late","",r=>r.times_late],lease_end:["Lease end","",r=>byDate(r.lease_end)],move_out:["Move out","",r=>byDate(r.move_out)]};
+/* One line each, whatever they hold: a long text ends in dots and shows in full on hover. */
+const cut=text=>text?h`<div class="cut" tabindex="0" data-tip="${text}">${text}</div>`:"";
+function residentRows(groups,together){
+  const sums=(name,rows,cls)=>h`<tr class="${cls}"><th scope="row">${name}</th><td class="l">${plural(rows.length,"account")}</td><td></td>${cells(["total","previous_balance","net_change"].map(k=>sum(rows.map(r=>r[k]))))}<td colspan="4"></td></tr>`;
+  const resident=r=>h`<tr class="acc"><th scope="row" class="key">${r.unit}</th><td class="l">${cut(r.resident)}</td><td class="l"><span class="chip ${STATUS_CHIPS[r.status]||"off"}">${statusOf(r)}</span></td>
+    <td class="tot">${money(r.total)}</td>${cells([r.previous_balance,r.net_change])}${cell(r.times_late)}${cell(r.lease_end)}${cell(r.move_out)}<td class="l gap rest">${cut(r.notes)}</td></tr>`;
+  return groups.length?h`${groups.map(([name,rows])=>h`${sums(name,rows,"grp")}${rows.map(resident)}`)}${separator(10)}${sums(together,groups.flatMap(([,rows])=>rows),"sum")}`
+    :h`<tr class="none"><th scope="row" colspan="10">No account matches.</th></tr>`;
+}
+/* Drawn with everyone in it, as the PDF needs it. drawResidents() then narrows it on the page. */
 function viewDelinquency({D,period}){
   if(!D)return need("dq");
-  const d=data.dq.data, t=D.totals, groups=RESIDENT_GROUPS.filter(g=>D.groups[g]), sums=rows=>["total","previous_balance","net_change"].map(k=>sum(rows.map(r=>r[k])));
-  const resident=r=>h`<tr class="acc"><th scope="row" class="key">${r.unit}</th>${cell(r.resident,"l")}<td class="l"><span class="chip ${STATUS_CHIPS[r.status]||"off"}">${r.status||"—"}</span></td>
-    <td class="tot">${money(r.total)}</td>${cells([r.previous_balance,r.net_change])}${cell(r.times_late)}${cell(r.lease_end)}${cell(r.move_out)}<td class="l gap"><div class="long">${r.notes}</div></td></tr>`;
-  const total=(name,values)=>h`<tr class="sum"><th scope="row">${name}</th><td></td><td></td>${cells(values)}<td colspan="4"></td></tr>`;
-  const body=groups.map((g,i)=>h`${i?separator(10):""}${D.groups[g].rows.map(resident)}${total(g,sums(D.groups[g].rows))}`);
-  const table=h`<table class="narrow"><thead><tr>${col("Unit")}${col("Resident","l")}${col("Status","l")}${col("Owed")}${col("Owed before")}${col("Change")}${col("Times late")}${col("Lease end")}${col("Move out")}${col("Notes","l gap")}</tr></thead>
-    <tbody>${body}${separator(10)}${total("All accounts",[t.total,t.previous_balance,t.net_change])}${nothingFound(10,"account")}</tbody></table>`;
+  const d=data.dq.data, t=D.totals, groups=RESIDENT_GROUPS.filter(g=>D.groups[g]), {status="",owed="",late=""}=page.residents;
+  const statuses=groups.flatMap(g=>{ const inside=[...new Set(D.groups[g].rows.map(statusOf))].sort((a,b)=>Object.keys(GROUP).indexOf(a)-Object.keys(GROUP).indexOf(b)); return inside.length>1?[[g,g],...inside.map(s=>[s,s,"in"])]:[[inside[0],inside[0]]]; });
+  const steps=(all,of)=>all.filter(([from])=>d.residents.some(r=>stepOf(all,of(r))===from));
+  const table=h`<table class="narrow residents"><thead><tr>${sortHeads(RESIDENT_COLUMNS,"sort-residents")}${col("Notes","l gap")}</tr></thead><tbody id="residents">${residentRows(groups.map(g=>[g,D.groups[g].rows]),"All accounts")}</tbody></table>`;
   return h`${strip([["Total owed",usd(t.total),`${pct(D.pctRent)} of ${onlyMonth(period)} rent`,"",`${plural(t.count,"account")}, ${usd(D.avg)} on average`],...groups.map(g=>[g,usd(D.groups[g].total),plural(D.groups[g].count,"account")])])}
-    ${section("Accounts",[t.count,snapshotDay(d)].filter(Boolean).join(", "),h`${scroller("Accounts",table)}<p class="foot">From ${data.dq.file}${data.dq.sheet?`, tab ${data.dq.sheet}`:""}. ${d.asOf}. ${d.printed?`${d.printed}. `:""}${D.ok&&d.footer?"The accounts match ResMan's total.":""}</p>`,search("Find a unit or resident"))}`;
+    ${section("Accounts",[t.count,snapshotDay(d)].filter(Boolean).join(", "),h`<div class="acts fil">${select("d-status",[["","All statuses"],...statuses],status,"Status")}${select("d-owed",[["","Any amount"],...steps(OWED,r=>r.total)],owed,"Amount owed")}
+        ${select("d-late",[["","Any times late"],...steps(LATE,r=>r.times_late)],late,"Times late")}<button type="button" class="link" id="clear-residents" data-do="clear-residents" hidden>Clear all</button></div>
+      ${scroller("Accounts",table)}<p class="foot">From ${data.dq.file}${data.dq.sheet?`, tab ${data.dq.sheet}`:""}. ${d.asOf}. ${d.printed?`${d.printed}. `:""}${D.ok&&d.footer?"The accounts match ResMan's total.":""}</p>`,search("Find a unit or resident"))}`;
 }
+function drawResidents(){
+  const {D}=ctx, {status,owed,late,sort}=page.residents, card=$("#residents").closest(".card"), q=$(".search input",card).value.trim().toLowerCase(), narrowed=!!(status||owed||late||q);
+  const isWanted=r=>(!status||[statusOf(r),groupOf(r)].includes(status))&&(!owed||stepOf(OWED,r.total)===+owed)&&(!late||stepOf(LATE,r.times_late)===+late)
+    &&(!q||[r.unit,r.resident,statusOf(r),r.notes].join(" ").toLowerCase().includes(q));
+  const groups=RESIDENT_GROUPS.filter(g=>D.groups[g]).map(g=>[g,sortRows(D.groups[g].rows.filter(isWanted),RESIDENT_COLUMNS,sort)]).filter(([,rows])=>rows.length);
+  put($("#residents"),residentRows(groups,narrowed?"Shown":"All accounts")); markSorted(card,sort);
+  const count=sum(groups.map(([,rows])=>rows.length)); $("h2 span",card).textContent=[narrowed?`${count} of ${D.totals.count}`:count,snapshotDay(data.dq.data)].filter(Boolean).join(", ");
+  $("#clear-residents").hidden=!narrowed;
+}
+document.addEventListener("change",e=>{ const key=e.target.id.match(/^d-(status|owed|late)$/)?.[1]; if(key){ page.residents[key]=e.target.value; drawResidents(); } });
 
 /* ---------- tips: chart months and notes ---------- */
+/* Beside the pointer: to its right, or to its left where the right side has no room. */
 function showTip(el,x,y){
-  const tip=$("#tip"); if(tip.source!==el){ tip.source=el; tip.textContent=el.dataset.tip||noteTip(el.dataset.key); tip.hidden=false; }
-  tip.style.left=Math.max(8,Math.min(x+14,innerWidth-tip.offsetWidth-8))+"px";
-  tip.style.top=(y-tip.offsetHeight-10>8?y-tip.offsetHeight-10:Math.min(y+18,Math.max(8,innerHeight-tip.offsetHeight-8)))+"px";
+  const tip=$("#tip"); if(el.matches(".cut")&&el.scrollWidth<=el.clientWidth){ hideTip(); return; }   // all of it can be read already
+  if(tip.source!==el){ hideTip(); tip.source=el; tip.textContent=el.dataset.tip||noteTip(el.dataset.key); tip.showPopover(); }   // shown anew, it is above an open full screen
+  const wide=tip.offsetWidth, tall=tip.offsetHeight, right=x+14;
+  tip.style.left=Math.max(8,right+wide+8<=innerWidth?right:x-14-wide)+"px";
+  tip.style.top=(y-tall-10>8?y-tall-10:Math.min(y+18,Math.max(8,innerHeight-tall-8)))+"px";
 }
-function hideTip(){ const tip=$("#tip"); tip.hidden=true; tip.source=null; }
+function hideTip(){ const tip=$("#tip"); if(tip.source)tip.hidePopover(); tip.source=null; }
 
 /* ---------- menus ---------- */
 function closeMenus(except){ for(const pop of $$(".pop"))if(pop!==except&&!pop.hidden){ const button=pop.previousElementSibling; if(pop.contains(document.activeElement))button.focus(); pop.hidden=true; button.setAttribute("aria-expanded","false"); } }
@@ -359,6 +400,8 @@ const ACTIONS={
   menu(el){ const pop=el.nextElementSibling, opening=pop.hidden; closeMenus(); if(!opening)return; if(el.id==="mark-final")drawFinal();
     pop.hidden=false; el.setAttribute("aria-expanded","true"); $("input:not(:disabled),button:not(:disabled)",pop)?.focus(); },
   full:el=>openFullScreen(el.closest(".card")),
+  "sort-residents"({dataset:{by}}){ page.residents.sort=nextSort(page.residents.sort,by,["total","previous_balance","net_change","times_late"].includes(by)); drawResidents(); },
+  "clear-residents"(el){ const {sort}=page.residents, card=el.closest(".card"); page.residents={sort}; for(const list of $$(".fil select",card))list.value=""; $(".search input",card).value=""; drawResidents(); $("#d-status").focus(); },
 };
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-do]"), pop=e.target.closest(".pw");
@@ -372,9 +415,9 @@ document.addEventListener("keydown",e=>{
   if($$(".pop").some(p=>!p.hidden)){ if(!page.finalizing)closeMenus(); } else closeAccount();
 });
 document.addEventListener("focusin",e=>{ const pop=$$(".pop").find(p=>!p.hidden); if(pop&&!page.finalizing&&!pop.parentElement.contains(e.target)&&!e.target.closest("dialog"))closeMenus();
-  const el=e.target.closest("[data-ledger]"); if(el&&el.matches(":focus-visible")){ const r=el.getBoundingClientRect(); showTip(el,r.left,r.top); } });
+  const el=e.target.closest("[data-tip],[data-ledger]"); if(el&&el.matches(":focus-visible")){ const r=el.getBoundingClientRect(); showTip(el,r.left,r.top); } });
 document.addEventListener("focusout",hideTip);
-document.addEventListener("mousemove",e=>{ const el=e.target.closest&&e.target.closest("[data-tip],[data-ledger]"); if(el)showTip(el,e.clientX,e.clientY); else if($("#tip")&&!$("#tip").hidden)hideTip(); });
+document.addEventListener("mousemove",e=>{ const el=e.target.closest&&e.target.closest("[data-tip],[data-ledger]"); if(el)showTip(el,e.clientX,e.clientY); else if($("#tip"))hideTip(); });
 document.addEventListener("scroll",()=>hideTip(),{passive:true,capture:true});
 
 /* ---------- start ---------- */

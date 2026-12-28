@@ -22,8 +22,6 @@ function redraw(el,markup){
 }
 /* For screen readers. The same words are said once. */
 function announce(text){ if($("#live").textContent!==text)$("#live").textContent=text; }
-/* options: [value, text]. label: read out where no visible label stands next to it. The button only lets a long name end in dots. */
-const select=(id,options,value,label)=>h`<span class="sel"><select id="${id}" ${label?h`aria-label="${label}"`:""}><button><selectedcontent></selectedcontent></button>${options.map(([v,t])=>h`<option value="${v}" ${String(v)===String(value)?h`selected`:""}>${t}</option>`)}</select>${icon("open")}</span>`;
 const regionChip=region=>h`<span class="chip r-${region.split(".")[0]}">${region}</span>`;
 const propertyCells=code=>{ const p=app.properties.find(x=>x.code===code); return h`<th scope="row" class="key">${p.name}</th><td class="l">${regionChip(p.region)}</td>`; };
 const tryAgain=(message,action)=>h`<div class="empty" role="alert"><p>${sentence(message)}</p><button type="button" class="btn" id="try-again" data-do="${action}">Try again</button></div>`;

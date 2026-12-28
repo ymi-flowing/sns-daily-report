@@ -744,13 +744,13 @@ class ReportPageTest(BrowserTest):
         figure(HVAC).click()
         self.assertFalse(page.is_visible("#tip"))
         self.assertIn("HVAC Supplies/Repairs", page.inner_text("#account h2"))
-        self.assertEqual(page.inner_text("#account tfoot td:last-child"), "1,610.00")  # their net change
+        self.assertEqual(page.inner_text("#account tfoot td:last-child"), "$1,610.00")  # their net change
 
     def test_the_ledger_lines_sort_by_column(self):
         page = self.draft()
         self.open_note(page)
         column = lambda n: page.locator(f"#account tbody td:nth-child({n})").all_inner_texts()
-        amounts = lambda: [float(t.replace(",", "").replace("(", "-").replace(")", "")) for t in column(4)]
+        amounts = lambda: [float(re.sub(r"[$,)]", "", t).replace("(", "-")) for t in column(4)]
         sorts = "[...document.querySelectorAll('#account thead th')].map(th=>th.getAttribute('aria-sort'))"
         before = column(3)
         self.assertGreater(len(before), 2)
@@ -767,7 +767,7 @@ class ReportPageTest(BrowserTest):
         self.assertEqual(column(3), before)  # the ledger is in order of date
         page.keyboard.press("Enter")
         self.assertEqual(column(1), sorted(column(1), reverse=True))
-        self.assertEqual(page.inner_text("#account tfoot td:last-child"), "1,610.00")
+        self.assertEqual(page.inner_text("#account tfoot td:last-child"), "$1,610.00")
 
     def test_a_figure_shows_its_own_lines_when_two_accounts_share_a_note(self):
         page = self.draft()
@@ -777,14 +777,14 @@ class ReportPageTest(BrowserTest):
         self.go(page, "bva")
         page.click("[data-do=expand]")
         page.locator('tr:has(.code:text-is("4100-0001")) .led').click()
-        self.assertEqual((page.inner_text("#account h2"), total()), ("Rent", "(900.00)"))
+        self.assertEqual((page.inner_text("#account h2"), total()), ("Rent", "($900.00)"))
         self.assertIn("shared by Gross Potential Rent and Rent", page.inner_text("#account .lab"))
         page.keyboard.press("Escape")
         self.go(page, "t12")
         page.locator('tr:has([data-note-cell="4100-0010"]) .led').click()
-        self.assertEqual((page.inner_text("#account h2"), total()), ("Gross Potential Rent", "(1,150.00)"))
+        self.assertEqual((page.inner_text("#account h2"), total()), ("Gross Potential Rent", "($1,150.00)"))
         page.click("#account th:nth-child(4) button")  # credits: the biggest first here too
-        self.assertEqual(page.locator("#account tbody td:nth-child(4)").all_inner_texts(), ["(900.00)", "(250.00)"])
+        self.assertEqual(page.locator("#account tbody td:nth-child(4)").all_inner_texts(), ["($900.00)", "($250.00)"])
 
     def test_the_note_is_locked_until_the_pen_is_clicked(self):
         self.answer(NOTES, Answer(body={"rev": "rev-1"}))
@@ -827,6 +827,117 @@ class ReportPageTest(BrowserTest):
         self.open_note(page, "6800-0010")
         self.assertTrue(page.is_editable("#note-text"))
         self.assertEqual(page.locator("#account table").count(), 0)
+
+    def test_the_box_of_a_chart_opens_where_there_is_room(self):
+        for width in (1440, 390):
+            page = self.draft({"width": width})
+            self.go(page, "charts")
+            chart = page.locator("#view .chart").first
+            chart.scroll_into_view_if_needed()
+            chart.locator(".plot").evaluate("el=>el.scrollLeft=9999")  # a phone shows a part of the chart
+            for full in (False, True):
+                if full:
+                    chart.locator("[data-do=full]").click()
+                plot = page.locator("dialog.full .plot" if full else "#view .chart:first-child .plot").first
+                plot.evaluate("el=>el.scrollLeft=9999")
+                edge = plot.bounding_box()
+                last = plot.locator(".hit").last.bounding_box()
+                x, y = min(last["x"] + last["width"], edge["x"] + edge["width"]) - 6, last["y"] + 60
+                page.mouse.move(x - 2, y)
+                page.mouse.move(x, y)
+                with self.subTest(width=width, full=full):
+                    box = page.locator("#tip").bounding_box()
+                    self.assertEqual(len(page.inner_text("#tip").splitlines()), 4)  # the month and three figures, a line each
+                    self.assertLess(box["height"], 100)
+                    self.assertLessEqual(box["x"] + box["width"], x)  # to the left of the pointer
+                    self.assertGreaterEqual(box["x"], 0)
+                    self.assertTrue(page.evaluate("document.querySelector('#tip').matches(':popover-open')"))  # above the full screen too
+        page = self.draft()
+        self.go(page, "charts")
+        first = page.locator("#view .hit").first.bounding_box()
+        page.mouse.move(first["x"] + 5, first["y"] + 60)
+        self.assertGreater(page.locator("#tip").bounding_box()["x"], first["x"] + 5)
+
+    def test_every_amount_has_its_dollar_sign(self):
+        page = self.draft()
+        for tab in TABS:
+            self.go(page, tab)
+            plain = page.evaluate(r"""()=>{ const out=[];
+                for(const table of document.querySelectorAll('#view table')){ const heads=[...table.querySelectorAll('thead tr:last-child>*')].map(h=>h.textContent.trim());
+                    for(const cell of table.querySelectorAll('tbody td'))if(/^[(−-]?[\d,.]+\)?$/.test(cell.textContent.trim())&&heads[cell.cellIndex]!=='Times late')out.push([heads[cell.cellIndex],cell.textContent]); }
+                return out; }""")
+            with self.subTest(tab=tab):
+                self.assertEqual(plain, [])
+        self.go(page, "bva")
+        self.assertRegex(page.inner_text("#view"), r"\(\$[\d,]+\)")  # a negative one
+
+    # ---- delinquency
+    def residents(self, page):
+        """What the table shows: unit -> cells, and the lines with sums: name -> cells."""
+        rows = page.locator("#residents tr:not(.sep):visible").evaluate_all("rows=>rows.map(r=>[r.className,...[...r.cells].map(c=>c.textContent.trim())])")
+        return {r[1]: r[2:] for r in rows if r[0] == "acc"}, {r[1]: r[2:] for r in rows if r[0] != "acc"}
+
+    def test_delinquency_filters(self):
+        page = self.draft()
+        self.go(page, "del")
+        everyone, sums = self.residents(page)
+        self.assertEqual(len(everyone), len(samples.RESIDENTS))
+        self.assertEqual(sums["All accounts"][0], f"{len(everyone)} accounts")
+        self.assertFalse(page.is_visible("#clear-residents"))
+        choices = page.locator("#d-status option").all_inner_texts()
+        self.assertEqual(choices[:2], ["All statuses", "Current residents"])
+        self.assertIn("Notice to Vacate", choices)
+        page.select_option("#d-status", "Former residents")
+        shown, sums = self.residents(page)
+        self.assertEqual({cells[1] for cells in shown.values()}, {"Former", "Evicted"})
+        self.assertEqual(set(sums), {"Former residents", "Shown"})
+        self.assertEqual(sums["Shown"][0], f"{len(shown)} accounts")
+        self.assertIn(f"{len(shown)} of {len(everyone)}", page.inner_text("#view .card:has(#residents) h2"))
+        page.select_option("#d-status", "Under Eviction")
+        self.assertEqual({cells[1] for cells in self.residents(page)[0].values()}, {"Under Eviction"})
+        page.select_option("#d-owed", "1000")
+        shown, sums = self.residents(page)
+        amounts = [float(re.sub(r"[$,]", "", cells[2])) for cells in shown.values()]
+        self.assertTrue(amounts and all(1000 <= a < 2500 for a in amounts))
+        self.assertAlmostEqual(float(re.sub(r"[$,]", "", sums["Shown"][2])), sum(amounts), delta=len(amounts))
+        # another tab and back: still chosen. The figures above the table are always of everyone
+        self.go(page, "t12")
+        self.go(page, "del")
+        self.assertEqual((page.input_value("#d-status"), page.input_value("#d-owed"), len(self.residents(page)[0])), ("Under Eviction", "1000", len(shown)))
+        self.assertIn(f"{len(everyone)} accounts", page.inner_text("#view .strip"))
+        page.select_option("#d-status", "Cancelled")
+        self.assertIn("No account matches", page.inner_text("#residents"))
+        page.click("#clear-residents")
+        self.assertEqual((len(self.residents(page)[0]), page.input_value("#d-status")), (len(everyone), ""))
+        page.select_option("#d-late", "6")
+        self.assertTrue(all(6 <= int(cells[5]) <= 10 for cells in self.residents(page)[0].values()))
+        page.click("#clear-residents")
+        page.fill("#view .search input", "712")
+        self.assertEqual(list(self.residents(page)[0]), ["712"])
+
+    def test_delinquency_sorts_inside_each_group(self):
+        page = self.draft()
+        self.go(page, "del")
+        units = lambda: page.evaluate("""()=>{ const out={}; let group; for(const r of document.querySelectorAll('#residents tr')){ if(r.className==='grp')out[group=r.cells[0].textContent]=[]; else if(r.className==='acc')out[group].push(r.cells[0].textContent); } return out; }""")
+        before = units()
+        page.click("th:has-text('Unit') .sort")
+        self.assertEqual(units(), {g: sorted(u, key=int) for g, u in before.items()})
+        self.assertEqual(page.get_attribute("th:has-text('Unit')", "aria-sort"), "ascending")
+        page.click("th:has-text('Unit') .sort")
+        self.assertEqual(units(), {g: sorted(u, key=int, reverse=True) for g, u in before.items()})
+
+    def test_delinquency_rows_have_one_height(self):
+        for width in (1440, 390):
+            page = self.draft({"width": width})
+            self.go(page, "del")
+            with self.subTest(width=width):
+                heights = page.evaluate("[...new Set([...document.querySelectorAll('#residents tr:not(.sep)')].map(r=>Math.round(r.getBoundingClientRect().height)))]")
+                self.assertEqual(heights, [40])
+        note = page.locator("#residents .cut", has_text="Hearing on October 12")
+        self.assertGreater(*note.evaluate("el=>[el.scrollWidth,el.clientWidth]"))
+        note.scroll_into_view_if_needed()
+        note.hover()
+        self.assertIn("full balance is due before the hearing.", page.inner_text("#tip"))
 
     # ---- stand-alone
     def test_standalone_still_takes_dropped_files(self):
