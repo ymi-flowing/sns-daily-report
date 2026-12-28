@@ -113,7 +113,7 @@ function budgetOccupancy({S,T,B}){
     return i===T.months.length-1&&income&&vacancy&&income.month.budget?1+vacancy.month.budget/income.month.budget:null; });
 }
 const occupancyChart=(all,mean)=>lineChart({name:"Occupancy",mean,labels:all.T.months.map(shortMonth),values:all.T.byMonth.map(m=>m.occupancy),budget:budgetOccupancy(all)});
-function occupancyLegend(all){ const budget=budgetOccupancy(all); return {marks:known(budget).length&&!budgetIsSteady(budget)?[["Budget, below each month","--good","dash"]]:[]}; }
+function occupancyLegend(all){ const budget=budgetOccupancy(all); return {marks:known(budget).length&&!budgetIsSteady(budget)?[["Budget","--good","dash"]]:[]}; }
 
 /* ---------- Charts tab ---------- */
 function viewCharts({S,T,B,C}){
