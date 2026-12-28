@@ -438,6 +438,55 @@ class CreateTest(PageTest):
         page.wait_for_selector("#run .now:has-text('Download')")
         self.assertEqual(page.locator("#run .error").count(), 0)
 
+    def test_the_lists_open_in_the_look_of_the_other_pages(self):
+        page = self.open()
+        box = "s=>{ const c=getComputedStyle(s), p=getComputedStyle(s,'::picker(select)'); return {open:s.matches(':open'),field:[c.borderRadius,c.borderTopWidth,c.fontSize,c.fontWeight,c.color],list:[p.borderRadius,p.padding,p.scrollbarWidth,p.scrollbarColor,p.maxHeight.split('px')[0]]}; }"
+        seen = page.eval_on_selector("#month", box)
+        self.assertEqual(seen["field"], ["12px", "2px", "13px", "500", "rgb(51, 65, 85)"])
+        self.assertFalse(page.is_visible("#month option >> nth=3"))
+        page.click("#month")
+        self.assertTrue(page.eval_on_selector("#month", box)["open"])
+        option = page.locator("#month option").nth(3)
+        self.assertTrue(option.is_visible())
+        self.assertEqual(option.evaluate("o=>[getComputedStyle(o).padding,getComputedStyle(o).borderRadius,getComputedStyle(o).fontSize]"), ["7px 10px", "8px", "13px"])
+        # 25 months do not fit: the list scrolls by itself, with the thin scroll bar
+        self.assertEqual(page.eval_on_selector("#month", box)["list"][:4], ["12px", "8px", "thin", "rgb(203, 213, 225) rgba(0, 0, 0, 0)"])
+        self.assertLess(option.evaluate("o=>o.getBoundingClientRect().height"), 40)
+        chosen = option.get_attribute("value")
+        option.click()
+        page.wait_for_selector(f"#month-card h2:has-text('{long(chosen)}')")
+        self.assertEqual((page.input_value("#month"), page.eval_on_selector("#month", box)["open"]), (chosen, False))
+
+    def test_a_long_name_ends_before_the_arrow(self):
+        page = self.open("#history", "#f-property", width=390)
+        page.select_option("#f-property", "EAST")
+        shown, arrow, field = page.evaluate("""[...document.querySelectorAll('#f-property selectedcontent, .sel:has(#f-property) svg, #f-property')].sort((a,b)=>['SELECTEDCONTENT','svg','SELECT'].indexOf(a.tagName)-['SELECTEDCONTENT','svg','SELECT'].indexOf(b.tagName))
+            .map(e=>({text:e.textContent,left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right,cut:e.scrollWidth>e.clientWidth}))""")
+        self.assertEqual((shown["text"], shown["cut"]), (NAMES["EAST"], True))
+        self.assertLessEqual(shown["right"], arrow["left"])
+        self.assertLess(arrow["right"], field["right"])
+
+    def test_the_lists_open_downward_unless_there_is_no_room(self):
+        where = "s=>s.querySelector('option').getBoundingClientRect().top>s.getBoundingClientRect().bottom"
+        for height, below in ((760, True), (420, False)):
+            page = self.open(height=height, width=1100)
+            page.click("#month")
+            self.assertEqual(page.eval_on_selector("#month", where), below, height)
+
+    def test_the_lists_work_with_the_keyboard(self):
+        page = self.open()
+        page.focus("#property")
+        page.keyboard.press("Enter")
+        self.assertTrue(page.eval_on_selector("#property", "s=>s.matches(':open')"))
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Escape")
+        self.assertEqual((page.input_value("#property"), page.eval_on_selector("#property", "s=>s.matches(':open')")), ("49thStr", False))
+        page.keyboard.press("Enter")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        self.assertEqual((page.input_value("#property"), page.evaluate("document.activeElement.id")), ("TV", "property"))
+
+
 
 FIGURES = {"noi": 120500, "net_income": -3200, "occupancy": 0.913, "delinquency": 8000}
 

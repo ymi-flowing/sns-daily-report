@@ -9,6 +9,7 @@
   --accent:#06b6d4; --accent-ink:#0e7490; --btn:#0e7490; --btnh:#155e75; --tint:#cffafe;
   --good:#047857; --goodbg:#d1fae5; --bad:#b91c1c; --badbg:#fee2e2; --warn:#92400e; --warnbg:#fef3c7; --info:#1d4ed8; --infobg:#dbeafe;
   --c1:#0891b2; --c2:#7c3aed; --c3:#d97706; --c1soft:#a5dbe6;
+  --edge:#94a3b8; --edge2:#64748b; --menu:0 10px 30px rgba(15,23,42,.15);
   --shadow:0 1px 2px rgba(15,23,42,.06); --pop:0 12px 32px -6px rgba(15,23,42,.22);
   --tampa:#f3e8ff; --tampai:#7e22ce; --orl:#e0f2fe; --orli:#0369a1; --jax:#ccfbf1; --jaxi:#0f766e; --ftl:#ffe4e6; --ftli:#be123c;
 }
@@ -19,6 +20,7 @@ html.dark{
   --accent:#0891b2; --accent-ink:#67e8f9; --btn:#0e7490; --btnh:#0891b2; --tint:#164e63;
   --good:#34d399; --goodbg:#064e3b; --bad:#f87171; --badbg:#5b1d24; --warn:#fbbf24; --warnbg:#54370b; --info:#93c5fd; --infobg:#1e3a6e;
   --c1:#0891b2; --c2:#8b5cf6; --c3:#d97706; --c1soft:#2b5c70;
+  --edge:#64748b; --edge2:#94a3b8; --menu:0 10px 30px rgba(0,0,0,.5);
   --shadow:0 1px 2px rgba(0,0,0,.4); --pop:0 12px 32px -6px rgba(0,0,0,.6);
   --tampa:#33244f; --tampai:#d8b4fe; --orl:#17354f; --orli:#7dd3fc; --jax:#1a3b40; --jaxi:#5eead4; --ftl:#46243a; --ftli:#fda4af;
 }
@@ -91,14 +93,31 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .link:hover{text-decoration:underline;text-underline-offset:3px}
 .sel{position:relative;display:inline-block}
 .sel select,.inp{height:44px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 38px 0 14px;font-size:14px;font-weight:600;color:var(--ink);appearance:none;width:100%}
-.sel svg{position:absolute;right:12px;top:50%;width:14px;height:14px;transform:translateY(-50%);pointer-events:none;color:var(--ink3)}
-.sel select:hover,.inp:hover{border-color:var(--line2)}
+.sel svg{position:absolute;right:14px;top:50%;width:12px;height:12px;transform:translateY(-50%);pointer-events:none;color:var(--ink2);opacity:.5;stroke-width:2.5}
+.inp:hover{border-color:var(--line2)}
 .inp{padding:0 14px;font-weight:400}
 .inp::placeholder{color:var(--ink3)}
 .search{position:relative}
 .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--ink3)}
 .search input{height:32px;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:0 10px 0 30px;font-size:12px;width:200px}
 .search input::placeholder{color:var(--ink3)}
+.sel select{font-size:13px;font-weight:500;color:var(--ink2);cursor:pointer;transition:border-color .15s}
+.sel select:hover{border-color:var(--edge)}
+/* The open list, with the values of .multi-panel and .multi-item of the Daily Report pages.
+   Firefox cannot style it yet and shows its own list. */
+@supports selector(::picker(select)){
+  .sel select,.sel select::picker(select){appearance:base-select}
+  .sel select{align-items:center}
+  .sel selectedcontent{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sel select::picker-icon{display:none}
+  .sel select:open{border-color:var(--edge2);background:var(--ctl)}
+  .sel select::picker(select){margin-block:6px;min-width:max(280px,anchor-size(width));max-width:calc(100vw - 24px);max-height:max(180px,min(420px,100% - 12px));position-try-order:normal;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;
+    padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink2);box-shadow:var(--menu)}
+  .sel option{gap:8px;padding:7px 10px;border-radius:8px;font-size:13px;font-weight:400}
+  .sel option::checkmark{content:"✓";flex:0 0 16px;text-align:center;font-size:11px;font-weight:900;line-height:1;color:var(--edge2)}
+  .sel option:hover,.sel option:focus-visible{background:var(--hover)}
+  .sel option:focus-visible{outline-offset:-2px}
+}
 .lab{font-size:12px;font-weight:600;color:var(--ink3);display:block;margin-bottom:6px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;line-height:1.4}
 .chip.good{background:var(--goodbg);color:var(--good)}
