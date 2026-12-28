@@ -156,18 +156,6 @@
       "firstSeen": "2026-12-20",
       "lastMsg": "Lease ends in 51d \u2014 no NTV filed"
     },
-    "SJ|insufficientNoticeList|1bd06775-8280-4dd6-a59a-930977208515": {
-      "firstSeen": "2026-12-26",
-      "lastMsg": "Lease ends in 57d \u2014 renewal not signed"
-    },
-    "SJ|insufficientNoticeList|87efee76-417f-4d2a-a7fd-6c376ed82209": {
-      "firstSeen": "2026-12-25",
-      "lastMsg": "Lease ends in 56d \u2014 renewal not signed"
-    },
-    "SJ|pendingMoRecoList|68cc6731-ffea-4827-be17-65266b531469": {
-      "firstSeen": "2026-12-28",
-      "lastMsg": "No reconciliation 3d after move-out"
-    },
     "TRA|insufficientNoticeList|0067baea-79fc-4286-ad88-6463583783f8": {
       "firstSeen": "2026-12-21",
       "lastMsg": "Lease ends in 32d \u2014 no NTV filed"
