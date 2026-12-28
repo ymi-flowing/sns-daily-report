@@ -360,12 +360,12 @@ const stepOf=(steps,v)=>(steps.findLast(([from])=>v>=from)||steps[0])[0];
 const statusOf=r=>r.status||"No status", groupOf=r=>GROUP[r.status]||"Other";
 const RESIDENT_COLUMNS={unit:["Unit","",r=>r.unit],resident:["Resident","l",r=>r.resident],status:["Status","l",statusOf],total:["Owed","",r=>r.total],previous_balance:["Owed before","",r=>r.previous_balance],
   net_change:["Change","",r=>r.net_change],times_late:["Times late","",r=>r.times_late],lease_end:["Lease end","",r=>byDate(r.lease_end)],move_out:["Move out","",r=>byDate(r.move_out)]};
-/* One line each, whatever they hold: a long text ends in dots and shows in full on hover. */
+/* One line, whatever it holds: a long text ends in dots and shows in full on hover. */
 const cut=text=>text?h`<div class="cut" tabindex="0" data-tip="${text}">${text}</div>`:"";
 function residentRows(groups,together){
-  const sums=(name,rows,cls)=>h`<tr class="${cls}"><th scope="row">${name}</th><td class="l">${plural(rows.length,"account")}</td><td></td>${cells(["total","previous_balance","net_change"].map(k=>sum(rows.map(r=>r[k]))))}<td colspan="4"></td></tr>`;
+  const sums=(name,rows,cls)=>h`<tr class="${cls}"><th scope="row" colspan="2">${name} <span class="mut">${name==="All accounts"?rows.length:plural(rows.length,"account")}</span></th><td></td>${cells(["total","previous_balance","net_change"].map(k=>sum(rows.map(r=>r[k]))))}<td colspan="4"></td></tr>`;
   const resident=r=>h`<tr class="acc"><th scope="row" class="key">${r.unit}</th><td class="l">${cut(r.resident)}</td><td class="l"><span class="chip ${STATUS_CHIPS[r.status]||"off"}">${statusOf(r)}</span></td>
-    <td class="tot">${money(r.total)}</td>${cells([r.previous_balance,r.net_change])}${cell(r.times_late)}${cell(r.lease_end)}${cell(r.move_out)}<td class="l gap rest">${cut(r.notes)}</td></tr>`;
+    <td class="tot">${money(r.total)}</td>${cells([r.previous_balance,r.net_change])}${cell(r.times_late)}${cell(r.lease_end)}${cell(r.move_out)}<td class="l gap rest" data-tip="${r.notes||""}"><div class="two-lines" ${r.notes?h`tabindex="0"`:""}>${r.notes}</div></td></tr>`;
   return groups.length?h`${groups.map(([name,rows])=>h`${sums(name,rows,"grp")}${rows.map(resident)}`)}${separator(10)}${sums(together,groups.flatMap(([,rows])=>rows),"sum")}`
     :h`<tr class="none"><th scope="row" colspan="10">No account matches.</th></tr>`;
 }
@@ -419,12 +419,12 @@ function drawResidents(){
 
 
 /* ---------- tips: chart months and notes ---------- */
-const HAS_TIP="[data-tip],[data-ledger],.note:not(.add),.sized tbody th";
+const HAS_TIP="[data-tip]:not([data-tip='']),[data-ledger],.note:not(.add),.sized tbody th";
 /* Beside the pointer: to its right, or to its left where the right side has no room. */
 function showTip(el,x,y){
   const tip=$("#tip"); if(el.matches(".cut,th")&&el.scrollWidth<=el.clientWidth){ hideTip(); return; }   // all of it can be read already
   if(tip.source!==el){ hideTip(); tip.source=el; const text=el.dataset.tip||(el.matches("th")?el.textContent:noteTip(el.dataset.key)), [month,...figures]=text.split("\n");
-    put(tip,el.matches(".hit")?h`<strong>${month}</strong>\n${figures.join("\n")}`:text); tip.showPopover(); }   // shown anew, it is above an open full screen
+    put(tip,el.matches(".hit")?h`<strong>${month}</strong>\n${figures.join("\n")}`:el.dataset.key?noteWords(text):text); tip.showPopover(); }   // shown anew, it is above an open full screen
   const wide=tip.offsetWidth, tall=tip.offsetHeight, right=x+14;
   tip.style.left=Math.max(8,right+wide+8<=innerWidth?right:x-14-wide)+"px";
   tip.style.top=(y-tall-10>8?y-tall-10:Math.min(y+18,Math.max(8,innerHeight-tall-8)))+"px";

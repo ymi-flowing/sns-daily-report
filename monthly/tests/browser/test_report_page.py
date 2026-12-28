@@ -791,10 +791,10 @@ class ReportPageTest(BrowserTest):
         page = self.draft()
         self.open_note(page)
         self.assertFalse(page.is_editable("#note-text") or page.is_visible("#note-save"))
-        page.focus("#note-text")
-        page.keyboard.type("nothing happens")
-        page.keyboard.press("Control+Enter")
-        self.assertNotIn("nothing happens", page.input_value("#note-text"))
+        self.assertFalse(page.is_visible("#note-text"))  # only the words are shown
+        self.assertIn("Compressor", page.inner_text("#note-shown"))
+        page.click("#note-shown")
+        self.assertFalse(page.is_visible("#note-text"))
         page.click("#note-edit")
         self.assertTrue(page.is_editable("#note-text") and page.is_visible("#note-save"))
         self.assertFalse(page.is_visible("#note-edit"))
@@ -1129,7 +1129,7 @@ class ReportPageTest(BrowserTest):
     # ---- delinquency
     def residents(self, page):
         """What the table shows: unit -> cells, and the lines with sums: name -> cells."""
-        rows = page.locator("#residents tr:not(.sep):visible").evaluate_all("rows=>rows.map(r=>[r.className,...[...r.cells].map(c=>c.textContent.trim())])")
+        rows = page.locator("#residents tr:not(.sep):visible").evaluate_all("rows=>rows.map(r=>[r.className,...(r.className==='acc'||r.className==='none'?[]:[r.cells[0].firstChild.textContent.trim(),r.querySelector('.mut').textContent]),...[...r.cells].slice(r.className==='acc'||r.className==='none'?0:1).map(c=>c.textContent.trim())])")
         return {r[1]: r[2:] for r in rows if r[0] == "acc"}, {r[1]: r[2:] for r in rows if r[0] != "acc"}
 
     def choose(self, page, key, *texts):
@@ -1147,7 +1147,7 @@ class ReportPageTest(BrowserTest):
         statuses = lambda: {cells[1] for cells in self.residents(page)[0].values()}
         badge = lambda key: page.inner_text(f"#d-{key} .count") if page.is_visible(f"#d-{key} .count") else ""
         self.assertEqual(len(everyone), len(samples.RESIDENTS))
-        self.assertEqual(sums["All accounts"][0], f"{len(everyone)} accounts")
+        self.assertEqual(sums["All accounts"][0], str(len(everyone)))
         self.assertFalse(page.is_visible("#clear-residents"))
         self.choose(page, "status", "Under Eviction", "Evicted")  # several at once
         shown, sums = self.residents(page)
@@ -1215,6 +1215,31 @@ class ReportPageTest(BrowserTest):
         page.locator(".chart:has-text('Expense ratio') [data-do=full]").click()
         self.assertIn("Average by month", page.inner_text("dialog.full"))
 
+    def test_the_button_of_a_chart_stays_beside_its_name(self):
+        for width in (1300, 1440):
+            page = self.draft({"width": width})
+            self.go(page, "charts")
+            tops = page.evaluate("[...document.querySelectorAll('.chart .head')].map(h=>{ const n=h.querySelector('h2').getBoundingClientRect(), b=h.querySelector('button').getBoundingClientRect(); return b.top<n.bottom&&b.left>=n.right; })")
+            self.assertTrue(len(tops) > 4 and all(tops), (width, tops))
+
+    def test_the_line_for_the_rest_is_quieter(self):
+        page = self.draft()
+        page.evaluate("""()=>{ data.gl.data.accounts["6500-0020"]={name:"HVAC",net:78,txns:Array.from({length:12},(_,i)=>({date:"09/01/2026",ref:"",vendor:"",desc:"Part "+(i+1),net:i+1}))}; render(); }""")
+        self.assertEqual(page.evaluate(f"noteOf('{HVAC}').text"), "• Part 12 = $12\n• Part 11 = $11\n• Part 10 = $10\n• Part 9 = $9\n+8 more")
+        self.go(page, "t12")
+        page.click("[data-do=expand]")
+        cell = page.locator(f'[data-note-cell="{HVAC}"]')
+        self.assertEqual(cell.locator(".left-out").text_content(), "+8 more")
+        cell.locator("button").hover()
+        self.assertEqual(page.inner_text("#tip .left-out"), "+8 more")
+        cell.locator("button").click()
+        self.assertEqual(page.inner_text("#note-shown .left-out"), "+8 more")
+        color = "e=>getComputedStyle(e).color"
+        self.assertNotEqual(page.eval_on_selector("#note-shown", color), page.eval_on_selector("#note-shown .left-out", color))
+        page.click("#note-edit")
+        self.assertFalse(page.is_visible("#note-shown"))
+        self.assertTrue(page.input_value("#note-text").endswith("\n+8 more"))
+
     def test_income_in_the_ledger_is_plus(self):
         """The ledger writes a charge to a resident as a credit. Here it is money coming in, and its reversal is minus."""
         page = self.draft()
@@ -1247,9 +1272,9 @@ class ReportPageTest(BrowserTest):
             self.go(page, "del")
             with self.subTest(width=width):
                 heights = page.evaluate("[...new Set([...document.querySelectorAll('#residents tr:not(.sep)')].map(r=>Math.round(r.getBoundingClientRect().height)))]")
-                self.assertEqual(heights, [40])
-        note = page.locator("#residents .cut", has_text="Hearing on October 12")
-        self.assertGreater(*note.evaluate("el=>[el.scrollWidth,el.clientWidth]"))
+                self.assertEqual(heights, [46])
+        note = page.locator("#residents .rest", has_text="Hearing on October 12")
+        self.assertEqual(note.locator(".two-lines").evaluate("el=>[el.clientHeight<=34,el.clientHeight>20]"), [True, True])  # two lines of it
         note.scroll_into_view_if_needed()
         note.hover()
         self.assertIn("full balance is due before the hearing.", page.inner_text("#tip"))

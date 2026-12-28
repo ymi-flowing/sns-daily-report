@@ -26,11 +26,11 @@ function bar(x,width,zero,end,fill){
 const valueLabel=(x,y,v,text,cls)=>h`<text class="${cls}" x="${x}" y="${v<0?y+14:y-6}" text-anchor="middle">${text}</text>`;
 
 const average=values=>{ const all=known(values); return all.length?sum(all)/all.length:null; };
-const averageLine=(v,y,f)=>missing(v)?"":h`<line class="avg" x1="${PLOT.side}" x2="${f.width-PLOT.side}" y1="${y(v)}" y2="${y(v)}" stroke="var(--c3)" stroke-width="1.25"/>`;
-/* mean: draws the average as a thin line. */
+const averageLine=(v,y,f)=>missing(v)?"":h`<line class="avg" x1="${PLOT.side}" x2="${f.width-PLOT.side}" y1="${y(v)}" y2="${y(v)}" stroke="var(--c3)" stroke-width="1.6" stroke-dasharray="0.1 4.5" stroke-linecap="round" opacity=".85"/>`;
+/* mean: draws the average as a dotted line behind the bars. */
 function barChart({name,labels,values,show=kilo,exact=usd,under=[],mean}){
   const f=plotFrame(labels,under), y=zeroScale(values,f.bottom), width=Math.min(24,f.step*.6), last=labels.length-1;
-  return svg(name,f,f.lines,values.map((v,i)=>missing(v)?"":bar(f.mid(i)-width/2,width,y(0),y(v),i===last?"--c1":"--c1soft")),mean?averageLine(average(values),y,f):"",
+  return svg(name,f,f.lines,mean?averageLine(average(values),y,f):"",values.map((v,i)=>missing(v)?"":bar(f.mid(i)-width/2,width,y(0),y(v),i===last?"--c1":"--c1soft")),
     values.map((v,i)=>missing(v)?"":valueLabel(f.mid(i),y(v),v,show(v),(mean?"pt ":"")+(i===last?"hi":"val"))),
     f.names,f.hits(i=>`${name} ${exact(values[i])}`));
 }
@@ -40,13 +40,13 @@ function lineChart({name,labels,values,budget=[],under=[],show=pct,mean}){
   const steady=budgetIsSteady(budget), rows=known(budget).length&&!steady?[["Budget",budget.map(v=>missing(v)?"":show(v))],...under]:under;
   const f=plotFrame(labels,rows), room=(Math.max(...all)-Math.min(...all)||.01)*.25, high=Math.max(...all)+room, low=Math.min(...all)-room;
   const y=v=>PLOT.top+(f.bottom-PLOT.top)*(high-v)/(high-low), last=labels.length-1;
-  const dashes=budget.map((v,i)=>missing(v)?"":h`<line x1="${f.mid(i)-f.step/2}" x2="${f.mid(i)+f.step/2}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ink3)" stroke-width="1.5" stroke-dasharray="6 4"/>`);
+  const dashes=budget.map((v,i)=>missing(v)?"":h`<line x1="${f.mid(i)-f.step/2}" x2="${f.mid(i)+f.step/2}" y1="${y(v)}" y2="${y(v)}" stroke="var(--good)" stroke-width="1" stroke-dasharray="6 4"/>`);
   const segments=[]; values.forEach((v,i)=>{ if(missing(v))return; if(!i||missing(values[i-1]))segments.push([]); segments.at(-1).push(`${f.mid(i)},${y(v)}`); });
   const point=(v,i)=>{ if(missing(v))return "";
     const before=values[i-1], after=values[i+1], falls=before>v&&after<v, climbs=before<v&&after>v, dip=!(before<v)&&!(after<v)&&(before>v||after>v);
     return h`<circle cx="${f.mid(i)}" cy="${y(v)}" r="${i===last?5:4}" fill="var(--c1)" stroke="var(--card)" stroke-width="2"/>
       <text class="pt ${i===last?"hi":"val"}" x="${f.mid(i)+(falls?13:climbs?-13:0)}" y="${y(v)+(dip?19:-10)}" text-anchor="middle">${show(v)}</text>`; };
-  return svg(name,f,f.lines,dashes,mean?averageLine(average(values),y,f):"",steady?h`<text class="pt" x="${PLOT.side}" y="${y(budget[0])-7}">Budget ${show(budget[0])}</text>`:"",
+  return svg(name,f,f.lines,mean?averageLine(average(values),y,f):"",dashes,steady?h`<text class="pt" x="${PLOT.side}" y="${y(budget[0])-7}">Budget ${show(budget[0])}</text>`:"",
     segments.map(s=>h`<polyline points="${s.join(" ")}" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="round"/>`),values.map(point),f.names,
     f.hits(i=>[`${name} ${show(values[i])}`,steady&&`Budget ${show(budget[i])}`]));
 }
@@ -113,7 +113,7 @@ function budgetOccupancy({S,T,B}){
     return i===T.months.length-1&&income&&vacancy&&income.month.budget?1+vacancy.month.budget/income.month.budget:null; });
 }
 const occupancyChart=(all,mean)=>lineChart({name:"Occupancy",mean,labels:all.T.months.map(shortMonth),values:all.T.byMonth.map(m=>m.occupancy),budget:budgetOccupancy(all)});
-function occupancyLegend(all){ const budget=budgetOccupancy(all); return {marks:known(budget).length&&!budgetIsSteady(budget)?[["Budget, below each month","--ink3","dash"]]:[]}; }
+function occupancyLegend(all){ const budget=budgetOccupancy(all); return {marks:known(budget).length&&!budgetIsSteady(budget)?[["Budget, below each month","--good","dash"]]:[]}; }
 
 /* ---------- Charts tab ---------- */
 function viewCharts({S,T,B,C}){

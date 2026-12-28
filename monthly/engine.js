@@ -122,8 +122,8 @@ function glNote(acc){
     const g=groups[k]=groups[k]||{desc:d,net:0,count:0,units:new Set()}; g.net+=t.net; if(!/^voided/i.test(t.desc))g.count++; if(unit)g.units.add(unit);
   }
   const list=Object.values(groups).filter(g=>Math.abs(g.net)>=0.005).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
-  const most=list.length>5?4:5, top=list.slice(0,most).map(noteLine); if(list.length>most)top.push(`+${list.length-most} more`);
-  return {short:top.length>1?top.map(line=>"• "+line).join("\n"):top.join(""),groups:list,net:acc.net};
+  const most=list.length>5?4:5, top=list.slice(0,most).map(noteLine), lines=top.length>1?top.map(line=>"• "+line):top; if(list.length>most)lines.push(`+${list.length-most} more`);
+  return {short:lines.join("\n"),groups:list,net:acc.net};
 }
 const FULL_MON=["january","february","march","april","may","june","july","august","september","october","november","december"];
 /* Leasing tab (like 'General' in the monthly workbook): rows labelled Prosp, Lease Signed, Occu - Budget, Renewal, NTV under a Date row. */

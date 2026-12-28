@@ -112,7 +112,7 @@ def as_now(code, short):
         minus = bool(m[3]) == (code[0] in "67" or code.startswith("1750"))
         return f"{m[2] + ' x ' if m[2] else ''}{m[1]} = {'- ' if minus else ''}{m[4]}"
     lines = [line(part) for part in short.split(" · ")]
-    return " ".join(f"• {x}" for x in lines) if len(lines) > 1 else lines[0]
+    return " ".join(x if x.startswith("+") else f"• {x}" for x in lines) if len(lines) > 1 else lines[0]
 
 
 def whole(number, places=0):
@@ -364,7 +364,7 @@ class ParityTest(BrowserTest):
                         self.same(a[column], b[name], f"{label}, {column}", places=0 if money else None)
                 elif len(cells) > 3:  # the totals: before, change, owed. Now: owed, before, change
                     name = "All accounts" if label.startswith("All") else label.removeprefix("Total ").capitalize()
-                    amounts = after["rows"][name][2:5]
+                    amounts = next(cells for label, cells in after["rows"].items() if label.startswith(name + " "))[1:4]
                     self.same_row(cells[1:4], [amounts[1], amounts[2], amounts[0]], label, places=0)
 
     def test_every_month_of_the_charts(self):
@@ -396,8 +396,8 @@ class ParityTest(BrowserTest):
                 with self.subTest(code=note["code"]):
                     cell = new.locator(f'[data-note-cell="{note["code"]}"]')
                     shown_now, before = re.sub(r"\s+", " ", cell.inner_text()).strip(), as_now(note["code"], note["short"])
-                    if before.endswith("• +1 more"):  # that one is written out now
-                        shown_now, before = shown_now[:len(before) - 9], before[:-9]
+                    if before.endswith(" +1 more"):  # that one is written out now
+                        shown_now, before = shown_now[:len(before) - 8], before[:-8]
                     self.assertEqual(shown_now, before)
                     cell.locator("button").click()
                     lines = new.locator("#account tbody tr").evaluate_all(

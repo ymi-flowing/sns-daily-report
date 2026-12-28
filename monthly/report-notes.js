@@ -29,13 +29,15 @@ const noteCell=key=>h`<td class="l" data-note-cell="${key}">${noteButton(key)}</
 function noteButton(key){
   const {own,text,lines}=noteOf(key), waiting=unsaved().get(key);
   if(!text&&!waiting&&!lines.length)return canEdit()?h`<button type="button" class="note add" data-do="note" data-key="${key}">Add note</button>`:"";
-  return h`<button type="button" class="note" data-do="note" data-key="${key}"><span>${text||(lines.length?"Entries net to $0":"")}</span>${waiting?h` <span class="chip bad">${NOTE_STATES[waiting.state]}</span>`:own!=null?h` <span class="chip off">Edited</span>`:""}</button>`;
+  return h`<button type="button" class="note" data-do="note" data-key="${key}"><span>${noteWords(text||(lines.length?"Entries net to $0":""))}</span>${waiting?h` <span class="chip bad">${NOTE_STATES[waiting.state]}</span>`:own!=null?h` <span class="chip off">Edited</span>`:""}</button>`;
 }
 /* The report month's figure of an account. With ledger lines behind it, the note shows on hover and the lines open with a click. */
 function ledgerValue(key,value,codes=codesOf(key)){
   const ledger=ledgerOf(codes), month=ledger&&reportMonth("gl",data.gl.data);
   return ledger&&ledger.txns.length&&(!month||month===ctx.period)?h`<button type="button" class="led" data-do="note" data-key="${noteKey(key)}" data-ledger="${codes.join(",")}">${money(value)}</button>`:money(value);
 }
+/* A note as it is shown. The line that says how many more there are is quieter than the rest. */
+const noteWords=text=>text.split("\n").map((line,i)=>h`${i?"\n":""}${/^\+\d+ more$/.test(line)?h`<span class="left-out">${line}</span>`:line}`);
 /* On hover: the note as it is in the report. */
 const noteTip=key=>{ const {text,lines}=noteOf(key); return text||(lines.length?"Entries net to $0":"No note"); };
 function accountTitle(key){
@@ -57,8 +59,8 @@ function openAccount(key,opener){
   const box=document.createElement("dialog"); box.id="account"; box.className="card account"; box.setAttribute("aria-labelledby","account-title");
   put(box,h`<div class="head"><div class="grow"><h2 id="account-title">${accountTitle(shown)}</h2><p class="mut">${[/^cf:/.test(shown)?"":shown,longMonth(ctx.period)].filter(Boolean).join(", ")}</p></div>
       <button type="button" class="btn sm sq" data-do="close-account" aria-label="Close" data-hint="Close">${icon("close")}</button></div>
-    <div class="write"><label class="lab" for="note-text">Note in the report${shared.length>1?`, shared by ${shared.map(accountTitle).join(" and ")}`:""}</label>
-      <div class="lock-box"><textarea id="note-text"></textarea>${editable?h`<button type="button" class="btn sm sq" id="note-edit" data-do="edit-note" aria-label="Edit the note" data-hint="Edit the note">${icon("pen")}</button>`:""}</div>
+    <div class="write"><label class="lab" for="note-text" id="note-label">Note in the report${shared.length>1?`, shared by ${shared.map(accountTitle).join(" and ")}`:""}</label>
+      <div class="lock-box"><textarea id="note-text"></textarea><div class="shown" id="note-shown" role="group" aria-labelledby="note-label"></div>${editable?h`<button type="button" class="btn sm sq" id="note-edit" data-do="edit-note" aria-label="Edit the note" data-hint="Edit the note">${icon("pen")}</button>`:""}</div>
       ${editable?h`<div class="acts"><button type="button" class="btn sm pri" id="note-save" data-do="save-note">Save note</button><span class="status" id="note-status" role="status"></span>
           <button type="button" class="link" id="note-retry" data-do="save-note">Retry</button><button type="button" class="link" id="note-undo" data-do="undo-note">Cancel</button>
           <button type="button" class="link" id="note-ledger" data-do="ledger-note">Use the General Ledger note</button></div>
@@ -86,7 +88,7 @@ function drawLines(){
 function drawNoteState(saved){
   if(!account)return;
   const {key,editing}=account, field=$("#note-text"), note=noteOf(key), waiting=unsaved().get(key), state=waiting&&waiting.state;
-  field.readOnly=!editing; field.placeholder=editing?note.fromLedger||"Write a note":noteTip(key);
+  field.readOnly=field.hidden=!editing; field.placeholder=note.fromLedger||"Write a note"; $("#note-shown").hidden=editing; if(!editing)put($("#note-shown"),noteWords(noteTip(key)));
   if(!$("#note-save"))return;
   $("#note-edit").hidden=editing; $("#note-edit").disabled=page.finalizing;
   $("#note-status").textContent=waiting?(state==="typed"?"":state==="failed"?"Not saved.":NOTE_STATES[state]):saved?"Saved":"";
