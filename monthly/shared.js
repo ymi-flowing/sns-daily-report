@@ -29,6 +29,7 @@ const ICONS={
   right:"M9 6l6 6-6 6", open:"M6 9l6 6 6-6", back:"M15 18l-6-6 6-6", find:"M21 21l-5-5m2-6a8 8 0 11-16 0 8 8 0 0116 0z",
   full:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", close:"M6 6l12 12M18 6L6 18",
   lock:"M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z",
+  pen:"M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4",
   file:"M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h6l6 6v10a2 2 0 01-2 2z"};
 const icon=name=>h`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 

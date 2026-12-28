@@ -109,7 +109,7 @@ function drawView(){
 function render(){ ctx=compute(); drawFrame(); drawView(); }
 function selectTab(tab){
   if(!tabList().some(([key])=>key===tab))return;
-  page.tab=tab; closeSide(); drawView(); scrollTo(0,0); keepTab(tab);
+  page.tab=tab; closeAccount(); drawView(); scrollTo(0,0); keepTab(tab);
   $(`#tabs [data-tab="${tab}"]`).scrollIntoView({block:"nearest",inline:"nearest"});
 }
 /* The address remembers the tab, so a reload comes back to it. */
@@ -337,9 +337,9 @@ function viewDelinquency({D,period}){
     ${section("Accounts",[t.count,snapshotDay(d)].filter(Boolean).join(", "),h`${scroller("Accounts",table)}<p class="foot">From ${data.dq.file}${data.dq.sheet?`, tab ${data.dq.sheet}`:""}. ${d.asOf}. ${d.printed?`${d.printed}. `:""}${D.ok&&d.footer?"The accounts match ResMan's total.":""}</p>`,search("Find a unit or resident"))}`;
 }
 
-/* ---------- tips: chart months and ledger lines ---------- */
+/* ---------- tips: chart months and notes ---------- */
 function showTip(el,x,y){
-  const tip=$("#tip"); if(tip.source!==el){ tip.source=el; el.dataset.tip?tip.textContent=el.dataset.tip:put(tip,ledgerTip(el.dataset.ledger.split(","))); tip.hidden=false; }
+  const tip=$("#tip"); if(tip.source!==el){ tip.source=el; tip.textContent=el.dataset.tip||noteTip(el.dataset.key); tip.hidden=false; }
   tip.style.left=Math.max(8,Math.min(x+14,innerWidth-tip.offsetWidth-8))+"px";
   tip.style.top=(y-tip.offsetHeight-10>8?y-tip.offsetHeight-10:Math.min(y+18,Math.max(8,innerHeight-tip.offsetHeight-8)))+"px";
 }
@@ -369,7 +369,7 @@ document.addEventListener("input",e=>{ if(e.target.closest(".search"))showRows(e
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape"||e.defaultPrevented||$("dialog[open]"))return;   // an open dialog closes itself
   hideTip();
-  if($$(".pop").some(p=>!p.hidden)){ if(!page.finalizing)closeMenus(); } else closeSide();
+  if($$(".pop").some(p=>!p.hidden)){ if(!page.finalizing)closeMenus(); } else closeAccount();
 });
 document.addEventListener("focusin",e=>{ const pop=$$(".pop").find(p=>!p.hidden); if(pop&&!page.finalizing&&!pop.parentElement.contains(e.target)&&!e.target.closest("dialog"))closeMenus();
   const el=e.target.closest("[data-ledger]"); if(el&&el.matches(":focus-visible")){ const r=el.getBoundingClientRect(); showTip(el,r.left,r.top); } });

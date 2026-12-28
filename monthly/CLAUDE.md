@@ -109,7 +109,8 @@ The numbers are the ones used since the first version.
   the one before), trailing-12 ROE is shown plain with the workbook's way beside it, year-to-date and quarter
   are calculated live, bad debt % is positive.
 - R4. T12 notes come from the ledger's Description column, per account. Every note can be edited by hand,
-  per property and month, and is marked "edited". Clicking a note shows its ledger lines.
+  per property and month, and is marked "edited". Clicking a note or a figure opens a popup: the ledger
+  lines, sortable by column, and the note, locked until its pen is clicked.
 - R5. No 5-month average column in the T12 table. The 5-month averages tile stays.
 - R6. Every chart has value labels and a Full screen button. NOI is a bar, not a line.
 - R7. Cash Flow comes from the ResMan Cash Flow Statement, has notes, and lists every 1750 account, also
@@ -121,7 +122,7 @@ The numbers are the ones used since the first version.
   Equity from another workbook never overrides this file.
 - R10. Excel and PDF export of the whole report, also when the HTML is opened as a file.
 - R11. Stand-alone page: property and month switcher; "Remove this month" asks for a second click.
-- R12. Sticky slim header, filter box per table, ledger lines on hover, zebra rows and row hover, compact
+- R12. Sticky slim header, filter box per table, the note on hover over a figure, zebra rows and row hover, compact
   mode, good contrast in dark mode.
 - R13. Say which required reports are missing, and in each empty tab what it needs.
 - R14. Excel dates can arrive just before midnight: move each date to midday before reading it (`fixD`).

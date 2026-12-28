@@ -384,7 +384,7 @@ class ParityTest(BrowserTest):
                     cell = new.locator(f'[data-note-cell="{note["code"]}"]')
                     self.assertEqual(cell.inner_text().strip(), note["short"])
                     cell.locator("button").click()
-                    lines = new.locator("#side tbody tr").evaluate_all(
+                    lines = new.locator("#account tbody tr").evaluate_all(
                         "rows=>rows.map(tr=>[...tr.cells].map(c=>c.textContent.trim()).filter(Boolean).join(' '))")
                     self.assertEqual(lines, note["lines"])
                     new.keyboard.press("Escape")

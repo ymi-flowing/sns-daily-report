@@ -39,18 +39,29 @@ class ReportPageTest(BrowserTest):
         return self.open_served(with_state(self.html, {**self.state, **state}), f"final={PROP.code}/{samples.MONTH}/v2", **(page_options or {}))
 
     def open_note(self, page, code=HVAC, tab="t12"):
-        """Opens the note of an account from its table."""
+        """Opens the popup of an account from its table."""
+        if page.is_visible("#account"):
+            page.click("#account [data-do=close-account]")
         self.go(page, tab)
         row = page.locator(f'tr:has([data-note-cell="{code}"])')
         if not row.is_visible():
             page.click("[data-do=expand]")
         row.hover()
         row.locator("[data-note-cell] button").click()
-        page.wait_for_selector("#side")
+        page.wait_for_selector("#account")
+
+    def edit_note(self, page, text, code=HVAC):
+        """Opens the popup, unlocks the note and types."""
+        self.open_note(page, code)
+        self.type_note(page, text)
+
+    def type_note(self, page, text):
+        if page.is_visible("#note-edit"):
+            page.click("#note-edit")
+        page.fill("#note-text", text)
 
     def write_note(self, page, text, code=HVAC):
-        self.open_note(page, code)
-        page.fill("#note-text", text)
+        self.edit_note(page, text, code)
         page.click("#note-save")
 
     def status(self, page, text):
@@ -71,8 +82,7 @@ class ReportPageTest(BrowserTest):
         page.keyboard.press("Escape")
         self.assertFalse(page.is_visible("#download-menu"))
         self.open_note(page)
-        self.assertTrue(page.is_editable("#note-text"))
-        self.assertTrue(page.is_visible("#note-save"))
+        self.assertTrue(page.is_visible("#note-edit"))
 
     def test_a_missing_ledger_is_not_offered(self):
         html = built(self.tmp, [p for k, p in self.files.items() if k != "gl"], self.state)
@@ -152,7 +162,7 @@ class ReportPageTest(BrowserTest):
         self.assertEqual(self.sent(NOTES), [{"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": "Compressor and two capacitors", "was": "", "rev": "rev-0"}])
         self.assertEqual(self.calls[0]["headers"]["x-monthly"], "1")
         self.assertIn("Compressor and two capacitors", page.inner_text(f'[data-note-cell="{HVAC}"]'))
-        page.fill("#note-text", "Second")
+        self.type_note(page, "Second")
         page.click("#note-save")
         page.wait_for_function("REPORT.rev==='rev-2'")
         self.assertEqual(self.sent(NOTES)[1]["was"], "Compressor and two capacitors")
@@ -164,7 +174,9 @@ class ReportPageTest(BrowserTest):
         page = self.draft(notes={HVAC: "My own words"})
         self.open_note(page)
         self.assertEqual(page.input_value("#note-text"), "My own words")
-        self.assertIn("Compressor", page.inner_text("#side tbody"))
+        self.assertIn("Compressor", page.inner_text("#account tbody"))
+        self.assertFalse(page.is_visible("#note-ledger"))
+        page.click("#note-edit")
         page.click("#note-ledger")
         self.status(page, "Saved")
         self.assertEqual(self.sent(NOTES)[0], {"code": PROP.code, "month": samples.MONTH, "key": HVAC, "text": "", "was": "My own words", "rev": "rev-0"})
@@ -189,8 +201,7 @@ class ReportPageTest(BrowserTest):
             with self.subTest(twice=twice):
                 page = self.draft()
                 page.evaluate(self.SLOW_SERVER)
-                self.open_note(page)
-                page.fill("#note-text", "Once is enough")
+                self.edit_note(page, "Once is enough")
                 if twice == "click":
                     page.dblclick("#note-save")
                 else:
@@ -219,7 +230,7 @@ class ReportPageTest(BrowserTest):
                 self.assertFalse(page.evaluate(LEAVING))
 
     def write_note_again(self, page, text):
-        page.fill("#note-text", text)
+        self.type_note(page, text)
         page.click("#note-save")
 
     def test_an_outdated_save_in_line_leaves_newer_text_alone(self):
@@ -229,7 +240,7 @@ class ReportPageTest(BrowserTest):
         self.open_note(page)
         state = page.evaluate("""async([a,b])=>{ saveNote(a,"x"); saveNote(b,"other"); saveNote(a,"y"); saveNote(a,"x");
             while(unsaved().has(a))await new Promise(r=>setTimeout(r,5));
-            const field=document.querySelector("#note-text"); field.value="z"; field.dispatchEvent(new Event("input",{bubbles:true})); await saves;
+            ACTIONS["edit-note"](); const field=document.querySelector("#note-text"); field.value="z"; field.dispatchEvent(new Event("input",{bubbles:true})); await saves;
             return [unsaved().get(a).state,sent.map(s=>s[1])]; }""", [HVAC, "6500-0150"])
         self.assertEqual(state, ["typed", ["x", "other"]])
         page.click("#note-save")
@@ -256,9 +267,9 @@ class ReportPageTest(BrowserTest):
         page = self.draft()
         self.write_note(page, "Keep me")
         self.status(page, "Not saved")
-        self.assertIn("Could not save the note", page.inner_text("#side"))
+        self.assertIn("Could not save the note", page.inner_text("#account"))
         self.assertEqual(page.input_value("#note-text"), "Keep me")
-        page.click("#side [data-do=close-side]")
+        page.click("#account [data-do=close-account]")
         self.assertIn("Not saved", page.inner_text(f'[data-note-cell="{HVAC}"]'))
         page.click("#mark-final")
         self.assertTrue(page.is_disabled("#final-save"))
@@ -274,8 +285,7 @@ class ReportPageTest(BrowserTest):
         self.answer(NOTES, Answer(body={"rev": "rev-1"}))
         page = self.draft()
         self.assertFalse(page.evaluate(LEAVING))
-        self.open_note(page)
-        page.fill("#note-text", "Half a th")
+        self.edit_note(page, "Half a th")
         self.assertTrue(page.evaluate(LEAVING))
         page.click("#note-undo")
         self.assertFalse(page.evaluate(LEAVING))
@@ -312,7 +322,7 @@ class ReportPageTest(BrowserTest):
             self.write_note(page, text, code)
             self.status(page, "Saved")
             self.assertIn(text, page.inner_text(f'[data-note-cell="{code}"]'))
-            self.assertIn(told, self.text(page, "#side"))
+            self.assertIn(told, self.text(page, "#account"))
             self.assertEqual(page.evaluate("REPORT.rev"), "rev-1")
         self.assertEqual([b["rev"] for b in self.sent(NOTES)], ["rev-0", "rev-1", "rev-1", "rev-1"])
         page.keyboard.press("Escape")
@@ -335,8 +345,7 @@ class ReportPageTest(BrowserTest):
         native = []
         page = self.draft()
         page.on("dialog", lambda d: (native.append(d.type), d.accept()))
-        self.open_note(page)
-        page.fill("#note-text", "Typed but not saved")
+        self.edit_note(page, "Typed but not saved")
         page.keyboard.press("Escape")
         page.click("#back")
         self.assertIn("HVAC Supplies/Repairs", page.inner_text("#question"))
@@ -383,8 +392,8 @@ class ReportPageTest(BrowserTest):
         page.on("dialog", lambda d: (native.append(d.type), d.accept()))
         self.write_note(page, "Saved words")
         self.status(page, "Saved")
-        page.fill("#note-text", "Typed but not saved")
-        page.click("#side [data-do=reload]")
+        self.type_note(page, "Typed but not saved")
+        page.click("#account [data-do=reload]")
         page.click("#question button:text-is('Stay')")
         self.assertEqual(page.input_value("#note-text"), "Typed but not saved")
         page.keyboard.press("Escape")
@@ -519,8 +528,8 @@ class ReportPageTest(BrowserTest):
         self.open_note(page)
         self.assertEqual(page.input_value("#note-text"), "Saved words")
         self.assertFalse(page.is_editable("#note-text"))
-        self.assertFalse(page.is_visible("#note-save"))
-        self.assertIn("final", page.inner_text("#side"))
+        self.assertFalse(page.is_visible("#note-save") or page.is_visible("#note-edit"))
+        self.assertIn("final", page.inner_text("#account"))
         self.assertNotIn("Add note", page.inner_text("#view"))
 
     def test_file_opened_from_disk(self):
@@ -616,10 +625,10 @@ class ReportPageTest(BrowserTest):
         self.go(page, "t12")
         self.assertIn(EVIL, page.inner_text('[data-note-cell="6500-0150"]'))
         self.open_note(page)
-        self.assertGreaterEqual(page.inner_text("#side").count(EVIL), 3)  # the account, a vendor, a description
+        self.assertGreaterEqual(page.inner_text("#account").count(EVIL), 3)  # the account, a vendor, a description
         page.keyboard.press("Escape")
         page.locator(f'tr:has([data-note-cell="{HVAC}"]) .led').hover()
-        self.assertIn(EVIL, page.inner_text("#tip"))
+        self.assertIn(EVIL, page.inner_text("#tip"))  # the note, from the ledger's descriptions
         self.assertEqual(page.evaluate("[hacked,document.querySelectorAll('img[src=x]').length]"), [0, 0])
 
     # ---- look and keyboard
@@ -668,9 +677,11 @@ class ReportPageTest(BrowserTest):
         note = f'[data-note-cell="{HVAC}"] button'
         page.focus(note)
         page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate(active), "note-edit")
+        page.keyboard.press("Enter")
         self.assertEqual(page.evaluate(active), "note-text")
         page.keyboard.press("Escape")
-        self.assertFalse(page.is_visible("#side"))
+        self.assertFalse(page.is_visible("#account"))
         self.assertEqual(page.evaluate(active), HVAC)
         page.focus("#download")
         page.keyboard.press("Enter")
@@ -720,16 +731,102 @@ class ReportPageTest(BrowserTest):
         self.assertEqual(drawn[4], ["No figures yet."])
         self.assertEqual([d[:2] for d in drawn[5:]], [[False, 0]] * 3)
 
-    def test_ledger_lines_on_a_value(self):
-        page = self.draft()
+    def test_the_note_shows_on_hover_and_the_ledger_lines_on_click(self):
+        page = self.draft(notes={"6500-0150": "Agreed with the vendor"})
         self.go(page, "bva")
         page.click("[data-do=expand]")
-        cell = page.locator(f'tr:has(.code:text-is("{HVAC}")) .led')
-        cell.hover()
-        self.assertIn("Compressor", page.inner_text("#tip"))
-        self.assertIn("1,610.00", page.inner_text("#tip"))  # their net change
-        cell.click()
-        self.assertIn("HVAC Supplies/Repairs", page.inner_text("#side"))
+        figure = lambda code: page.locator(f'tr:has(.code:text-is("{code}")) .led')
+        figure(HVAC).hover()
+        self.assertEqual(page.inner_text("#tip"), page.evaluate(f"noteOf('{HVAC}').text"))
+        self.assertIn("Compressor ($1,480)", page.inner_text("#tip"))
+        figure("6500-0150").hover()
+        self.assertEqual(page.inner_text("#tip"), "Agreed with the vendor")
+        figure(HVAC).click()
+        self.assertFalse(page.is_visible("#tip"))
+        self.assertIn("HVAC Supplies/Repairs", page.inner_text("#account h2"))
+        self.assertEqual(page.inner_text("#account tfoot td:last-child"), "1,610.00")  # their net change
+
+    def test_the_ledger_lines_sort_by_column(self):
+        page = self.draft()
+        self.open_note(page)
+        column = lambda n: page.locator(f"#account tbody td:nth-child({n})").all_inner_texts()
+        amounts = lambda: [float(t.replace(",", "").replace("(", "-").replace(")", "")) for t in column(4)]
+        sorts = "[...document.querySelectorAll('#account thead th')].map(th=>th.getAttribute('aria-sort'))"
+        before = column(3)
+        self.assertGreater(len(before), 2)
+        self.assertEqual(page.evaluate(sorts), [None] * 4)
+        page.click("#account th:nth-child(4) button")  # the largest first
+        self.assertEqual(amounts(), sorted(amounts(), reverse=True))
+        self.assertEqual(page.evaluate(sorts), [None, None, None, "descending"])
+        page.click("#account th:nth-child(4) button")
+        self.assertEqual(amounts(), sorted(amounts()))
+        page.click("#account th:nth-child(3) button")
+        self.assertEqual(column(3), ["Unit #214 - Compressor", "Unit #318 - Capacitor", "Unit #1015 - Capacitor"])  # units as numbers
+        self.assertEqual(page.evaluate(sorts), [None, None, "ascending", None])
+        page.click("#account th:nth-child(1) button")
+        self.assertEqual(column(3), before)  # the ledger is in order of date
+        page.keyboard.press("Enter")
+        self.assertEqual(column(1), sorted(column(1), reverse=True))
+        self.assertEqual(page.inner_text("#account tfoot td:last-child"), "1,610.00")
+
+    def test_a_figure_shows_its_own_lines_when_two_accounts_share_a_note(self):
+        page = self.draft()
+        page.evaluate("""()=>{ const line=(desc,net)=>({date:"09/01/2026",ref:"",vendor:"",desc,net}); const {accounts}=data.gl.data;
+            accounts["4100-0001"]={name:"Rent",txns:[line("Rent",-900)],net:-900}; accounts["4100-0010"]={name:"Gross Potential Rent",txns:[line("Market rent",-250)],net:-250}; render(); }""")
+        total = lambda: page.inner_text("#account tfoot td:last-child")
+        self.go(page, "bva")
+        page.click("[data-do=expand]")
+        page.locator('tr:has(.code:text-is("4100-0001")) .led').click()
+        self.assertEqual((page.inner_text("#account h2"), total()), ("Rent", "(900.00)"))
+        self.assertIn("shared by Gross Potential Rent and Rent", page.inner_text("#account .lab"))
+        page.keyboard.press("Escape")
+        self.go(page, "t12")
+        page.locator('tr:has([data-note-cell="4100-0010"]) .led').click()
+        self.assertEqual((page.inner_text("#account h2"), total()), ("Gross Potential Rent", "(1,150.00)"))
+        page.click("#account th:nth-child(4) button")  # credits: the biggest first here too
+        self.assertEqual(page.locator("#account tbody td:nth-child(4)").all_inner_texts(), ["(900.00)", "(250.00)"])
+
+    def test_the_note_is_locked_until_the_pen_is_clicked(self):
+        self.answer(NOTES, Answer(body={"rev": "rev-1"}))
+        page = self.draft()
+        self.open_note(page)
+        self.assertFalse(page.is_editable("#note-text") or page.is_visible("#note-save"))
+        page.focus("#note-text")
+        page.keyboard.type("nothing happens")
+        page.keyboard.press("Control+Enter")
+        self.assertNotIn("nothing happens", page.input_value("#note-text"))
+        page.click("#note-edit")
+        self.assertTrue(page.is_editable("#note-text") and page.is_visible("#note-save"))
+        self.assertFalse(page.is_visible("#note-edit"))
+        self.assertEqual(page.evaluate("document.activeElement.id"), "note-text")
+        page.fill("#note-text", "Not this")
+        page.click("#note-undo")
+        self.assertIn("Compressor", page.input_value("#note-text"))
+        self.assertFalse(page.is_editable("#note-text"))
+        self.assertEqual(page.evaluate("document.activeElement.id"), "note-edit")
+        self.type_note(page, "This")
+        page.click("#note-save")
+        self.status(page, "Saved")
+        self.assertEqual((page.input_value("#note-text"), page.is_editable("#note-text")), ("This", False))
+        self.assertEqual([b["text"] for b in self.sent(NOTES)], ["This"])
+
+    def test_typed_text_that_is_not_saved_opens_unlocked(self):
+        page = self.draft()
+        self.edit_note(page, "Half a th")
+        page.keyboard.press("Escape")
+        self.open_note(page)
+        self.assertEqual((page.input_value("#note-text"), page.is_editable("#note-text")), ("Half a th", True))
+        page.keyboard.press("Escape")
+        page.mouse.click(5, 5)
+        self.open_note(page)
+        page.mouse.click(5, 5)  # beside the popup
+        self.assertFalse(page.is_visible("#account"))
+
+    def test_add_note_can_be_typed_at_once(self):
+        page = self.draft()
+        self.open_note(page, "6800-0010")
+        self.assertTrue(page.is_editable("#note-text"))
+        self.assertEqual(page.locator("#account table").count(), 0)
 
     # ---- stand-alone
     def test_standalone_still_takes_dropped_files(self):
@@ -789,8 +886,7 @@ class ReportPageTest(BrowserTest):
         other = samples.make_reports(self.tmp / "other", "Sample Gardens")
         page = self.open_file(built(self.tmp, [*self.files.values(), *other.values()]), self.tmp)
         self.assertEqual(self.text(page, "h1"), PROP.name)
-        self.open_note(page)
-        page.fill("#note-text", "Only for 49th St")
+        self.edit_note(page, "Only for 49th St")
         page.select_option("#pick-property", "Sample Gardens")
         self.assertNotIn("Not saved", page.inner_text("#view"))
         self.open_note(page)
@@ -814,8 +910,7 @@ class ReportPageTest(BrowserTest):
 
     def test_standalone_files_of_another_property_do_not_take_over_a_typed_note(self):
         page = self.open_file(built(self.tmp, self.files.values()), self.tmp)
-        self.open_note(page)
-        page.fill("#note-text", "Only for 49th St")
+        self.edit_note(page, "Only for 49th St")
         page.keyboard.press("Escape")
         self.go(page, "files")
         other = samples.make_reports(self.tmp / "other", "Sample Gardens")
@@ -840,11 +935,10 @@ class ReportPageTest(BrowserTest):
             page.click("#drop")
         chooser.value.set_files([str(p) for p in other.values()])
         page.wait_for_function("!!window.finish", timeout=20000)
-        self.open_note(page)
-        page.fill("#note-text", "Only for 49th St")
+        self.edit_note(page, "Only for 49th St")
         page.evaluate("finish()")
         page.wait_for_function("document.querySelector('h1').textContent==='Sample Gardens'")
-        self.assertFalse(page.is_visible("#side"))
+        self.assertFalse(page.is_visible("#account"))
         self.assertNotIn("Not saved", page.inner_text("#view"))
         page.select_option("#pick-property", PROP.name)
         self.open_note(page)
@@ -856,8 +950,7 @@ class ReportPageTest(BrowserTest):
 
     def test_standalone_asks_before_removing_a_month_with_a_typed_note(self):
         page = self.open_file(built(self.tmp, self.files.values()), self.tmp)
-        self.open_note(page)
-        page.fill("#note-text", "Still typing")
+        self.edit_note(page, "Still typing")
         page.keyboard.press("Escape")
         self.go(page, "files")
         page.click("#remove-month")
