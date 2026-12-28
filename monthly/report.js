@@ -224,8 +224,7 @@ function againstBudget(B,period){
 function biggestDifferences(B,period){
   const row=l=>{ const {actual,budget,variance}=l.month, effect=isIncome(l)?variance:-variance;
     return h`<tr><th scope="row">${l.name}</th>${cell(isIncome(l)?"Income":"Expense","l mut")}${cells([actual,budget])}<td class="${effect>0?"pos":"neg"}" style="font-weight:600"><data value="${effect}">${signedUsd(effect)}</data></td></tr>`; };
-  return section("Biggest differences",`${onlyMonth(period)} vs budget`,h`${scroller("Biggest differences",h`<table><thead><tr>${col("Account")}${col("Type","l")}${col("Actual")}${col("Budget")}${col("Difference")}</tr></thead><tbody>${B.biggest.filter(l=>Math.abs(l.month.variance)>=0.5).map(row)}</tbody></table>`)}
-    <p class="foot">+ is good for net income, - is bad for it.</p>`);
+  return section("Biggest differences",`${onlyMonth(period)} vs budget`,scroller("Biggest differences",h`<table><thead><tr>${col("Account")}${col("Type","l")}${col("Actual")}${col("Budget")}${col("Difference")}</tr></thead><tbody>${B.biggest.filter(l=>Math.abs(l.month.variance)>=0.5).map(row)}</tbody></table>`));
 }
 
 /* ---------- T12 ---------- */
