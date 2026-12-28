@@ -144,6 +144,10 @@
       "firstSeen": "2026-12-27",
       "lastMsg": "Past Move-Out Date"
     },
+    "ORT|pendingInRealUnitList|ab43690f-6f9b-4237-8460-18d2d89929a8": {
+      "firstSeen": "2026-12-28",
+      "lastMsg": "Pending applicant in a real unit"
+    },
     "ORT|vacantNotReadyList|be1ccb7b-de47-4958-8d35-7df5d6877494": {
       "firstSeen": "2026-12-16",
       "lastMsg": "Past Available Date"
