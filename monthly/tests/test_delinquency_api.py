@@ -22,7 +22,7 @@ class PageDataTest(unittest.TestCase):
     def test_a_resident_keeps_what_the_sheet_shows(self):
         data = delinquency_data.page_data(tabs([resident(unit="03B2", total="$1,950.01", notes='says "Friday", maybe')]))
         self.assertEqual(data["residents"], [{
-            "code": "AP", "property": "Arbor Place Apartments", "unit": "03B2", "residents": "Ann Sample", "phone": "(555) 010-0000",
+            "code": "AP", "region": "Jacksonville", "property": "Arbor Place Apartments", "unit": "03B2", "residents": "Ann Sample", "phone": "(555) 010-0000",
             "status": "C", "statusLabel": "Current", "leaseStartDate": "01/01/26", "leaseEndDate": "12/31/26",
             "moveOutDate": "", "netChange": "$0.00", "previousBalance": "$0.00", "total": "$1,950.01",
             "timesLate": "2", "notes": 'says "Friday", maybe'}])
@@ -40,7 +40,8 @@ class PageDataTest(unittest.TestCase):
 
     def test_a_property_goes_by_its_code_or_by_its_name_when_it_has_none(self):
         given = tabs([resident(property=p) for p in ("The Villas at Ortega", "THE VILLAS AT  ORTEGA", "New Place")])
-        self.assertEqual([r["code"] for r in delinquency_data.page_data(given)["residents"]], ["ORT", "ORT", "New Place"])
+        self.assertEqual([(r["code"], r["region"]) for r in delinquency_data.page_data(given)["residents"]],
+                         [("ORT", "Jacksonville"), ("ORT", "Jacksonville"), ("New Place", "Other")])
 
     def test_empty_rows_are_skipped(self):
         self.assertEqual(self.names(resident(), {}), ["Ann Sample"])

@@ -92,21 +92,22 @@ def _time(text: str) -> datetime | None:
         return None
 
 
-def _code(name: str) -> str:
-    """ORT for The Villas at Ortega; a property we do not know keeps its name."""
-    return next((p.code for p in load_properties().values() if matches_name(p, name)), name)
+def _place(name: str) -> dict:
+    """The code and the region of a property. One we do not know keeps its name, in the region Other."""
+    known = next((p for p in load_properties().values() if matches_name(p, name)), None)
+    return {"code": known.code, "region": known.region} if known else {"code": name, "region": "Other"}
 
 
 def page_data(tabs) -> dict:
     """{"asOf": when the totals were last written, or None, "residents": the rows the page shows}."""
-    residents, seen, codes = [], set(), {}
+    residents, seen, places = [], set(), {}
     for row in _rows(tabs, "Residents", COLUMNS):
         who = (row["property"], row["unit"], row["residents"])  # the sheet has held the same row twice
         if row["property"] in LEFT_OUT or row["status"].upper() in NOT_COUNTED or who in seen:
             continue
         seen.add(who)
-        code = codes.get(row["property"]) or codes.setdefault(row["property"], _code(row["property"]))
-        residents.append({"code": code, **row})
+        place = places.get(row["property"]) or places.setdefault(row["property"], _place(row["property"]))
+        residents.append({**place, **row})
     times = [_time(row["Timestamp"]) for row in _rows(tabs, "Del", ("Property", "Timestamp")) if row["Property"] not in LEFT_OUT]
     latest = max((t for t in times if t), default=None)
     return {"asOf": latest.isoformat() if latest else None, "residents": residents}

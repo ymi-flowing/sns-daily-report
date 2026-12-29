@@ -182,11 +182,11 @@ class DelinquencyPageTest(WebTest):
     def test_refreshing_keeps_the_chosen_filters_and_shows_the_new_rows(self):
         page = self.loaded()
         page.click("#filter-status .multi-trigger")
-        page.check("#filter-status input[value=UE]")
+        page.check("#filter-status input[value='Under Eviction']")
         self.sheet.tabs = tabs([*PEOPLE, resident(residents="Newt New", unit="107", status="UE")])
         self.refresh(page)
         self.assertEqual(page.inner_text("#roster-count"), "(2)")
-        self.assertTrue(page.is_checked("#filter-status input[value=UE]"))
+        self.assertTrue(page.is_checked("#filter-status input[value='Under Eviction']"))
 
     def test_a_failure_is_said_on_the_page_and_what_was_there_stays(self):
         page = self.loaded()
@@ -229,7 +229,7 @@ class DelinquencyPageTest(WebTest):
 
     # ---- the table
     def names(self, page, table="#roster-table"):
-        return page.locator(f"{table} tr[data-idx] td:nth-child(3)").all_inner_texts()
+        return page.locator(f"{table} tr[data-idx] td:nth-child(4)").all_inner_texts()
 
     def click_row(self, page, name, table="#roster-table"):
         page.click(f"{table} tr[data-idx]:has-text('{name}')")
@@ -237,10 +237,12 @@ class DelinquencyPageTest(WebTest):
     def test_the_columns_and_their_order(self):
         page = self.loaded()
         heads = [text.strip(" ▼▲").lower() for text in page.locator("#roster-table thead th").all_inner_texts()]
-        self.assertEqual(heads, ["property", "unit", "resident", "balance", "previous", "change", "move out", "notes"])
-        rows = {cells[2]: cells for cells in (row.locator("td").all_inner_texts() for row in page.locator("#roster-table tr[data-idx]").all())}
-        self.assertEqual(rows["Uma Eviction"], ["AP", "103", "Uma Eviction", "$1,000.00", "$400.00", "▲ $600.00", "01/31/27", "Filed 11/16. Court <b>1/12</b>"])
-        self.assertEqual(rows["Cara Current"][3:7], ["$100.00", "$150.00", "▼ $50.00", "—"])
+        self.assertEqual(heads, ["property", "unit", "status", "resident", "balance", "previous", "change", "move out", "notes"])
+        rows = {cells[3]: cells for cells in (row.locator("td").all_inner_texts() for row in page.locator("#roster-table tr[data-idx]").all())}
+        self.assertEqual(rows["Uma Eviction"], ["AP", "103", "Under Eviction", "Uma Eviction", "$1,000.00", "$400.00", "▲ $600.00", "01/31/27", "Filed 11/16. Court <b>1/12</b>"])
+        self.assertEqual({name: cells[2] for name, cells in rows.items() if name != "Uma Eviction"},
+                         {"Cara Current": "Current", "Nils Notice": "Notice to Vacate", "Evan Evicted": "Evicted", "Fred Former": "Former"})
+        self.assertEqual(rows["Cara Current"][4:8], ["$100.00", "$150.00", "▼ $50.00", "—"])
         self.assertEqual(rows["Fred Former"][0], "49thStr")
 
     def test_the_totals_under_the_table(self):
@@ -250,10 +252,11 @@ class DelinquencyPageTest(WebTest):
     def test_sorting_by_any_column_but_the_notes(self):
         page = self.loaded()
         self.assertEqual(self.names(page)[0], "Evan Evicted")
-        for head, first in (("Unit", "Cara Current"), ("Unit", "Fred Former"), ("Resident", "Cara Current"), ("Change", "Uma Eviction"), ("Move out", "Uma Eviction")):
+        for head, first in (("Unit", "Cara Current"), ("Unit", "Fred Former"), ("Resident", "Cara Current"), ("Change", "Uma Eviction"), ("Move out", "Uma Eviction"),
+                            ("Status", "Cara Current"), ("Status", "Fred Former")):
             page.click(f"#roster-table thead button:has-text('{head}')")
             self.assertEqual(self.names(page)[0], first, head)
-        self.assertEqual(page.locator("#roster-table thead button").count(), 7)
+        self.assertEqual(page.locator("#roster-table thead button").count(), 8)
 
     # ---- the side popup
     def test_a_click_on_a_line_shows_everything_about_the_resident(self):
@@ -267,7 +270,7 @@ class DelinquencyPageTest(WebTest):
                       "7", "01/01/26", "12/31/26", "01/31/27", "No 3DN", "Filed 11/16.\nCourt <b>1/12</b>"):
             self.assertIn(shown, text)
         self.assertEqual(page.get_attribute("#resident-panel a", "href"), "tel:5550100000")
-        self.assertEqual(page.locator("tr.selected").all_inner_texts()[0].split("\t")[2].strip(), "Uma Eviction")
+        self.assertEqual(page.locator("tr.selected").all_inner_texts()[0].split("\t")[3].strip(), "Uma Eviction")
 
     def test_the_popup_follows_the_clicked_line_and_closes(self):
         page = self.loaded()
@@ -288,6 +291,65 @@ class DelinquencyPageTest(WebTest):
         page.keyboard.press("Escape")
         self.assertIn("Uma Eviction", page.evaluate("document.activeElement.innerText"))
 
+    # ---- the filters
+    def choose(self, page, name, *values):
+        page.click(f"#filter-{name} .multi-trigger")
+        for value in values:
+            page.click(f"#filter-{name} label:has(input[value='{value}'])")
+        page.keyboard.press("Escape")
+        self.assertFalse(page.is_visible(f"#filter-{name} .multi-panel"))
+
+    def offered(self, page, name):
+        return [text.strip() for text in page.locator(f"#filter-{name} .multi-item").all_text_contents()]
+
+    def chosen(self, page, name):
+        return page.inner_text(f"#filter-{name} .multi-trigger .value")
+
+    def test_the_dropdowns_are_on_top_and_the_search_with_the_checkboxes_under_them(self):
+        page = self.loaded()
+        self.assertEqual([text.split("\n")[0].lower() for text in page.locator(".multi-trigger").all_inner_texts()], ["region", "property", "status", "balance"])
+        box = {name: page.locator(name).bounding_box() for name in ("#filter-region", "#filter-balband", "#search", "#toggle-no3dn", "#toggle-group", "#reset-filters")}
+        middle = {name: at["y"] + at["height"] / 2 for name, at in box.items()}
+        self.assertAlmostEqual(middle["#filter-region"], middle["#filter-balband"], delta=1)
+        self.assertGreater(box["#search"]["y"], box["#filter-region"]["y"] + box["#filter-region"]["height"])
+        for beside in ("#toggle-no3dn", "#toggle-group", "#reset-filters"):
+            self.assertAlmostEqual(middle["#search"], middle[beside], delta=1)
+        self.assertLess(box["#search"]["x"], box["#toggle-no3dn"]["x"])
+
+    def test_the_region_filter_also_shortens_the_list_of_properties(self):
+        page = self.loaded()
+        self.assertEqual(self.offered(page, "region"), ["Jacksonville", "Tampa"])
+        self.assertEqual(self.offered(page, "property"), ["49thStr — 49th St Apartments", "AP — Arbor Place Apartments"])
+        self.choose(page, "property", "Arbor Place Apartments")
+        self.choose(page, "region", "Tampa")
+        self.assertEqual((self.names(page), self.offered(page, "property")), (["Fred Former"], ["49thStr — 49th St Apartments"]))
+        self.assertEqual((self.chosen(page, "region"), self.chosen(page, "property")), ("Tampa", "All"))
+        self.refresh(page)
+        self.assertEqual((self.names(page), self.offered(page, "property")), (["Fred Former"], ["49thStr — 49th St Apartments"]))
+        page.click("#reset-filters")
+        self.assertEqual((len(self.names(page)), len(self.offered(page, "property")), self.chosen(page, "region")), (5, 2, "All"))
+
+    def test_one_status_filter_for_the_groups_and_what_is_in_them(self):
+        page = self.loaded()
+        self.assertEqual(self.offered(page, "status"), ["Current", "Notice to Vacate", "Under Eviction", "Formers", "Evicted"])
+        for values, found, said in ((["Current"], ["Cara Current", "Nils Notice"], "Current"), (["NTV"], ["Nils Notice"], "Notice to Vacate"),
+                                    (["Under Eviction", "E"], ["Evan Evicted", "Uma Eviction"], "Under Eviction, Evicted")):
+            with self.subTest(values):
+                self.choose(page, "status", *values)
+                self.assertEqual((self.names(page), self.chosen(page, "status")), (found, said))
+                page.click("#reset-filters")
+
+    def test_the_word_bucket_is_gone(self):
+        self.assertNotIn("bucket", self.loaded().inner_text("body").lower())
+
+    def test_reset_waits_until_there_is_something_to_reset(self):
+        page = self.loaded()
+        self.assertTrue(page.is_disabled("#reset-filters"))
+        page.click("#toggle-no3dn")
+        self.assertFalse(page.is_disabled("#reset-filters"))
+        page.click("#reset-filters")
+        self.assertTrue(page.is_disabled("#reset-filters"))
+
     # ---- search and No 3DN
     def test_searching_a_resident_or_a_unit(self):
         page = self.loaded()
@@ -300,7 +362,7 @@ class DelinquencyPageTest(WebTest):
         self.assertEqual((page.input_value("#search"), len(self.names(page))), ("", 5))
 
     def test_no_3dn_is_said_of_the_notes_only(self):
-        notes = {"none": "", "sent": "3DN sent 12/5", "stuck": "owes 1056" + "3DN: 12/5", "spaced": "3 DN 12/5", "words": "gave three day notice",
+        notes = {"none": "", "sent": "3DN sent 12/5", "stuck": "owes 1056" + "3DN: 12/5", "spaced": "3 DN 12/5", "typo": "3ND posted 12/16", "words": "gave three day notice",
                  "days": "will pay in 13 days", "number": "unit 3D"}
         self.sheet.tabs = tabs([resident(residents=name, notes=text) for name, text in notes.items()])
         page = self.loaded()
@@ -323,7 +385,7 @@ class DelinquencyPageTest(WebTest):
                 self.click_chart(page, chart, index, dataset)
                 self.assertEqual(page.inner_text("#drill-title"), title)
                 self.assertEqual(self.names(page, "#drill-table"), found)
-                self.assertEqual(page.locator("#drill-table thead th").count(), 8)
+                self.assertEqual(page.locator("#drill-table thead th").count(), 9)
                 self.assertEqual((page.inner_text("#roster-count"), page.inner_text("#kpi-total")), ("(5)", "$5,168.30"))
                 page.keyboard.press("Escape")
                 self.assertFalse(page.is_visible("#drill-modal"))

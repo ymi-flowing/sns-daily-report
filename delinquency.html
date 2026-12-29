@@ -24,33 +24,42 @@
         .dark *::-webkit-scrollbar-thumb:hover { background: #64748b; background-clip: content-box; }
         *::-webkit-scrollbar-corner { background: transparent; }
 
-        /* --- Multi-select popovers (ported from Expenses.html) --- */
+        /* --- Filters: the dropdowns on top; the search and the checkboxes under them --- */
+        .filter-dropdowns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+        .filter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+        .multi-trigger, .toggle-filter, .search-box input {
+            border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; color: #0f172a;
+            font-size: 13px; font-weight: 500; transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .multi-trigger:hover, .toggle-filter:hover, .search-box input:hover { border-color: #64748b; }
+        .multi-trigger.active, .multi-trigger:focus-visible, .toggle-filter:focus-visible, .search-box input:focus {
+            outline: none; border-color: #0891b2; box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18);
+        }
+        .multi-trigger.chosen, .toggle-filter.active { border-color: #0891b2; background: #ecfeff; }
+        .dark .multi-trigger, .dark .toggle-filter, .dark .search-box input { background: #0f172a; border-color: #475569; color: #f8fafc; }
+        .dark .multi-trigger:hover, .dark .toggle-filter:hover, .dark .search-box input:hover { border-color: #94a3b8; }
+        .dark .multi-trigger.active, .dark .multi-trigger:focus-visible, .dark .toggle-filter:focus-visible, .dark .search-box input:focus { border-color: #22d3ee; }
+        .dark .multi-trigger.chosen, .dark .toggle-filter.active { border-color: #0891b2; background: #123c4b; }
+
         .multi-wrap { position: relative; }
         .multi-trigger {
-            display: inline-flex; align-items: center; gap: 8px;
-            padding: 10px 14px; min-width: 150px;
-            border-radius: 12px; border: 2px solid #e2e8f0; background: #fafbfc;
-            color: #334155; font-size: 13px; font-weight: 500; cursor: pointer;
-            transition: border-color 0.15s;
+            display: grid; grid-template-columns: minmax(0, 1fr) 14px; align-items: center; column-gap: 8px;
+            width: 100%; padding: 8px 14px; text-align: left; cursor: pointer;
         }
-        .dark .multi-trigger { background: #1e293b; border-color: #334155; color: #cbd5e1; }
-        .multi-trigger:hover { border-color: #94a3b8; }
-        .dark .multi-trigger:hover { border-color: #64748b; }
-        .multi-trigger.active { border-color: #64748b; background: #f1f5f9; }
-        .dark .multi-trigger.active { background: #334155; border-color: #94a3b8; }
-        .multi-trigger .count-badge {
-            background: #0e7490; color: white; font-size: 10px; font-weight: 700;
-            border-radius: 10px; padding: 2px 7px; margin-left: 2px;
-        }
-        .multi-trigger svg { opacity: 0.5; }
+        .multi-trigger .label { font-size: 11px; font-weight: 600; line-height: 16px; color: #64748b; }
+        .multi-trigger .value { grid-row: 2; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .multi-trigger.chosen .value { font-weight: 600; }
+        .multi-trigger svg { grid-column: 2; grid-row: 1 / 3; width: 14px; height: 14px; color: #64748b; transition: transform 0.15s; }
+        .multi-trigger.active svg { transform: rotate(180deg); }
+        .dark .multi-trigger .label, .dark .multi-trigger svg { color: #94a3b8; }
         .multi-panel {
             position: absolute; top: calc(100% + 6px); left: 0; z-index: 50;
-            min-width: 280px; max-height: 420px; overflow: auto;
-            background: #fafbfc; border: 1px solid #e2e8f0; border-radius: 12px;
+            min-width: 100%; max-width: calc(100vw - 48px); max-height: 420px; overflow: auto;
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;
             box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15); padding: 8px;
             white-space: nowrap;
         }
-        .dark .multi-panel { background: #1e293b; border-color: #334155; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .dark .multi-panel { background: #1e293b; border-color: #475569; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         .multi-panel.hidden { display: none; }
         .multi-item {
             display: flex; align-items: center; gap: 8px;
@@ -58,8 +67,9 @@
             font-size: 13px; color: #334155; white-space: nowrap;
         }
         .dark .multi-item { color: #cbd5e1; }
-        .multi-item:hover { background: #eff6ff; }
-        .dark .multi-item:hover { background: #1e293b80; }
+        .multi-item.child { padding-left: 34px; }
+        .multi-item:hover { background: #f1f5f9; }
+        .dark .multi-item:hover { background: #334155; }
         .multi-item input[type="checkbox"] {
             appearance: none; -webkit-appearance: none;
             width: 16px; height: 16px; border: 1.5px solid #94a3b8; border-radius: 4px;
@@ -83,25 +93,20 @@
         }
         .dark .multi-actions button { color: #60a5fa; }
 
-        /* --- Toggle chip --- */
-        .toggle-filter {
-            display: inline-flex; align-items: center; gap: 8px;
-            padding: 10px 14px; border-radius: 12px; border: 2px solid #e2e8f0;
-            background: #fafbfc; color: #334155; font-size: 13px; font-weight: 500;
-            cursor: pointer; transition: border-color 0.15s;
-        }
-        .dark .toggle-filter { background: #1e293b; border-color: #334155; color: #cbd5e1; }
-        .toggle-filter:hover { border-color: #94a3b8; }
-        .toggle-filter.active { background: #f1f5f9; border-color: #64748b; }
-        .dark .toggle-filter.active { background: #334155; border-color: #94a3b8; }
+        .toggle-filter { display: inline-flex; align-items: center; gap: 9px; height: 42px; padding: 0 14px; cursor: pointer; white-space: nowrap; }
         .toggle-box {
-            width: 16px; height: 16px; border: 1.5px solid #94a3b8; border-radius: 4px;
-            background: transparent; display: inline-flex; align-items: center; justify-content: center;
+            width: 16px; height: 16px; border: 1.5px solid #64748b; border-radius: 4px;
+            display: inline-flex; align-items: center; justify-content: center;
         }
-        .toggle-filter.active .toggle-box::after {
-            content: '✓'; font-size: 11px; font-weight: 900; color: #64748b; line-height: 1;
-        }
-        .dark .toggle-filter.active .toggle-box::after { color: #94a3b8; }
+        .dark .toggle-box { border-color: #94a3b8; }
+        .toggle-filter.active .toggle-box { background: #0e7490; border-color: #0e7490; }
+        .toggle-filter.active .toggle-box::after { content: '✓'; font-size: 11px; font-weight: 900; color: #ffffff; line-height: 1; }
+        #reset-filters { height: 42px; padding: 0 12px; border-radius: 12px; font-size: 13px; font-weight: 600; color: #0e7490; }
+        #reset-filters:hover { background: #f1f5f9; }
+        #reset-filters:disabled { color: #94a3b8; background: none; cursor: default; }
+        .dark #reset-filters { color: #67e8f9; }
+        .dark #reset-filters:hover { background: #334155; }
+        .dark #reset-filters:disabled { color: #64748b; background: none; }
 
         /* --- Tables: the report's, and the one a chart opens --- */
         .resident-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
@@ -158,20 +163,13 @@
         #roster-resize:active { background-color: #e2e8f0; }
         .dark #roster-resize:active { background-color: #1e293b; }
 
-        /* --- Search --- */
-        .search-box { position: relative; }
-        .search-box svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: #64748b; pointer-events: none; }
-        .search-box input {
-            width: 230px; padding: 10px 12px 10px 36px; border-radius: 12px; border: 2px solid #e2e8f0;
-            background: #fafbfc; color: #0f172a; font-size: 13px; font-weight: 500;
-        }
+        .search-box { position: relative; flex: 1 1 280px; }
+        .search-box svg { position: absolute; left: 14px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: #64748b; pointer-events: none; }
+        .search-box input { width: 100%; height: 42px; padding: 0 12px 0 40px; }
         .search-box input::placeholder { color: #64748b; }
-        .search-box input:hover { border-color: #94a3b8; }
-        .search-box input:focus { outline: none; border-color: #06b6d4; }
         .dark .search-box svg { color: #94a3b8; }
-        .dark .search-box input { background: #1e293b; border-color: #334155; color: #f8fafc; color-scheme: dark; }
+        .dark .search-box input { color-scheme: dark; }
         .dark .search-box input::placeholder { color: #94a3b8; }
-        .dark .search-box input:focus { border-color: #22d3ee; }
 
         /* --- Charts --- */
         .chart-card {
@@ -230,18 +228,18 @@
             font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
             line-height: 1.4; white-space: nowrap;
         }
-        .pill-current { background: #dbeafe; color: #1e40af; }
-        .dark .pill-current { background: #1e3a8a; color: #93c5fd; }
+        .pill-current { background: #cffafe; color: #155e75; }
+        .dark .pill-current { background: #164e63; color: #a5f3fc; }
         .pill-ntv { background: #fef3c7; color: #92400e; }
-        .dark .pill-ntv { background: #78350f; color: #fcd34d; }
-        .pill-ue { background: #fee2e2; color: #991b1b; }
-        .dark .pill-ue { background: #7f1d1d; color: #fca5a5; }
-        .pill-e { background: #450a0a; color: #fca5a5; }
-        .dark .pill-e { background: #450a0a; color: #fecaca; }
+        .dark .pill-ntv { background: #5c3a0c; color: #fde68a; }
+        .pill-pr { background: #e0f2fe; color: #075985; }
+        .dark .pill-pr { background: #17405f; color: #bae6fd; }
+        .pill-ue { background: #fce4dd; color: #9a3a25; }
+        .dark .pill-ue { background: #6b2a1c; color: #fbd0c5; }
+        .pill-e { background: #9a3a25; color: #ffffff; }
+        .dark .pill-e { background: #e0735d; color: #2a0f08; }
         .pill-f { background: #e2e8f0; color: #475569; }
-        .dark .pill-f { background: #334155; color: #cbd5e1; }
-        .pill-pr { background: #cffafe; color: #155e75; }
-        .dark .pill-pr { background: #164e63; color: #67e8f9; }
+        .dark .pill-f { background: #475569; color: #f1f5f9; }
 
         /* --- Side popup: everything about one resident --- */
         #resident-panel {
@@ -338,10 +336,12 @@
         }
 
         @media (max-width: 768px) {
-            .multi-trigger { min-width: 140px; padding: 8px 10px; font-size: 12px; }
-            .multi-panel { min-width: 240px; max-height: 320px; }
+            .filter-dropdowns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .multi-wrap:nth-child(even) .multi-panel { left: auto; right: 0; }
+            .multi-panel { max-height: 320px; }
             .kpi-card { padding: 12px; }
-            .search-box, .search-box input { width: 100%; }
+            .search-box { flex-basis: 100%; }
+            #reset-filters { margin-left: auto; }
             .modal-backdrop { padding: 8px; }
             .modal-box { max-width: 100%; }
         }
@@ -435,77 +435,64 @@
 
     <div id="load-error" role="alert" class="hidden bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800 rounded-2xl px-4 py-3 text-sm font-medium"></div>
 
-    <!-- FILTER BAR -->
-    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <div class="flex flex-wrap items-center gap-3">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 pr-1">Filters</span>
-
+    <!-- FILTERS -->
+    <section class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700" aria-label="Filters">
+        <div class="filter-dropdowns">
+            <div class="multi-wrap" id="filter-region">
+                <button class="multi-trigger" data-key="region" aria-expanded="false">
+                    <span class="label">Region</span>
+                    <span class="value">All</span>
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="multi-panel hidden">
+                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
+                    <div class="multi-list"></div>
+                </div>
+            </div>
+            <div class="multi-wrap" id="filter-property">
+                <button class="multi-trigger" data-key="property" aria-expanded="false">
+                    <span class="label">Property</span>
+                    <span class="value">All</span>
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="multi-panel hidden">
+                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
+                    <div class="multi-list"></div>
+                </div>
+            </div>
+            <div class="multi-wrap" id="filter-status">
+                <button class="multi-trigger" data-key="status" aria-expanded="false">
+                    <span class="label">Status</span>
+                    <span class="value">All</span>
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="multi-panel hidden">
+                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
+                    <div class="multi-list"></div>
+                </div>
+            </div>
+            <div class="multi-wrap" id="filter-balband">
+                <button class="multi-trigger" data-key="balband" aria-expanded="false">
+                    <span class="label">Balance</span>
+                    <span class="value">All</span>
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="multi-panel hidden">
+                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
+                    <div class="multi-list"></div>
+                </div>
+            </div>
+        </div>
+        <div class="filter-line">
             <div class="search-box">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
                 <input id="search" type="search" placeholder="Search resident or unit" aria-label="Search resident or unit" autocomplete="off">
             </div>
-
-            <div class="multi-wrap" id="filter-property">
-                <button class="multi-trigger" data-key="property">
-                    <span class="label">Property</span>
-                    <span class="count-badge hidden">0</span>
-                    <svg class="w-3 h-3 ml-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
-                </button>
-                <div class="multi-panel hidden">
-                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
-                    <div class="multi-list"></div>
-                </div>
-            </div>
-
-            <div class="multi-wrap" id="filter-bucket">
-                <button class="multi-trigger" data-key="bucket">
-                    <span class="label">Bucket</span>
-                    <span class="count-badge hidden">0</span>
-                    <svg class="w-3 h-3 ml-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
-                </button>
-                <div class="multi-panel hidden">
-                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
-                    <div class="multi-list"></div>
-                </div>
-            </div>
-
-            <div class="multi-wrap" id="filter-status">
-                <button class="multi-trigger" data-key="status">
-                    <span class="label">Status</span>
-                    <span class="count-badge hidden">0</span>
-                    <svg class="w-3 h-3 ml-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
-                </button>
-                <div class="multi-panel hidden">
-                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
-                    <div class="multi-list"></div>
-                </div>
-            </div>
-
-            <div class="multi-wrap" id="filter-balband">
-                <button class="multi-trigger" data-key="balband">
-                    <span class="label">Balance band</span>
-                    <span class="count-badge hidden">0</span>
-                    <svg class="w-3 h-3 ml-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
-                </button>
-                <div class="multi-panel hidden">
-                    <div class="multi-actions"><button data-action="all">All</button><button data-action="none">None</button></div>
-                    <div class="multi-list"></div>
-                </div>
-            </div>
-
-            <button id="toggle-no3dn" class="toggle-filter" title="Only residents with no 3DN in their notes">
-                <span class="toggle-box"></span>
-                <span>No 3DN</span>
-            </button>
-
-            <button id="toggle-group" class="toggle-filter">
-                <span class="toggle-box"></span>
-                <span>Group by property</span>
-            </button>
-
-            <button id="reset-filters" class="text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:underline ml-2">Reset</button>
+            <button id="toggle-no3dn" class="toggle-filter" title="Only residents with no 3DN in their notes"><span class="toggle-box"></span>No 3DN</button>
+            <button id="toggle-group" class="toggle-filter"><span class="toggle-box"></span>Group by property</button>
+            <button id="reset-filters" disabled>Reset</button>
         </div>
-    </div>
+    </section>
 
     <!-- ROSTER TABLE -->
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -548,7 +535,7 @@
             <div class="chart-canvas-box"><canvas id="chart-property"></canvas></div>
         </div>
         <div class="chart-card">
-            <div class="chart-title"><span>Bucket mix</span><button class="chart-expand" data-chart="chart-bucket" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
+            <div class="chart-title"><span>Status mix</span><button class="chart-expand" data-chart="chart-bucket" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
             <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Share of the total balance · click to see the residents</div>
             <div class="chart-canvas-box"><canvas id="chart-bucket"></canvas></div>
         </div>
@@ -657,9 +644,9 @@ const STATE = {
     residents: [],   // enriched + filtered
     freshness: null, // Date the balances were last pulled
     filters: {
+        region:   new Set(),
         property: new Set(),
-        bucket:   new Set(),
-        status:   new Set(),
+        status:   new Set(),   // groups (Current, Under Eviction, Formers) and codes (NTV, PR, E)
         balband:  new Set(),
         no3dn:    false,
         search:   '',
@@ -736,9 +723,9 @@ function phoneHref(p) {
     return digits ? ('tel:' + digits) : '';
 }
 
-// "3DN" however it was typed, also stuck to the word before it
+// "3DN" however it was typed: also as 3ND, or stuck to the word before it
 function has3DN(notes) {
-    return /3[\s-]?DN/i.test(notes) || /\b(3|three)[\s-]?day\b/i.test(notes);
+    return /3[\s-]?(DN|ND)/i.test(notes) || /\b(3|three)[\s-]?day\b/i.test(notes);
 }
 
 function balBandFor(n) {
@@ -783,6 +770,7 @@ async function loadData() {
                 return {
                     property:         r.property,
                     code:             r.code,
+                    region:           r.region,
                     unit:             r.unit || '',
                     residents:        r.residents || '',
                     phone:            r.phone || '',
@@ -863,13 +851,21 @@ function updateHeader() {
 // Filters
 // ============================================================================
 function fillFilters() {
-    const props = new Map(STATE.residents.map(r => [r.property, r.code]));
-    buildMultiList('filter-property', [...props].map(([name, code]) => ({ value: name, label: code === name ? name : code + ' — ' + name }))
+    buildMultiList('filter-region', [...new Set(STATE.residents.map(r => r.region))].sort().map(name => ({ value: name, label: name })));
+    fillProperties();
+    // each group, and under it the statuses that do not go by the group's own name
+    const present = new Set(STATE.residents.map(r => r.status));
+    buildMultiList('filter-status', BUCKETS.flatMap(group => [{ value: group, label: group },
+        ...['NTV', 'PR', 'E'].filter(code => STATUS_BUCKET[code] === group && present.has(code)).map(code => ({ value: code, label: STATUS_LABELS[code], child: true }))]));
+    buildMultiList('filter-balband', BAL_BANDS.map(b => ({ value: b.label, label: b.label })));
+}
+// Only the properties of the chosen regions
+function fillProperties() {
+    const { region, property } = STATE.filters;
+    const names = new Map(STATE.residents.filter(r => !region.size || region.has(r.region)).map(r => [r.property, r.code]));
+    [...property].filter(name => !names.has(name)).forEach(name => property.delete(name));
+    buildMultiList('filter-property', [...names].map(([name, code]) => ({ value: name, short: code, label: code === name ? name : code + ' — ' + name }))
         .sort((a, b) => a.label.localeCompare(b.label)));
-    buildMultiList('filter-bucket',   BUCKETS.map(b => ({ value: b, label: b })));
-    const statuses = [...new Set(STATE.residents.map(r => r.status))].sort();
-    buildMultiList('filter-status',   statuses.map(s => ({ value: s, label: s + ' — ' + (STATUS_LABELS[s] || s) })));
-    buildMultiList('filter-balband',  BAL_BANDS.map(b => ({ value: b.label, label: b.label })));
 }
 
 // Once, at boot: wiring again at each Refresh made every click count twice.
@@ -892,6 +888,7 @@ function wireFilters() {
         document.getElementById('roster-heading').textContent = STATE.groupByProperty ? 'Properties' : 'Residents';
         STATE.expandedGroups.clear();
         renderRoster();
+        showReset();
     });
     document.getElementById('roster-expand-all').addEventListener('click', () => {
         getFilteredResidents().forEach(r => STATE.expandedGroups.add(r.code));
@@ -912,8 +909,7 @@ function wireFilters() {
         document.getElementById('roster-expand-all').classList.add('hidden');
         document.getElementById('roster-collapse-all').classList.add('hidden');
         document.getElementById('roster-heading').textContent = 'Residents';
-        document.querySelectorAll('.multi-list input[type="checkbox"]').forEach(cb => cb.checked = false);
-        document.querySelectorAll('.multi-trigger').forEach(t => updateMultiTriggerLabel(t));
+        fillFilters();
         renderAll();
     });
 
@@ -923,16 +919,12 @@ function wireFilters() {
             e.stopPropagation();
             const panel = trigger.nextElementSibling;
             const open = !panel.classList.contains('hidden');
-            document.querySelectorAll('.multi-panel').forEach(p => p.classList.add('hidden'));
-            document.querySelectorAll('.multi-trigger').forEach(t => t.classList.remove('active'));
-            if (!open) { panel.classList.remove('hidden'); trigger.classList.add('active'); }
+            closeDropdowns();
+            if (!open) { panel.classList.remove('hidden'); trigger.classList.add('active'); trigger.setAttribute('aria-expanded', 'true'); }
         });
     });
     document.addEventListener('click', e => {
-        if (!e.target.closest('.multi-wrap')) {
-            document.querySelectorAll('.multi-panel').forEach(p => p.classList.add('hidden'));
-            document.querySelectorAll('.multi-trigger').forEach(t => t.classList.remove('active'));
-        }
+        if (!e.target.closest('.multi-wrap')) closeDropdowns();
     });
     document.querySelectorAll('.multi-actions button').forEach(btn => {
         btn.addEventListener('click', e => {
@@ -944,40 +936,42 @@ function wireFilters() {
             const checkboxes = panel.querySelectorAll('.multi-list input[type="checkbox"]');
             if (action === 'all')  { checkboxes.forEach(cb => { cb.checked = true; STATE.filters[key].add(cb.value); }); }
             else                    { checkboxes.forEach(cb => cb.checked = false); STATE.filters[key].clear(); }
-            updateMultiTriggerLabel(wrap.querySelector('.multi-trigger'));
-            renderAll();
+            filterChanged(key);
         });
     });
+}
+function closeDropdowns() {
+    const open = document.querySelector('.multi-trigger.active');
+    if (!open) return false;
+    open.nextElementSibling.classList.add('hidden');
+    open.classList.remove('active');
+    open.setAttribute('aria-expanded', 'false');
+    return true;
+}
+function filterChanged(key) {
+    if (key === 'region') fillProperties();
+    showChosen(key);
+    renderAll();
 }
 
 function buildMultiList(wrapId, options) {
+    const key = wrapId.replace('filter-', ''), selected = STATE.filters[key];
     const list = document.querySelector('#' + wrapId + ' .multi-list');
-    const key  = wrapId.replace('filter-', '');
-    const selected = STATE.filters[key];
-    list.innerHTML = '';
-    options.forEach(opt => {
-        const row = document.createElement('label');
-        row.className = 'multi-item';
-        const isChecked = selected && typeof selected.has === 'function' && selected.has(opt.value);
-        row.innerHTML = '<input type="checkbox"' + (isChecked ? ' checked' : '') + ' value="' + escapeAttr(opt.value) + '"><span>' + escapeHtml(opt.label) + '</span>';
-        list.appendChild(row);
-        row.querySelector('input').addEventListener('change', e => {
-            const v = e.target.value;
-            if (e.target.checked) STATE.filters[key].add(v); else STATE.filters[key].delete(v);
-            updateMultiTriggerLabel(document.querySelector('#' + wrapId + ' .multi-trigger'));
-            renderAll();
-        });
-    });
-    updateMultiTriggerLabel(document.querySelector('#' + wrapId + ' .multi-trigger'));
+    list.innerHTML = options.map(o => '<label class="multi-item' + (o.child ? ' child' : '') + '"><input type="checkbox"' + (selected.has(o.value) ? ' checked' : '')
+        + ' value="' + escapeAttr(o.value) + '" data-short="' + escapeAttr(o.short || o.label) + '"><span>' + escapeHtml(o.label) + '</span></label>').join('');
+    list.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
+        if (input.checked) selected.add(input.value); else selected.delete(input.value);
+        filterChanged(key);
+    }));
+    showChosen(key);
 }
-
-function updateMultiTriggerLabel(trigger) {
-    if (!trigger) return;
-    const key = trigger.dataset.key;
-    const n = STATE.filters[key] && STATE.filters[key].size ? STATE.filters[key].size : 0;
-    const badge = trigger.querySelector('.count-badge');
-    if (n > 0) { badge.textContent = n; badge.classList.remove('hidden'); }
-    else       { badge.classList.add('hidden'); }
+// What is chosen, on the closed dropdown
+function showChosen(key) {
+    const wrap = document.getElementById('filter-' + key), trigger = wrap.querySelector('.multi-trigger');
+    const chosen = [...wrap.querySelectorAll('input:checked')].map(input => input.dataset.short).join(', ');
+    trigger.querySelector('.value').textContent = chosen || 'All';
+    trigger.title = chosen;
+    trigger.classList.toggle('chosen', !!chosen);
 }
 
 // Lower case and without accents
@@ -985,9 +979,9 @@ function plain(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 
 function filterPasses(r) {
     const f = STATE.filters;
+    if (f.region.size   && !f.region.has(r.region))     return false;
     if (f.property.size && !f.property.has(r.property)) return false;
-    if (f.bucket.size   && !f.bucket.has(r.bucket))     return false;
-    if (f.status.size   && !f.status.has(r.status))     return false;
+    if (f.status.size   && !f.status.has(r.bucket) && !f.status.has(r.status)) return false;
     if (f.balband.size  && !f.balband.has(r.balBand))   return false;
     if (f.no3dn && r.has3DN) return false;
     const asked = plain(f.search).split(/\s+/).filter(Boolean), text = plain(r.residents + ' ' + r.unit);
@@ -1001,9 +995,11 @@ function getFilteredResidents() {
 // ============================================================================
 // Roster rendering
 // ============================================================================
+const STATUS_ORDER = Object.keys(STATUS_LABELS);
 const COLUMNS = [
     { key: 'code',            label: 'Property', of: r => r.code,            html: r => escapeHtml(r.code) },
     { key: 'unit',            label: 'Unit',     of: r => r.unit,            html: r => escapeHtml(r.unit || '—') },
+    { key: 'status',          label: 'Status',   of: r => STATUS_ORDER.indexOf(r.status), html: statusPillHtml },
     { key: 'residents',       label: 'Resident', of: r => r.residents,       html: r => escapeHtml(r.residents || '—'), cls: 'strong' },
     { key: 'total',           label: 'Balance',  of: r => r.total,           html: r => fmtMoney(r.total), cls: 'num strong' },
     { key: 'previousBalance', label: 'Previous', of: r => r.previousBalance, html: r => fmtMoney(r.previousBalance), cls: 'num muted' },
@@ -1048,7 +1044,7 @@ function rowHtml(r, child) {
 
 // A line for some residents together: a property of the grouped report, or all of them
 function sumCells(rows, first) {
-    return '<td>' + first + '</td><td></td><td>' + countOf(rows.length) + '</td>'
+    return '<td>' + first + '</td><td></td><td></td><td>' + countOf(rows.length) + '</td>'
         + '<td class="num strong">' + fmtMoney(sumOf(rows, 'total')) + '</td><td class="num">' + fmtMoney(sumOf(rows, 'previousBalance')) + '</td>'
         + '<td class="num">' + changeHtml(sumOf(rows, 'netChange')) + '</td><td></td><td></td>';
 }
@@ -1176,6 +1172,7 @@ function markOpen() {
 document.addEventListener('click', e => { if (!panel.contains(e.target)) closeResident(); }, true);
 document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (closeDropdowns()) return;
     if (STATE.open) closeResident();
     else if (STATE.drill) closeDrill();
     else closeChartExpand();
@@ -1312,7 +1309,7 @@ function renderChartProperty() {
     });
 }
 
-// -- 2. Doughnut with center total: Bucket mix --------------------------------
+// -- 2. Doughnut with center total: Status mix --------------------------------
 const doughnutCenterPlugin = {
     id: 'centerText',
     afterDraw(chart) {
@@ -1478,7 +1475,7 @@ function openChartExpand(id) {
 function btnTitleFor(id) {
     return {
         'chart-property': 'Delinquency by Property',
-        'chart-bucket':   'Bucket mix',
+        'chart-bucket':   'Status mix',
         'chart-balhist':  'Balance distribution',
         'chart-latehist': 'Times late distribution',
         'chart-top10':    'Top 10 delinquent residents',
@@ -1521,8 +1518,13 @@ function closeChartExpand() {
 // ============================================================================
 // Render all
 // ============================================================================
+function showReset() {
+    const f = STATE.filters;
+    document.getElementById('reset-filters').disabled = !(f.region.size || f.property.size || f.status.size || f.balband.size || f.no3dn || f.search || STATE.groupByProperty);
+}
 function renderAll() {
     closeResident();
+    showReset();
     renderKPIs();
     renderRoster();
     renderCharts();
