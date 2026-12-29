@@ -24,10 +24,6 @@
       "firstSeen": "2026-12-29",
       "lastMsg": "Past Available Date"
     },
-    "AP|ntvList|b5e51d01-81f3-4621-aa2f-0d95bbd7464b": {
-      "firstSeen": "2026-12-28",
-      "lastMsg": "Past Move-Out Date"
-    },
     "AP|vacantNotReadyList|42dcd949-b239-4c52-8f53-afac6fc27dc8": {
       "firstSeen": "2026-12-28",
       "lastMsg": "Past Available Date"
@@ -97,6 +93,10 @@
       "lastMsg": "Pending applicant in a real unit"
     },
     "ORT|pendingInRealUnitList|4337fa33-a1eb-43ef-ac6b-b198affb94ba": {
+      "firstSeen": "2026-12-29",
+      "lastMsg": "Pending applicant in a real unit"
+    },
+    "ORT|pendingInRealUnitList|c8368f7e-a57b-44c3-90c9-2ff4c114067a": {
       "firstSeen": "2026-12-29",
       "lastMsg": "Pending applicant in a real unit"
     },
