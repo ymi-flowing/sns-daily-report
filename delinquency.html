@@ -6,6 +6,12 @@
     <title>SNS Delinquency Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>tailwind.config = { darkMode: 'class' };</script>
+    <script>
+        // Not published yet: /delinquency.html shows only the In Development card and loads nothing,
+        // /delinquency.html?preview shows the dashboard. To publish, always add the class here and
+        // remove the card (.in-dev-card) and the two rules above it.
+        if (new URLSearchParams(location.search).has('preview')) document.documentElement.classList.add('dashboard-on');
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         html, body { overflow-x: hidden; max-width: 100vw; }
@@ -370,6 +376,31 @@
 </head>
 <body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen">
 
+<!-- SIGN-IN (the Monthly team password, checked on the server by /api/monthly_session) -->
+<div id="page-gate" class="hidden fixed inset-0 z-[300] flex items-center justify-center bg-slate-900/95 dark:bg-slate-950/95"
+     role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <div class="w-[360px] max-w-[90vw] bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xl border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div>
+                <h2 id="gate-title" class="text-base font-bold text-slate-900 dark:text-white">SNS Delinquency</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Password required to view</p>
+            </div>
+        </div>
+        <form id="gate-form">
+            <input id="gate-password" type="password" autocomplete="current-password" required
+                   placeholder="Password" aria-label="Password"
+                   class="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm focus:outline-none focus:border-cyan-500" />
+            <div id="gate-error" class="text-xs text-red-600 dark:text-red-400 mt-2" role="alert"></div>
+            <button type="submit" class="mt-4 w-full px-4 py-2.5 text-sm font-semibold bg-cyan-700 hover:bg-cyan-800 disabled:opacity-60 text-white rounded-lg">
+                Unlock
+            </button>
+        </form>
+    </div>
+</div>
+
 <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-5 space-y-4">
 
     <!-- APP TABS -->
@@ -402,7 +433,10 @@
         </div>
     </nav>
 
-    <style>.max-w-\[1600px\] > *:not(nav):not(.in-dev-card) { display: none !important; }</style>
+    <style>
+        html:not(.dashboard-on) .max-w-\[1600px\] > *:not(nav):not(.in-dev-card) { display: none !important; }
+        html.dashboard-on .in-dev-card { display: none; }
+    </style>
     <div class="in-dev-card bg-white dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl p-14 text-center">
         <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 mb-4">
             <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg>
@@ -420,14 +454,14 @@
             </div>
             <div>
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">Delinquency Dashboard</h1>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Resident balances, collections &amp; eviction status across the portfolio</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Resident balances &amp; eviction status across the portfolio</p>
             </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div class="h-11 py-2.5 px-4 bg-slate-100 dark:bg-slate-700 rounded-xl border-2 border-slate-200 dark:border-slate-600 flex items-center text-sm font-semibold text-slate-700 dark:text-slate-200" title="Freshness = latest Del tab timestamp">
+            <div class="h-11 py-2.5 px-4 bg-slate-100 dark:bg-slate-700 rounded-xl border-2 border-slate-200 dark:border-slate-600 flex items-center text-sm font-semibold text-slate-700 dark:text-slate-200" title="When the balances were last pulled from ResMan, in your own time">
                 <span id="window-chip">Loading…</span>
             </div>
-            <button id="refresh-btn" onclick="refreshData()" class="h-11 w-11 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600 flex items-center justify-center" title="Re-fetch from Google Sheets">
+            <button id="refresh-btn" onclick="refreshData()" class="h-11 w-11 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600 flex items-center justify-center" title="Load the latest data">
                 <svg id="refresh-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <svg id="refresh-spinner" class="w-5 h-5 hidden animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
             </button>
@@ -437,6 +471,8 @@
             </button>
         </div>
     </div>
+
+    <div id="load-error" role="alert" class="hidden bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800 rounded-2xl px-4 py-3 text-sm font-medium"></div>
 
     <!-- FILTER BAR -->
     <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
@@ -533,12 +569,11 @@
     </div>
 
     <!-- KPI STRIP -->
-    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="kpi-card"><div class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Total Del $</div><div id="kpi-total" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-total-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
         <div class="kpi-card"><div class="text-xs font-semibold uppercase text-red-700 dark:text-red-300">Under Eviction</div><div id="kpi-ue" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-ue-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
         <div class="kpi-card"><div class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Formers $</div><div id="kpi-formers" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-formers-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
         <div class="kpi-card"><div class="text-xs font-semibold uppercase text-blue-700 dark:text-blue-300">Current $</div><div id="kpi-current" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-current-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
-        <div class="kpi-card"><div class="text-xs font-semibold uppercase text-emerald-700 dark:text-emerald-300">Collection Rate</div><div id="kpi-cr" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-cr-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
         <div class="kpi-card"><div class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Avg Balance</div><div id="kpi-avgbal" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-avgbal-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
         <div class="kpi-card"><div class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Avg Times Late</div><div id="kpi-avglate" class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">—</div><div id="kpi-avglate-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">&nbsp;</div></div>
     </div>
@@ -556,11 +591,6 @@
             <div class="chart-canvas-box"><canvas id="chart-bucket"></canvas></div>
         </div>
         <div class="chart-card">
-            <div class="chart-title"><span>Charges vs Collected</span><button class="chart-expand" data-chart="chart-cash" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
-            <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Grouped bars + collection-rate line</div>
-            <div class="chart-canvas-box tall"><canvas id="chart-cash"></canvas></div>
-        </div>
-        <div class="chart-card">
             <div class="chart-title"><span>Balance distribution</span><button class="chart-expand" data-chart="chart-balhist" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
             <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Residents per balance band · click to filter</div>
             <div class="chart-canvas-box"><canvas id="chart-balhist"></canvas></div>
@@ -570,7 +600,7 @@
             <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Repeat-offender bands</div>
             <div class="chart-canvas-box"><canvas id="chart-latehist"></canvas></div>
         </div>
-        <div class="chart-card">
+        <div class="chart-card lg:col-span-2">
             <div class="chart-title"><span>Top 10 delinquent residents</span><button class="chart-expand" data-chart="chart-top10" title="Expand" aria-label="Expand chart"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg></button></div>
             <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">Largest individual balances</div>
             <div class="chart-canvas-box tall"><canvas id="chart-top10"></canvas></div>
@@ -597,36 +627,23 @@
 // ============================================================================
 // Constants
 // ============================================================================
-const SHEET_ID = '19kOaIUZbXcoN3BvNRUkuzkvBrb7mQL8FFLK1PgvYlCM';
-// gviz-by-name works for most tabs, but strips values that Google parses as
-// numbers (e.g. unit "03B2" becomes blank). Residents is text-heavy with
-// those collisions, so we pull it via the raw /export endpoint by gid.
-const CSV = name => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}`;
-const CSV_RESIDENTS = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=1145142014`;
-
-// Hard filter — never surfaces on the page.
-const EXCLUDED_PROPERTIES = new Set(['AN3 Investments', 'The River Apartments', 'Marbella Park']);
-
-// Residents.status → bucket + label
+// Residents.status → bucket + label, as Daily KPIs counts them: someone evicted is a former resident.
+// Prospects (P) and cancelled leases (X) are not counted there, so /api/delinquency leaves them out.
 const STATUS_LABELS = {
     'C':   'Current',
     'NTV': 'Notice to Vacate',
     'PR':  'Pre-Rent',
-    'P':   'Prospect',
     'UE':  'Under Eviction',
     'E':   'Evicted',
     'F':   'Former',
-    'X':   'Cancelled',
 };
 const STATUS_BUCKET = {
     'C':   'Current',
     'NTV': 'Current',
     'PR':  'Current',
-    'P':   'Current',
     'UE':  'Under Eviction',
-    'E':   'Under Eviction',
+    'E':   'Formers',
     'F':   'Formers',
-    'X':   'Formers',
 };
 const BUCKETS = ['Current', 'Under Eviction', 'Formers'];
 const BUCKET_COLORS = {
@@ -660,9 +677,7 @@ const LATE_BANDS = [
 // ============================================================================
 const STATE = {
     residents: [],   // enriched + filtered
-    del: [],         // {property, category, total, count}
-    txn: [],         // {property, amount, kind:'charge'|'credit'}
-    freshness: null, // Date — latest Del timestamp
+    freshness: null, // Date the balances were last pulled
     filters: {
         property: new Set(),
         bucket:   new Set(),
@@ -698,51 +713,6 @@ document.getElementById('theme-toggle').addEventListener('click', () => {
 })();
 
 // ============================================================================
-// CSV parsing (minimal RFC 4180 w/ quotes + embedded commas + newlines)
-// ============================================================================
-function parseCSV(text) {
-    const rows = [];
-    let row = [], field = '', inQ = false, i = 0;
-    while (i < text.length) {
-        const c = text[i];
-        if (inQ) {
-            if (c === '"') {
-                if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
-                inQ = false; i++;
-            } else { field += c; i++; }
-        } else {
-            if (c === '"') { inQ = true; i++; }
-            else if (c === ',') { row.push(field); field = ''; i++; }
-            else if (c === '\r') { i++; }
-            else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; }
-            else { field += c; i++; }
-        }
-    }
-    if (field.length || row.length) { row.push(field); rows.push(row); }
-    return rows;
-}
-
-function csvToObjects(text) {
-    const rows = parseCSV(text);
-    if (!rows.length) return [];
-    const headers = rows[0].map(h => (h || '').trim());
-    const out = [];
-    for (let r = 1; r < rows.length; r++) {
-        const row = rows[r];
-        if (!row || !row.length) continue;
-        const o = {};
-        let empty = true;
-        for (let c = 0; c < headers.length; c++) {
-            const v = (row[c] == null ? '' : String(row[c])).trim();
-            if (v) empty = false;
-            o[headers[c]] = v;
-        }
-        if (!empty) out.push(o);
-    }
-    return out;
-}
-
-// ============================================================================
 // Number + date helpers
 // ============================================================================
 function toNum(v) {
@@ -763,24 +733,12 @@ function fmtMoneyShort(n) {
     if (v >= 1000)    return (n < 0 ? '-' : '') + '$' + (v / 1000).toFixed(1) + 'k';
     return (n < 0 ? '-' : '') + '$' + v.toFixed(0);
 }
-function fmtPct(n) {
-    if (!isFinite(n)) return '—';
-    return (n * 100).toFixed(1) + '%';
-}
 function fmtDateUS(mdy) {
     if (!mdy) return '';
     // Sheet already returns m/d/yy — pass through.
     return String(mdy).trim();
 }
 
-// Parse "12/10/2026, 22:02" → Date
-function parseTimestamp(s) {
-    if (!s) return null;
-    const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}):(\d{2})/);
-    if (!m) return null;
-    const [, mo, d, y, h, mi] = m;
-    return new Date(+y, +mo - 1, +d, +h, +mi);
-}
 function fmtWhen(d) {
     if (!d) return '—';
     const diff = (Date.now() - d.getTime()) / 1000;
@@ -820,52 +778,25 @@ function lateBandFor(n) {
 // ============================================================================
 // Data load
 // ============================================================================
+// Asks one of our functions. An Error's message is a sentence for the person at the page.
+async function ask(path, body) {
+    const options = { cache: 'no-store' };
+    if (body) Object.assign(options, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Monthly': '1' }, body: JSON.stringify(body) });
+    let answer;
+    try { answer = await fetch(path, options); }
+    catch (e) { throw new Error('Could not reach the server. Check your connection and try again.'); }
+    const data = await answer.json().catch(() => null);
+    if (answer.ok && data) return data;
+    throw Object.assign(new Error((data && data.error) || 'Something went wrong. Try again.'), { status: answer.status });
+}
+
 async function loadData() {
     showRefreshing(true);
+    const problem = document.getElementById('load-error');
     try {
-        const [delText, resText, txnText] = await Promise.all([
-            fetch(CSV('Del'),      { cache: 'no-store' }).then(r => r.text()),
-            fetch(CSV_RESIDENTS,   { cache: 'no-store' }).then(r => r.text()),
-            fetch(CSV('Transactions Summary'), { cache: 'no-store' }).then(r => r.text()),
-        ]);
+        const data = await ask('/api/delinquency');
 
-        const delRows = csvToObjects(delText);
-        const resRows = csvToObjects(resText);
-        const txnRows = csvToObjects(txnText);
-
-        STATE.del = delRows
-            .filter(r => r.Property && !EXCLUDED_PROPERTIES.has(r.Property))
-            .map(r => ({
-                property: r.Property,
-                category: r.Category,
-                total:    toNum(r.Total),
-                count:    toNum(r.Count),
-                ts:       parseTimestamp(r.Timestamp),
-            }));
-
-        STATE.txn = txnRows
-            .filter(r => r.Property && !EXCLUDED_PROPERTIES.has(r.Property))
-            .map(r => ({
-                property: r.Property,
-                kind:     (r.Category || '').toLowerCase(),
-                amount:   toNum(r.Amount),
-            }));
-
-        // Source sheet occasionally contains exact duplicate rows for the same
-        // resident (same property+unit+name, identical balances). Dedupe by
-        // composite key — keeping the first occurrence — so totals aren't
-        // double-counted and the roster doesn't show twins.
-        const seen = new Set();
-        const dedupedRes = [];
-        for (const r of resRows) {
-            const key = (r.property || '') + '|' + (r.unit || '') + '|' + (r.residents || '');
-            if (seen.has(key)) continue;
-            seen.add(key);
-            dedupedRes.push(r);
-        }
-
-        STATE.residents = dedupedRes
-            .filter(r => r.property && !EXCLUDED_PROPERTIES.has(r.property))
+        STATE.residents = data.residents
             .map(r => {
                 const total       = toNum(r.total);
                 const prev        = toNum(r.previousBalance);
@@ -879,7 +810,7 @@ async function loadData() {
                     residents:        r.residents || '',
                     phone:            r.phone || '',
                     status:           status,
-                    statusLabel:      r.statusLabel || STATUS_LABELS[status] || status,
+                    statusLabel:      STATUS_LABELS[status] || r.statusLabel || status,
                     leaseStartDate:   r.leaseStartDate || '',
                     leaseEndDate:     r.leaseEndDate || '',
                     moveOutDate:      r.moveOutDate || '',
@@ -895,18 +826,18 @@ async function loadData() {
                 };
             });
 
-        STATE.freshness = STATE.del.reduce((max, r) => {
-            if (r.ts && (!max || r.ts > max)) return r.ts;
-            return max;
-        }, null);
+        STATE.freshness = data.asOf ? new Date(data.asOf) : null;
 
-        initFilters();
+        fillFilters();
         renderAll();
         updateHeader();
+        problem.classList.add('hidden');
     } catch (err) {
+        if (err.status === 401) return showGate();
         console.error('[delinquency] load failed:', err);
-        document.getElementById('window-chip').textContent = 'Load failed';
-        alert('Failed to load data from Google Sheets. See console for details.');
+        if (!STATE.residents.length) document.getElementById('window-chip').textContent = 'No data';
+        problem.textContent = err.message;
+        problem.classList.remove('hidden');
     } finally {
         showRefreshing(false);
     }
@@ -915,8 +846,33 @@ async function loadData() {
 function showRefreshing(on) {
     document.getElementById('refresh-icon').classList.toggle('hidden', on);
     document.getElementById('refresh-spinner').classList.toggle('hidden', !on);
+    document.getElementById('refresh-btn').disabled = on;
 }
 async function refreshData() { await loadData(); }
+
+function showGate() {
+    document.getElementById('page-gate').classList.remove('hidden');
+    document.getElementById('gate-password').focus();
+}
+document.getElementById('gate-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const field = document.getElementById('gate-password');
+    const button = e.target.querySelector('button');
+    const error = document.getElementById('gate-error');
+    button.disabled = true;
+    error.textContent = '';
+    try {
+        await ask('/api/monthly_session', { password: field.value });
+        field.value = '';
+        document.getElementById('page-gate').classList.add('hidden');
+        loadData();
+    } catch (err) {
+        error.textContent = err.message;
+        field.select();
+    } finally {
+        button.disabled = false;
+    }
+});
 
 function updateHeader() {
     const chip = document.getElementById('window-chip');
@@ -929,14 +885,17 @@ function updateHeader() {
 // ============================================================================
 // Filters
 // ============================================================================
-function initFilters() {
+function fillFilters() {
     const props = [...new Set(STATE.residents.map(r => r.property))].sort();
     buildMultiList('filter-property', props.map(p => ({ value: p, label: p })));
     buildMultiList('filter-bucket',   BUCKETS.map(b => ({ value: b, label: b })));
     const statuses = [...new Set(STATE.residents.map(r => r.status))].sort();
     buildMultiList('filter-status',   statuses.map(s => ({ value: s, label: s + ' — ' + (STATUS_LABELS[s] || s) })));
     buildMultiList('filter-balband',  BAL_BANDS.map(b => ({ value: b.label, label: b.label })));
+}
 
+// Once, at boot: wiring again at each Refresh made every click count twice.
+function wireFilters() {
     document.getElementById('toggle-3dn').addEventListener('click', () => {
         STATE.filters.has3dn = !STATE.filters.has3dn;
         document.getElementById('toggle-3dn').classList.toggle('active', STATE.filters.has3dn);
@@ -1328,17 +1287,10 @@ function renderKPIs() {
     const avgBal   = rows.length ? sumTotal / rows.length : 0;
     const avgLate  = rows.length ? rows.reduce((a, r) => a + r.timesLate, 0) / rows.length : 0;
 
-    const propsInScope = new Set(rows.map(r => r.property));
-    const txnInScope = STATE.txn.filter(t => !STATE.filters.property.size || propsInScope.has(t.property));
-    const totalCharge = txnInScope.filter(t => t.kind === 'charge').reduce((a, t) => a + t.amount, 0);
-    const totalCredit = txnInScope.filter(t => t.kind === 'credit').reduce((a, t) => a + t.amount, 0);
-    const collectionRate = totalCharge > 0 ? totalCredit / totalCharge : NaN;
-
     document.getElementById('kpi-total').textContent    = fmtMoney(sumTotal);
     document.getElementById('kpi-ue').textContent       = fmtMoney(sumUE);
     document.getElementById('kpi-formers').textContent  = fmtMoney(sumF);
     document.getElementById('kpi-current').textContent  = fmtMoney(sumC);
-    document.getElementById('kpi-cr').textContent       = isFinite(collectionRate) ? fmtPct(collectionRate) : '—';
     document.getElementById('kpi-avgbal').textContent   = fmtMoney(avgBal);
     document.getElementById('kpi-avglate').textContent  = avgLate.toFixed(1);
 
@@ -1346,7 +1298,6 @@ function renderKPIs() {
     document.getElementById('kpi-ue-sub').textContent      = rows.filter(r => r.bucket === 'Under Eviction').length + ' residents';
     document.getElementById('kpi-formers-sub').textContent = rows.filter(r => r.bucket === 'Formers').length + ' residents';
     document.getElementById('kpi-current-sub').textContent = rows.filter(r => r.bucket === 'Current').length + ' residents';
-    document.getElementById('kpi-cr-sub').textContent      = isFinite(collectionRate) ? (fmtMoneyShort(totalCredit) + ' / ' + fmtMoneyShort(totalCharge)) : 'no data';
     document.getElementById('kpi-avgbal-sub').textContent  = 'per resident';
     document.getElementById('kpi-avglate-sub').textContent = 'YTD';
 }
@@ -1356,7 +1307,7 @@ function renderKPIs() {
 // ============================================================================
 function isDark() { return document.documentElement.classList.contains('dark'); }
 function chartFontColor() { return isDark() ? '#cbd5e1' : '#475569'; }
-function chartMutedColor() { return isDark() ? '#64748b' : '#94a3b8'; }
+function chartMutedColor() { return isDark() ? '#94a3b8' : '#64748b'; }
 function gridColor() { return isDark() ? 'rgba(148,163,184,0.08)' : 'rgba(100,116,139,0.08)'; }
 
 // Shorten long property names for chart labels without losing uniqueness.
@@ -1380,7 +1331,6 @@ function destroyChart(id) {
 function renderCharts() {
     renderChartProperty();
     renderChartBucket();
-    renderChartCash();
     renderChartBalHist();
     renderChartLateHist();
     renderChartTop10();
@@ -1494,6 +1444,7 @@ function renderChartBucket() {
                         generateLabels: chart => {
                             return BUCKETS.map((b, i) => ({
                                 text: b + ' · ' + counts[b],
+                                fontColor: chartFontColor(),
                                 fillStyle: BUCKET_COLORS[b],
                                 strokeStyle: BUCKET_COLORS[b],
                                 lineWidth: 0,
@@ -1520,57 +1471,7 @@ function renderChartBucket() {
     });
 }
 
-// -- 3. Horizontal grouped bars + rate %: Charges vs Collected ----------------
-function renderChartCash() {
-    destroyChart('chart-cash');
-    const byProp = new Map();
-    const propsInScope = new Set(getFilteredResidents().map(r => r.property));
-    for (const t of STATE.txn) {
-        if (STATE.filters.property.size && !propsInScope.has(t.property)) continue;
-        if (!byProp.has(t.property)) byProp.set(t.property, { charge: 0, credit: 0 });
-        byProp.get(t.property)[t.kind] = (byProp.get(t.property)[t.kind] || 0) + t.amount;
-    }
-    const props = [...byProp.entries()].sort((a, b) => b[1].charge - a[1].charge).map(e => e[0]);
-    const fullNames = props;
-    const charges = props.map(p => byProp.get(p).charge || 0);
-    const credits = props.map(p => byProp.get(p).credit || 0);
-    const rates   = props.map(p => {
-        const c = byProp.get(p).charge || 0;
-        return c > 0 ? (byProp.get(p).credit || 0) / c * 100 : 0;
-    });
-
-    STATE.charts['chart-cash'] = new Chart(document.getElementById('chart-cash'), {
-        type: 'bar',
-        data: {
-            labels: props.map(shortProp),
-            datasets: [
-                { label: 'Charges',   data: charges, backgroundColor: '#cbd5e1', borderRadius: 3, borderWidth: 0, barPercentage: 0.8, categoryPercentage: 0.78 },
-                { label: 'Collected', data: credits, backgroundColor: '#10b981', borderRadius: 3, borderWidth: 0, barPercentage: 0.8, categoryPercentage: 0.78 },
-            ],
-        },
-        options: {
-            indexAxis: 'y',
-            responsive: true, maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-                legend: { position: 'top', align: 'end', labels: { color: chartFontColor(), font: { size: 11 }, boxWidth: 12, usePointStyle: true, pointStyle: 'rectRounded' } },
-                tooltip: {
-                    callbacks: {
-                        title: items => fullNames[items[0].dataIndex],
-                        label: ctx => ctx.dataset.label + ': ' + fmtMoney(ctx.raw),
-                        afterLabel: ctx => ctx.datasetIndex === 1 ? 'Collection rate: ' + rates[ctx.dataIndex].toFixed(1) + '%' : null,
-                    },
-                },
-            },
-            scales: {
-                x: { beginAtZero: true, ticks: { color: chartFontColor(), callback: fmtMoneyShort }, grid: { color: gridColor() } },
-                y: { ticks: { color: chartFontColor(), font: { size: 11, weight: '500' } }, grid: { display: false } },
-            },
-        },
-    });
-}
-
-// -- 4. Balance distribution w/ count + $ labels ------------------------------
+// -- 3. Balance distribution w/ count + $ labels ------------------------------
 const histLabelPlugin = (sumsByBand) => ({
     id: 'histLabel-' + Math.random().toString(36).slice(2),
     afterDatasetsDraw(chart) {
@@ -1633,7 +1534,7 @@ function renderChartBalHist() {
     });
 }
 
-// -- 5. Times-late distribution w/ $ at risk per band -------------------------
+// -- 4. Times-late distribution w/ $ at risk per band -------------------------
 function renderChartLateHist() {
     destroyChart('chart-latehist');
     const rows = getFilteredResidents();
@@ -1673,7 +1574,7 @@ function renderChartLateHist() {
     });
 }
 
-// -- 6. Top 10 residents (horizontal bar) -------------------------------------
+// -- 5. Top 10 residents (horizontal bar) -------------------------------------
 function renderChartTop10() {
     destroyChart('chart-top10');
     const rows = getFilteredResidents().slice().sort((a, b) => b.total - a.total).slice(0, 10);
@@ -1768,7 +1669,6 @@ function btnTitleFor(id) {
     return {
         'chart-property': 'Delinquency by Property',
         'chart-bucket':   'Bucket mix',
-        'chart-cash':     'Charges vs Collected',
         'chart-balhist':  'Balance distribution',
         'chart-latehist': 'Times late distribution',
         'chart-top10':    'Top 10 delinquent residents',
@@ -1821,7 +1721,8 @@ function renderAll() {
 // Boot
 // ============================================================================
 wireHoverCard();
-loadData();
+wireFilters();
+if (document.documentElement.classList.contains('dashboard-on')) loadData();
 </script>
 
 </body>
