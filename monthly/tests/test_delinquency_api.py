@@ -1,4 +1,4 @@
-"""/api/delinquency: the resident list from its private sheet, only for people who signed in. All data is made up."""
+"""/api/delinquency: the resident list from its sheet, only for people who signed in. All data is made up."""
 from __future__ import annotations
 
 import contextlib
@@ -100,7 +100,7 @@ class FunctionTest(WebTest):
         got, _, body = self.get()
         self.assertEqual(got, status)
         self.assertEqual(list(body), ["error"])
-        for private in (SECRET, self.sheet.url, "Ann Sample"):
+        for private in (SECRET, self.sheet.url, self.sheet.book, "Ann Sample"):
             self.assertNotIn(private, body["error"] + self.log.getvalue())
         return body["error"]
 
@@ -149,6 +149,33 @@ class FunctionTest(WebTest):
     def test_a_sheet_that_cannot_be_reached(self):
         self.sheet.close()
         self.refused(503)
+
+    # ---- the sheet itself, without its script
+    def without_the_script(self, address=None):
+        return mock.patch.dict(os.environ, {"DELINQUENCY_SHEET_URL": address or self.sheet.book, "DELINQUENCY_SHEET_SECRET": ""})
+
+    def test_the_sheet_itself_gives_the_same_as_its_script(self):
+        self.sheet.tabs = tabs([resident(unit="03B2", residents="Zo\u00eb Sample", notes='says "Friday", maybe\nor not'), resident(status="X")])
+        by_the_script = self.get()[2]
+        with self.without_the_script():
+            status, _, body = self.get()
+        self.assertEqual((status, body), (200, by_the_script))
+        self.assertEqual((len(body["residents"]), body["asOf"]), (1, "2026-12-28T00:03:00-03:00"))
+
+    def test_the_sheets_address_as_the_browser_shows_it(self):
+        for end in ("/", "/edit", "/edit#gid=1145142014", "/edit?gid=1145142014#gid=1145142014", "/edit?usp=sharing"):
+            with self.subTest(end), self.without_the_script(self.sheet.book + end):
+                self.assertEqual(self.get()[0], 200)
+
+    def test_a_sheet_that_asks_to_sign_in(self):
+        self.sheet.raw = b"<html>Sign in to Google</html>"
+        with self.without_the_script():
+            self.refused(503)
+
+    def test_the_sheet_itself_cannot_be_reached(self):
+        self.sheet.close()
+        with self.without_the_script():
+            self.refused(503)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,13 @@
-"""What the Delinquency page shows, read from its private Google Sheet.
+"""What the Delinquency page shows, read from its Google Sheet.
 
-An n8n job fills the sheet every night. The sheet is not shared: the script inside it
-(apps_script/delinquency_sheet.gs) sends two of its tabs to whoever knows the secret, and that is only
-this code. Nothing about a resident may go into a log or an error message.
+An n8n job fills the sheet every night. DELINQUENCY_SHEET_URL is the address of the script inside the sheet
+(apps_script/delinquency_sheet.gs), which sends two of its tabs to whoever knows the secret, or the address
+of the sheet itself. Neither the address nor anything about a resident may go into a log or an error message.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import sys
@@ -15,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from monthly.web import HttpError
 
 TIMEOUT = 25  # seconds
+RESIDENTS_TAB_ID = 1145142014  # as in apps_script/delinquency_sheet.gs
 # The n8n job writes its times without a zone. They are UTC-3: the totals in data.json change between
 # 02:00 and 03:51 UTC, and the sheet says 12:02 AM.
 SHEET_ZONE = timezone(timedelta(hours=-3))
@@ -38,9 +41,24 @@ def _setting(name: str) -> str:
     return value
 
 
+def _read_tab(url: str) -> list[list[str]]:
+    try:
+        with urllib.request.urlopen(url, timeout=TIMEOUT) as answer:
+            if answer.headers.get_content_type() != "text/csv":  # Google's sign-in page
+                raise _unreadable("the sheet did not send its rows: is it still shared by its link?")
+            return list(csv.reader(io.StringIO(answer.read().decode("utf-8"), newline="")))
+    except (OSError, ValueError, csv.Error) as e:
+        raise _unreadable(f"no answer from the sheet ({type(e).__name__})") from None
+
+
 def read_sheet() -> dict:
-    """The tabs the sheet's script sends: {name: rows}, every cell as the text the sheet shows."""
-    url, secret = _setting("DELINQUENCY_SHEET_URL"), _setting("DELINQUENCY_SHEET_SECRET")
+    """The two tabs the page needs: {name: rows}, every cell as the text the sheet shows."""
+    url = _setting("DELINQUENCY_SHEET_URL")
+    if "/spreadsheets/d/" in url:
+        book = url.split("/edit")[0].rstrip("/")
+        return {"Residents": _read_tab(f"{book}/export?format=csv&gid={RESIDENTS_TAB_ID}"),
+                "Del": _read_tab(f"{book}/gviz/tq?tqx=out:csv&sheet=Del")}
+    secret = _setting("DELINQUENCY_SHEET_SECRET")
     try:
         request = urllib.request.Request(url, json.dumps({"secret": secret}).encode(), {"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:

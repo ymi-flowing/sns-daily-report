@@ -87,7 +87,7 @@ class DelinquencyPageTest(WebTest):
             self.problems.append(f"asked for {url}")
         route.abort()
 
-    def open(self, query="?preview", signed_in=True, zone="America/Sao_Paulo"):
+    def open(self, query="", signed_in=True, zone="America/Sao_Paulo"):
         context = browser().new_context(viewport={"width": 1440, "height": 900}, timezone_id=zone, locale="en-US")
         context.set_default_timeout(8000)
         self.addCleanup(context.close)
@@ -118,19 +118,13 @@ class DelinquencyPageTest(WebTest):
         page.fill("#gate-password", password)
         page.click("#page-gate button")
 
-    # ---- not published yet
-    def test_the_card_is_up_and_nothing_is_asked(self):
-        page = self.open(query="", signed_in=False)
-        page.wait_for_load_state("networkidle")
-        self.assertTrue(page.is_visible(".in-dev-card"))
-        for hidden in ("#page-gate", "#kpi-total", "#roster-table"):
-            self.assertFalse(page.is_visible(hidden), hidden)
-        self.assertEqual(self.asked, [])
-
-    def test_the_preview_shows_the_dashboard_in_place_of_the_card(self):
-        page = self.loaded()
-        self.assertFalse(page.is_visible(".in-dev-card"))
-        self.assertTrue(page.is_visible("#roster-table"))
+    # ---- published
+    def test_the_page_is_the_dashboard(self):
+        for query in ("", "?preview"):  # the second is the address it had before it was published
+            with self.subTest(query):
+                page = self.loaded(query=query)
+                self.assertTrue(page.is_visible("#roster-table"))
+                self.assertNotIn("In Development", page.content())
 
     def test_the_page_does_not_know_the_sheet(self):
         text = (ROOT / "delinquency.html").read_text(encoding="utf-8")

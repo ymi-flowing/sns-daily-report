@@ -66,21 +66,20 @@ node --test "monthly/tests/*.test.mjs"
 
 ## Delinquency page
 
-`delinquency.html` lists every resident who owes money, with totals by property. **Not published yet:** the
-page shows an "In Development" card and loads nothing. `/delinquency.html?preview` shows the dashboard. To
-publish, follow the comment at the top of the page's `<head>`.
+`/delinquency` (`delinquency.html`) lists every resident who owes money, with totals by property.
 
-- **Data:** an n8n job fills a private Google Sheet every night. `apps_script/delinquency_sheet.gs`, a script
-  inside that sheet, sends two tabs to `api/delinquency.py`, and the page asks that. Keep the sheet's General
-  access on Restricted.
+- **Data:** an n8n job fills a Google Sheet every night. `api/delinquency.py` reads two of its tabs, and the
+  page asks that. Keep the sheet's address out of the page and the repo.
 - **Password:** the Monthly team password, checked on the server. One sign-in opens both pages for 7 days.
 - **Totals** follow Daily KPIs: evicted residents count as Formers; prospects and cancelled leases do not count.
 - **No collection rate:** the sheet's credits are adjustments, not payments.
 - **"Data as of"** reads the sheet's times as UTC-3, the clock of the n8n job. If that clock changes, change
   `SHEET_ZONE` in `delinquency_data.py`.
 
-**Environment variables (Vercel):** `DELINQUENCY_SHEET_URL` and `DELINQUENCY_SHEET_SECRET`, from the steps at
-the top of `apps_script/delinquency_sheet.gs`, and those of the Monthly page.
+**Environment variables (Vercel):** those of the Monthly page, and `DELINQUENCY_SHEET_URL`: the address of the
+script inside the sheet, with its `DELINQUENCY_SHEET_SECRET` (steps at the top of
+`apps_script/delinquency_sheet.gs`), or the address of the sheet itself. Only the script can read a sheet whose
+General access is Restricted.
 
 **Tests** are in `monthly/tests` and run with the Monthly ones.
 
@@ -109,8 +108,8 @@ the top of `apps_script/delinquency_sheet.gs`, and those of the Monthly page.
 | `api/sync_status.py` | Reports the last `sync-renewals.yml` run status |
 | `api/last_sync.py` | Reports the last successful run time (shown in the chip) |
 | `.github/workflows/sync-renewals.yml` | GitHub Actions workflow for the Renewals Dashboard refresh pipeline |
-| `delinquency.html` | Delinquency page (see section above; not published yet) |
-| `api/delinquency.py`, `delinquency_data.py` | Vercel API - the resident list from its private sheet, behind the Monthly password |
+| `delinquency.html` | Delinquency page (see section above) |
+| `api/delinquency.py`, `delinquency_data.py` | Vercel API - the resident list from its sheet, behind the Monthly password |
 | `apps_script/delinquency_sheet.gs` | The script inside the delinquency sheet that sends it; a copy, pasted by hand |
 | `SNS-letter-logo.jpg` | Self-hosted SNS logo used in the per-resident renewal letter preview |
 | `dev_server.py` | Local Python dev server that emulates Vercel routing (static files + `/api/*.py` handlers) |

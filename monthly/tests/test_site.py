@@ -81,7 +81,8 @@ class VercelTest(unittest.TestCase):
         self.assertEqual([r for r in self.config["rewrites"] if r["source"] != "/monthly"], [
             {"source": "/", "destination": "/dashboard_live.html"},
             {"source": "/renewals", "destination": "/renewals.html"},
-            {"source": "/audit", "destination": "/Audit.html"}])
+            {"source": "/audit", "destination": "/Audit.html"},
+            {"source": "/delinquency", "destination": "/delinquency.html"}])
         self.assertEqual(self.config["headers"], [{"source": "/api/(.*)", "headers": [
             {"key": "Access-Control-Allow-Origin", "value": "*"},
             {"key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS"}]}])

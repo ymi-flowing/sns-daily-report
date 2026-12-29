@@ -5,7 +5,8 @@ Endpoint: /api/delinquency
   GET  -> {"asOf": ISO time | null, "residents": [...]}, or 401 without the cookie of /api/monthly_session
 
 Env:
-  DELINQUENCY_SHEET_URL     -- the /exec address of the script in the sheet (apps_script/delinquency_sheet.gs)
+  DELINQUENCY_SHEET_URL     -- the /exec address of the script in the sheet (apps_script/delinquency_sheet.gs),
+                               or the address of the sheet itself, which needs no secret
   DELINQUENCY_SHEET_SECRET  -- the secret its setup() shows
   and those of /api/monthly_session
 """

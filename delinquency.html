@@ -6,12 +6,6 @@
     <title>SNS Delinquency Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>tailwind.config = { darkMode: 'class' };</script>
-    <script>
-        // Not published yet: /delinquency.html shows only the In Development card and loads nothing,
-        // /delinquency.html?preview shows the dashboard. To publish, always add the class here and
-        // remove the card (.in-dev-card) and the two rules above it.
-        if (new URLSearchParams(location.search).has('preview')) document.documentElement.classList.add('dashboard-on');
-    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         html, body { overflow-x: hidden; max-width: 100vw; }
@@ -432,18 +426,6 @@
             </a>
         </div>
     </nav>
-
-    <style>
-        html:not(.dashboard-on) .max-w-\[1600px\] > *:not(nav):not(.in-dev-card) { display: none !important; }
-        html.dashboard-on .in-dev-card { display: none; }
-    </style>
-    <div class="in-dev-card bg-white dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl p-14 text-center">
-        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 mb-4">
-            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg>
-        </div>
-        <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">In Development</h2>
-        <p class="text-sm text-slate-500 dark:text-slate-400">The Delinquency dashboard is still being built. Check back soon.</p>
-    </div>
 
     <!-- HEADER -->
     <div class="flex flex-wrap items-end justify-between gap-3 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
@@ -1722,7 +1704,7 @@ function renderAll() {
 // ============================================================================
 wireHoverCard();
 wireFilters();
-if (document.documentElement.classList.contains('dashboard-on')) loadData();
+loadData();
 </script>
 
 </body>
