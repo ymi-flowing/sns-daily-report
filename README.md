@@ -70,6 +70,8 @@ node --test "monthly/tests/*.test.mjs"
 
 - **Data:** an n8n job fills a Google Sheet every night. `api/delinquency.py` reads two of its tabs, and the
   page asks that. Keep the sheet's address out of the page and the repo.
+- **The page:** a click on a line opens a side popup with everything about the resident. A click on a chart opens a
+  table of the residents behind it; charts never filter the report. "No 3DN" keeps those whose notes have no 3DN.
 - **Password:** the Monthly team password, checked on the server. One sign-in opens both pages for 7 days.
 - **Totals** follow Daily KPIs: evicted residents count as Formers; prospects and cancelled leases do not count.
 - **No collection rate:** the sheet's credits are adjustments, not payments.

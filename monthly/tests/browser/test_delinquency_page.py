@@ -34,9 +34,10 @@ LEGEND = """() => Object.fromEntries(STATE.charts['chart-bucket'].config.options
     .map(label => [label.text, label.fontColor || '#000000']))"""  # Chart.js writes in black when no color is given
 
 PEOPLE = [
-    resident(residents="Cara Current", total="$100.00", notes="3DN sent"),
+    resident(residents="Cara Current", total="$100.00", previousBalance="$150.00", netChange="-$50.00", notes="3DN sent"),
     resident(residents="Nils Notice", unit="102", status="NTV", total="$50.00"),
-    resident(residents="Uma Eviction", unit="103", status="UE", total="$1,000.00"),
+    resident(residents="Uma Eviction", unit="103", status="UE", statusLabel="Under Eviction", total="$1,000.00", previousBalance="$400.00",
+             netChange="$600.00", timesLate="7", moveOutDate="01/31/27", notes="Filed 11/16.\nCourt <b>1/12</b>"),
     resident(residents="Evan Evicted", unit="104", status="E", statusLabel="E", total="$3,818.30"),
     resident(residents="Fred Former", unit="105", status="F", total="$200.00", property="49th St Apartments"),
     resident(residents="Xena Cancelled", unit="106", status="X", total="$140.00"),
@@ -168,9 +169,9 @@ class DelinquencyPageTest(WebTest):
                 self.assertTrue(page.is_visible("#filter-property .multi-panel"))
                 page.click("#filter-property .multi-trigger")
                 self.assertFalse(page.is_visible("#filter-property .multi-panel"))
-                page.click("#toggle-3dn")
-                self.assertEqual(page.inner_text("#roster-count"), "(1)")
-                page.click("#toggle-3dn")
+                page.click("#toggle-no3dn")
+                self.assertEqual(page.inner_text("#roster-count"), "(4)")
+                page.click("#toggle-no3dn")
                 self.assertEqual(page.inner_text("#roster-count"), "(5)")
                 page.click("#toggle-group")
                 self.assertEqual(page.locator("tr.group-row").count(), 2)
@@ -214,7 +215,9 @@ class DelinquencyPageTest(WebTest):
         self.assertNotIn("Xena", page.content())
 
     def test_an_evicted_resident_is_named_so(self):
-        self.assertEqual(self.loaded().get_attribute(".pill-e", "title"), "Evicted")
+        page = self.loaded()
+        self.click_row(page, "Evan Evicted")
+        self.assertIn("Evicted", page.inner_text("#resident-panel"))
 
     def test_no_collection_rate_until_there_are_payments(self):
         page = self.loaded()
@@ -224,7 +227,152 @@ class DelinquencyPageTest(WebTest):
         self.assertEqual(sorted(page.evaluate("Object.keys(STATE.charts)")),
                          ["chart-balhist", "chart-bucket", "chart-latehist", "chart-property", "chart-top10"])
 
+    # ---- the table
+    def names(self, page, table="#roster-table"):
+        return page.locator(f"{table} tr[data-idx] td:nth-child(3)").all_inner_texts()
+
+    def click_row(self, page, name, table="#roster-table"):
+        page.click(f"{table} tr[data-idx]:has-text('{name}')")
+
+    def test_the_columns_and_their_order(self):
+        page = self.loaded()
+        heads = [text.strip(" ▼▲").lower() for text in page.locator("#roster-table thead th").all_inner_texts()]
+        self.assertEqual(heads, ["property", "unit", "resident", "balance", "previous", "change", "move out", "notes"])
+        rows = {cells[2]: cells for cells in (row.locator("td").all_inner_texts() for row in page.locator("#roster-table tr[data-idx]").all())}
+        self.assertEqual(rows["Uma Eviction"], ["AP", "103", "Uma Eviction", "$1,000.00", "$400.00", "▲ $600.00", "01/31/27", "Filed 11/16. Court <b>1/12</b>"])
+        self.assertEqual(rows["Cara Current"][3:7], ["$100.00", "$150.00", "▼ $50.00", "—"])
+        self.assertEqual(rows["Fred Former"][0], "49thStr")
+
+    def test_the_totals_under_the_table(self):
+        self.assertEqual([text for text in self.loaded().locator("#roster-table tfoot td").all_inner_texts() if text],
+                         ["TOTAL", "5 residents", "$5,168.30", "$550.00", "▲ $550.00"])
+
+    def test_sorting_by_any_column_but_the_notes(self):
+        page = self.loaded()
+        self.assertEqual(self.names(page)[0], "Evan Evicted")
+        for head, first in (("Unit", "Cara Current"), ("Unit", "Fred Former"), ("Resident", "Cara Current"), ("Change", "Uma Eviction"), ("Move out", "Uma Eviction")):
+            page.click(f"#roster-table thead button:has-text('{head}')")
+            self.assertEqual(self.names(page)[0], first, head)
+        self.assertEqual(page.locator("#roster-table thead button").count(), 7)
+
+    # ---- the side popup
+    def test_a_click_on_a_line_shows_everything_about_the_resident(self):
+        page = self.loaded()
+        self.assertFalse(page.is_visible("#resident-panel"))
+        page.hover("#roster-table tr[data-idx]:has-text('Uma Eviction')")
+        self.assertFalse(page.is_visible("#resident-panel"))
+        self.click_row(page, "Uma Eviction")
+        text = page.inner_text("#resident-panel")
+        for shown in ("Uma Eviction", "Under Eviction", "Arbor Place Apartments", "103", "$1,000.00", "$400.00", "▲ $600.00", "(555) 010-0000",
+                      "7", "01/01/26", "12/31/26", "01/31/27", "No 3DN", "Filed 11/16.\nCourt <b>1/12</b>"):
+            self.assertIn(shown, text)
+        self.assertEqual(page.get_attribute("#resident-panel a", "href"), "tel:5550100000")
+        self.assertEqual(page.locator("tr.selected").all_inner_texts()[0].split("\t")[2].strip(), "Uma Eviction")
+
+    def test_the_popup_follows_the_clicked_line_and_closes(self):
+        page = self.loaded()
+        for close in (lambda: page.keyboard.press("Escape"), lambda: page.click("#resident-panel [aria-label=Close]"), lambda: page.click("h1")):
+            self.click_row(page, "Uma Eviction")
+            self.click_row(page, "Cara Current")
+            self.assertIn("Cara Current", page.inner_text("#resident-panel"))
+            self.assertNotIn("Uma", page.inner_text("#resident-panel"))
+            close()
+            page.wait_for_selector("#resident-panel", state="hidden")
+            self.assertEqual(page.locator("tr.selected").count(), 0)
+
+    def test_the_popup_opens_from_the_keyboard(self):
+        page = self.loaded()
+        page.focus("#roster-table tr[data-idx]:has-text('Uma Eviction')")
+        page.keyboard.press("Enter")
+        self.assertTrue(page.is_visible("#resident-panel"))
+        page.keyboard.press("Escape")
+        self.assertIn("Uma Eviction", page.evaluate("document.activeElement.innerText"))
+
+    # ---- search and No 3DN
+    def test_searching_a_resident_or_a_unit(self):
+        page = self.loaded()
+        for typed, found in (("uma", ["Uma Eviction"]), ("105", ["Fred Former"]), ("  EV 10 ", ["Evan Evicted", "Uma Eviction"]), ("arbor", [])):
+            page.fill("#search", typed)
+            page.wait_for_function("typed => STATE.filters.search === typed", arg=typed)
+            self.assertEqual(self.names(page), found, typed)
+        self.assertEqual(page.inner_text("#kpi-total"), "$0.00")
+        page.click("#reset-filters")
+        self.assertEqual((page.input_value("#search"), len(self.names(page))), ("", 5))
+
+    def test_no_3dn_is_said_of_the_notes_only(self):
+        notes = {"none": "", "sent": "3DN sent 12/5", "stuck": "owes 1056" + "3DN: 12/5", "spaced": "3 DN 12/5", "words": "gave three day notice",
+                 "days": "will pay in 13 days", "number": "unit 3D"}
+        self.sheet.tabs = tabs([resident(residents=name, notes=text) for name, text in notes.items()])
+        page = self.loaded()
+        page.click("#toggle-no3dn")
+        self.assertEqual(sorted(self.names(page)), ["days", "none", "number"])
+
     # ---- the charts
+    def click_chart(self, page, chart, index, dataset=0):
+        page.evaluate("""([id, index, datasetIndex]) => { const chart = STATE.charts[id];
+            chart.config.options.onClick({x: 200, y: 50, native: null}, [{index, datasetIndex}], chart); }""", [chart, index, dataset])
+
+    def test_a_chart_opens_a_table_and_does_not_filter_the_report(self):
+        page = self.loaded()
+        for chart, index, dataset, title, found in (
+                ("chart-property", 0, 1, "AP · Under Eviction", ["Uma Eviction"]),
+                ("chart-bucket", 2, 0, "Formers", ["Evan Evicted", "Fred Former"]),
+                ("chart-balhist", 1, 0, "Balance $100–500", ["Fred Former", "Cara Current"]),
+                ("chart-latehist", 3, 0, "Late 6–10 times", ["Uma Eviction"])):
+            with self.subTest(chart):
+                self.click_chart(page, chart, index, dataset)
+                self.assertEqual(page.inner_text("#drill-title"), title)
+                self.assertEqual(self.names(page, "#drill-table"), found)
+                self.assertEqual(page.locator("#drill-table thead th").count(), 8)
+                self.assertEqual((page.inner_text("#roster-count"), page.inner_text("#kpi-total")), ("(5)", "$5,168.30"))
+                page.keyboard.press("Escape")
+                self.assertFalse(page.is_visible("#drill-modal"))
+
+    def test_the_name_of_a_property_on_its_chart_opens_all_its_residents(self):
+        page = self.loaded()
+        page.evaluate("""() => { const chart = STATE.charts['chart-property'];
+            Object.assign(chart, {chartArea: {left: 100, top: 20, bottom: 300}, scales: {y: {getValueForPixel: () => 0}}});
+            const event = {type: 'click', x: 40, y: 50, native: {target: document.body}};
+            chart.config.plugins[0].afterEvent(chart, {event: {...event, y: 10}});  // beside the legend: nothing
+            if (STATE.drill) throw new Error('opened too soon');
+            chart.config.plugins[0].afterEvent(chart, {event}); }""")
+        self.assertEqual((page.inner_text("#drill-title"), len(self.names(page, "#drill-table"))), ("AP", 4))
+
+    def test_a_table_of_a_chart_keeps_the_filters_and_sorts_by_itself(self):
+        page = self.loaded()
+        page.click("#toggle-no3dn")
+        self.click_chart(page, "chart-bucket", 0)
+        self.assertEqual(self.names(page, "#drill-table"), ["Nils Notice"])
+        page.keyboard.press("Escape")
+        self.click_chart(page, "chart-bucket", 2)
+        page.click("#drill-table thead button:has-text('Balance')")
+        self.assertEqual(self.names(page, "#drill-table"), ["Fred Former", "Evan Evicted"])
+        self.assertEqual(self.names(page)[0], "Evan Evicted")
+
+    def test_a_line_of_a_charts_table_opens_the_side_popup_over_it(self):
+        page = self.loaded()
+        self.click_chart(page, "chart-bucket", 1)
+        self.click_row(page, "Uma Eviction", "#drill-table")
+        self.assertIn("Uma Eviction", page.inner_text("#resident-panel"))
+        page.click("#resident-panel h2")  # it is on top: a click reaches it
+        page.keyboard.press("Escape")
+        self.assertEqual((page.is_visible("#resident-panel"), page.is_visible("#drill-modal")), (False, True))
+        page.keyboard.press("Escape")
+        self.assertFalse(page.is_visible("#drill-modal"))
+
+    def test_a_bar_of_the_top_ten_opens_its_resident(self):
+        page = self.loaded()
+        self.click_chart(page, "chart-top10", 1)
+        self.assertIn("Uma Eviction", page.inner_text("#resident-panel"))
+        self.assertFalse(page.is_visible("#drill-modal"))
+
+    def test_the_balance_bars_say_their_part_of_all_residents(self):
+        texts = list(self.loaded().evaluate(WRITTEN, "chart-balhist"))
+        self.assertEqual([text for text in texts if "%" in text], ["20%", "40%"])  # one resident of five, or two
+
+    def test_the_properties_go_by_their_codes_on_the_chart(self):
+        self.assertEqual(self.loaded().evaluate("STATE.charts['chart-property'].data.labels"), ["AP", "49thStr"])
+
     def assert_readable(self, theme, texts):
         self.assertTrue(texts)
         for text, color in texts.items():
