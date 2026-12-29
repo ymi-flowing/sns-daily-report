@@ -31,9 +31,10 @@ class PageDataTest(unittest.TestCase):
         hidden = [resident(property=p, residents="Hidden") for p in ("AN3 Investments", "The River Apartments", "Marbella Park")]
         self.assertEqual(self.names(*hidden, resident()), ["Ann Sample"])
 
-    def test_prospects_and_cancelled_leases_are_left_out_as_in_daily_kpis(self):
-        rows = [resident(status=s, residents=s) for s in ("C", "NTV", "PR", "UE", "E", "F", "X", "P", "x")]
-        self.assertEqual(self.names(*rows), ["C", "NTV", "PR", "UE", "E", "F"])
+    def test_nobody_is_left_out_for_their_status(self):
+        statuses = ["C", "NTV", "PR", "UE", "E", "F", "X", "P", "NEW", ""]
+        given = delinquency_data.page_data(tabs([resident(status=s, residents=f"Person {s}") for s in statuses]))["residents"]
+        self.assertEqual([r["status"] for r in given], statuses)
 
     def test_a_row_written_twice_counts_once(self):
         self.assertEqual(self.names(resident(), resident(), resident(unit="102")), ["Ann Sample", "Ann Sample"])
@@ -160,7 +161,7 @@ class FunctionTest(WebTest):
         return mock.patch.dict(os.environ, {"DELINQUENCY_SHEET_URL": address or self.sheet.book, "DELINQUENCY_SHEET_SECRET": ""})
 
     def test_the_sheet_itself_gives_the_same_as_its_script(self):
-        self.sheet.tabs = tabs([resident(unit="03B2", residents="Zo\u00eb Sample", notes='says "Friday", maybe\nor not'), resident(status="X")])
+        self.sheet.tabs = tabs([resident(unit="03B2", residents="Zo\u00eb Sample", notes='says "Friday", maybe\nor not'), resident(property="Marbella Park")])
         by_the_script = self.get()[2]
         with self.without_the_script():
             status, _, body = self.get()

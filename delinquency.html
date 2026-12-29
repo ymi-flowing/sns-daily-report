@@ -209,7 +209,7 @@
             display: flex; flex-direction: column;
         }
 
-        #drill-modal { z-index: 110; }
+        #drill-modal { z-index: 110; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
         #drill-modal .modal-box { width: 1080px; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
         #drill-scroll { overflow: auto; }
 
@@ -588,25 +588,13 @@
 // ============================================================================
 // Constants
 // ============================================================================
-// Residents.status → bucket + label, as Daily KPIs counts them: someone evicted is a former resident.
-// Prospects (P) and cancelled leases (X) are not counted there, so /api/delinquency leaves them out.
-const STATUS_LABELS = {
-    'C':   'Current',
-    'NTV': 'Notice to Vacate',
-    'PR':  'Pre-Rent',
-    'UE':  'Under Eviction',
-    'E':   'Evicted',
-    'F':   'Former',
-};
-const STATUS_BUCKET = {
-    'C':   'Current',
-    'NTV': 'Current',
-    'PR':  'Current',
-    'UE':  'Under Eviction',
-    'E':   'Formers',
-    'F':   'Formers',
-};
+// Everyone in the sheet is on the page, under the sheet's own name for their status. Each status belongs to one of
+// three groups: all but these go under Current, applicants too.
+const STATUS_BUCKET = { 'UE': 'Under Eviction', 'E': 'Formers', 'F': 'Formers' };
 const BUCKETS = ['Current', 'Under Eviction', 'Formers'];
+// The order of the statuses in the filter and the table. One we do not know comes last in its group.
+const STATUS_ORDER = ['C', 'NTV', 'PR', 'P', 'X', '', 'UE', 'E', 'F'];
+function statusOrder(code) { return STATUS_ORDER.indexOf(STATUS_ORDER.includes(code) ? code : ''); }
 // The app's cyan, one warm color for what needs action, and a quiet grey for those who left. Each set can be told
 // apart by color-blind readers; the steps are one cyan, from few to many.
 const COLORS = {
@@ -646,7 +634,7 @@ const STATE = {
     filters: {
         region:   new Set(),
         property: new Set(),
-        status:   new Set(),   // groups (Current, Under Eviction, Formers) and codes (NTV, PR, E)
+        status:   new Set(),   // groups (Current, Under Eviction, Formers) and the sheet's codes (NTV, PR, E...)
         balband:  new Set(),
         no3dn:    false,
         search:   '',
@@ -775,7 +763,7 @@ async function loadData() {
                     residents:        r.residents || '',
                     phone:            r.phone || '',
                     status:           status,
-                    statusLabel:      STATUS_LABELS[status] || r.statusLabel || status,
+                    statusLabel:      r.statusLabel || status,
                     leaseStartDate:   r.leaseStartDate || '',
                     leaseEndDate:     r.leaseEndDate || '',
                     moveOutDate:      r.moveOutDate || '',
@@ -854,9 +842,10 @@ function fillFilters() {
     buildMultiList('filter-region', [...new Set(STATE.residents.map(r => r.region))].sort().map(name => ({ value: name, label: name })));
     fillProperties();
     // each group, and under it the statuses that do not go by the group's own name
-    const present = new Set(STATE.residents.map(r => r.status));
+    const statuses = [...new Map(STATE.residents.map(r => [r.status, r])).values()]
+        .filter(r => r.status && !['C', 'UE', 'F'].includes(r.status)).sort((a, b) => statusOrder(a.status) - statusOrder(b.status));
     buildMultiList('filter-status', BUCKETS.flatMap(group => [{ value: group, label: group },
-        ...['NTV', 'PR', 'E'].filter(code => STATUS_BUCKET[code] === group && present.has(code)).map(code => ({ value: code, label: STATUS_LABELS[code], child: true }))]));
+        ...statuses.filter(r => r.bucket === group).map(r => ({ value: r.status, label: r.statusLabel, child: true }))]));
     buildMultiList('filter-balband', BAL_BANDS.map(b => ({ value: b.label, label: b.label })));
 }
 // Only the properties of the chosen regions
@@ -995,11 +984,10 @@ function getFilteredResidents() {
 // ============================================================================
 // Roster rendering
 // ============================================================================
-const STATUS_ORDER = Object.keys(STATUS_LABELS);
 const COLUMNS = [
     { key: 'code',            label: 'Property', of: r => r.code,            html: r => escapeHtml(r.code) },
     { key: 'unit',            label: 'Unit',     of: r => r.unit,            html: r => escapeHtml(r.unit || '—') },
-    { key: 'status',          label: 'Status',   of: r => STATUS_ORDER.indexOf(r.status), html: statusPillHtml },
+    { key: 'status',          label: 'Status',   of: r => statusOrder(r.status), html: statusPillHtml },
     { key: 'residents',       label: 'Resident', of: r => r.residents,       html: r => escapeHtml(r.residents || '—'), cls: 'strong' },
     { key: 'total',           label: 'Balance',  of: r => r.total,           html: r => fmtMoney(r.total), cls: 'num strong' },
     { key: 'previousBalance', label: 'Previous', of: r => r.previousBalance, html: r => fmtMoney(r.previousBalance), cls: 'num muted' },
@@ -1009,7 +997,7 @@ const COLUMNS = [
 ];
 
 function statusPillHtml(r) {
-    const cls = { 'C': 'pill-current', 'NTV': 'pill-ntv', 'PR': 'pill-pr', 'UE': 'pill-ue', 'E': 'pill-e' }[r.status] || 'pill-f';
+    const cls = { 'C': 'pill-current', 'NTV': 'pill-ntv', 'UE': 'pill-ue', 'E': 'pill-e', 'F': 'pill-f' }[r.status] || 'pill-pr';
     return '<span class="pill ' + cls + '">' + escapeHtml(r.statusLabel || '—') + '</span>';
 }
 function changeHtml(n) {
@@ -1261,6 +1249,7 @@ function renderChartProperty() {
         sums.total += owed;
     }
     const props = [...byProp].sort((a, b) => b[1].total - a[1].total);
+    const lastOf = sums => BUCKETS.filter(b => sums[b] > 0).pop();  // the part at the right end of a bar, the only round one
     const options = opens(({ index, datasetIndex }) => {
         const code = props[index][0], bucket = BUCKETS[datasetIndex];
         openDrill(code + ' · ' + bucket, r => r.code === code && r.bucket === bucket);
@@ -1283,7 +1272,8 @@ function renderChartProperty() {
             labels: props.map(([code]) => code),
             datasets: BUCKETS.map(b => ({
                 label: b, data: props.map(([, sums]) => sums[b]), backgroundColor: colors().buckets[b],
-                borderColor: colors().surface, borderWidth: 1, borderSkipped: false, borderRadius: 4, maxBarThickness: 22,
+                borderColor: colors().surface, borderWidth: 1, borderSkipped: false, maxBarThickness: 22,
+                borderRadius: props.map(([, sums]) => b === lastOf(sums) ? { topLeft: 0, topRight: 4, bottomRight: 4, bottomLeft: 0 } : 0),
             })),
         },
         options: {
@@ -1346,7 +1336,7 @@ function renderChartBucket() {
         options: {
             ...opens(({ index }) => openBucket(BUCKETS[index])),
             responsive: true, maintainAspectRatio: false,
-            cutout: '72%',
+            cutout: '65%',
             layout: { padding: 6 },
             plugins: {
                 legend: bucketLegend({ position: 'bottom' }, b => b + ' · ' + of(b).length),

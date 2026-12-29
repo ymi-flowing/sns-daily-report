@@ -73,7 +73,9 @@ node --test "monthly/tests/*.test.mjs"
 - **The page:** a click on a line opens a side popup with everything about the resident. A click on a chart opens a
   table of the residents behind it; charts never filter the report. "No 3DN" keeps those whose notes have no 3DN.
 - **Password:** the Monthly team password, checked on the server. One sign-in opens both pages for 7 days.
-- **Totals** follow Daily KPIs: evicted residents count as Formers; prospects and cancelled leases do not count.
+- **Statuses** keep the sheet's own names, and nobody is left out for their status. They go in three groups: Under
+  Eviction, Formers (`E` and `F`) and Current (all others, applicants too). Daily KPIs does not count applicants
+  (`P`) and cancelled leases (`X`), so its total can be lower.
 - **No collection rate:** the sheet's credits are adjustments, not payments.
 - **"Data as of"** reads the sheet's times as UTC-3, the clock of the n8n job. If that clock changes, change
   `SHEET_ZONE` in `delinquency_data.py`.

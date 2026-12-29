@@ -35,12 +35,11 @@ LEGEND = """() => Object.fromEntries(STATE.charts['chart-bucket'].config.options
 
 PEOPLE = [
     resident(residents="Cara Current", total="$100.00", previousBalance="$150.00", netChange="-$50.00", notes="3DN sent"),
-    resident(residents="Nils Notice", unit="102", status="NTV", total="$50.00"),
+    resident(residents="Nils Notice", unit="102", status="NTV", statusLabel="Notice to Vacate", total="$50.00"),
     resident(residents="Uma Eviction", unit="103", status="UE", statusLabel="Under Eviction", total="$1,000.00", previousBalance="$400.00",
              netChange="$600.00", timesLate="7", moveOutDate="01/31/27", notes="Filed 11/16.\nCourt <b>1/12</b>"),
     resident(residents="Evan Evicted", unit="104", status="E", statusLabel="E", total="$3,818.30"),
-    resident(residents="Fred Former", unit="105", status="F", total="$200.00", property="49th St Apartments"),
-    resident(residents="Xena Cancelled", unit="106", status="X", total="$140.00"),
+    resident(residents="Fred Former", unit="105", status="F", statusLabel="Former", total="$200.00", property="49th St Apartments"),
 ]
 
 
@@ -207,17 +206,27 @@ class DelinquencyPageTest(WebTest):
                          "Data as of Dec 27, 10:03 PM · 3h ago")
 
     # ---- the numbers
-    def test_the_totals_follow_daily_kpis(self):
+    def test_the_totals(self):
         page = self.loaded()
         shown = {name: page.inner_text(f"#kpi-{name}") for name in ("total", "current", "ue", "formers")}
         self.assertEqual(shown, {"total": "$5,168.30", "current": "$150.00", "ue": "$1,000.00", "formers": "$4,018.30"})
         self.assertEqual(page.inner_text("#kpi-formers-sub"), "2 residents")
-        self.assertNotIn("Xena", page.content())
 
-    def test_an_evicted_resident_is_named_so(self):
+    def test_a_status_goes_by_the_sheets_own_name_and_everyone_is_in_a_group(self):
+        given = {"C": "Current", "NTV": "Notice to Vacate", "PR": "Pre-Rent", "P": "Applicant", "X": "X", "NEW": "Something New", "UE": "Under Eviction", "E": "E", "F": "Former"}
+        self.sheet.tabs = tabs([resident(residents=f"Person {code}", status=code, statusLabel=name) for code, name in given.items()])
         page = self.loaded()
-        self.click_row(page, "Evan Evicted")
-        self.assertIn("Evicted", page.inner_text("#resident-panel"))
+        page.click("#roster-table thead button:has-text('Status')")
+        shown = dict(row.locator("td").all_inner_texts()[3:1:-1] for row in page.locator("#roster-table tr[data-idx]").all())
+        self.assertEqual(shown, {f"Person {code}": name for code, name in given.items()})
+        self.assertEqual(self.names(page), [f"Person {code}" for code in ("C", "NTV", "PR", "P", "X", "NEW", "UE", "E", "F")])
+        self.assertEqual([page.inner_text(f"#kpi-{name}-sub") for name in ("total", "current", "ue", "formers")],
+                         ["9 residents", "6 residents", "1 residents", "2 residents"])
+        self.assertEqual(self.offered(page, "status"), ["Current", "Notice to Vacate", "Pre-Rent", "Applicant", "X", "Something New", "Under Eviction", "Formers", "E"])
+        self.choose(page, "status", "P")
+        self.assertEqual((self.names(page), self.chosen(page, "status")), (["Person P"], "Applicant"))
+        self.click_row(page, "Person P")
+        self.assertIn("Applicant", page.inner_text("#resident-panel"))
 
     def test_no_collection_rate_until_there_are_payments(self):
         page = self.loaded()
@@ -241,7 +250,7 @@ class DelinquencyPageTest(WebTest):
         rows = {cells[3]: cells for cells in (row.locator("td").all_inner_texts() for row in page.locator("#roster-table tr[data-idx]").all())}
         self.assertEqual(rows["Uma Eviction"], ["AP", "103", "Under Eviction", "Uma Eviction", "$1,000.00", "$400.00", "▲ $600.00", "01/31/27", "Filed 11/16. Court <b>1/12</b>"])
         self.assertEqual({name: cells[2] for name, cells in rows.items() if name != "Uma Eviction"},
-                         {"Cara Current": "Current", "Nils Notice": "Notice to Vacate", "Evan Evicted": "Evicted", "Fred Former": "Former"})
+                         {"Cara Current": "Current", "Nils Notice": "Notice to Vacate", "Evan Evicted": "E", "Fred Former": "Former"})
         self.assertEqual(rows["Cara Current"][4:8], ["$100.00", "$150.00", "▼ $50.00", "—"])
         self.assertEqual(rows["Fred Former"][0], "49thStr")
 
@@ -331,9 +340,9 @@ class DelinquencyPageTest(WebTest):
 
     def test_one_status_filter_for_the_groups_and_what_is_in_them(self):
         page = self.loaded()
-        self.assertEqual(self.offered(page, "status"), ["Current", "Notice to Vacate", "Under Eviction", "Formers", "Evicted"])
+        self.assertEqual(self.offered(page, "status"), ["Current", "Notice to Vacate", "Under Eviction", "Formers", "E"])
         for values, found, said in ((["Current"], ["Cara Current", "Nils Notice"], "Current"), (["NTV"], ["Nils Notice"], "Notice to Vacate"),
-                                    (["Under Eviction", "E"], ["Evan Evicted", "Uma Eviction"], "Under Eviction, Evicted")):
+                                    (["Under Eviction", "E"], ["Evan Evicted", "Uma Eviction"], "Under Eviction, E")):
             with self.subTest(values):
                 self.choose(page, "status", *values)
                 self.assertEqual((self.names(page), self.chosen(page, "status")), (found, said))
@@ -422,6 +431,11 @@ class DelinquencyPageTest(WebTest):
         page.keyboard.press("Escape")
         self.assertFalse(page.is_visible("#drill-modal"))
 
+    def test_the_page_behind_a_charts_table_is_blurred(self):
+        page = self.loaded()
+        self.click_chart(page, "chart-bucket", 0)
+        self.assertIn("blur(", page.evaluate("getComputedStyle(document.getElementById('drill-modal')).backdropFilter"))
+
     def test_a_bar_of_the_top_ten_opens_its_resident(self):
         page = self.loaded()
         self.click_chart(page, "chart-top10", 1)
@@ -431,6 +445,14 @@ class DelinquencyPageTest(WebTest):
     def test_the_balance_bars_say_their_part_of_all_residents(self):
         texts = list(self.loaded().evaluate(WRITTEN, "chart-balhist"))
         self.assertEqual([text for text in texts if "%" in text], ["20%", "40%"])  # one resident of five, or two
+
+    def test_only_the_right_end_of_a_propertys_bar_is_round(self):
+        # AP owes in all three parts, or in two of them without its formers; 49thStr in the last one only
+        rounded = """() => STATE.charts['chart-property'].data.datasets.map(part => part.borderRadius.map(r => r && `${r.topLeft},${r.topRight},${r.bottomRight},${r.bottomLeft}`))"""
+        page = self.loaded()
+        self.assertEqual(page.evaluate(rounded), [[0, 0], [0, 0], ["0,4,4,0", "0,4,4,0"]])
+        self.choose(page, "status", "Current", "Under Eviction")
+        self.assertEqual(page.evaluate(rounded), [[0], ["0,4,4,0"], [0]])
 
     def test_the_properties_go_by_their_codes_on_the_chart(self):
         self.assertEqual(self.loaded().evaluate("STATE.charts['chart-property'].data.labels"), ["AP", "49thStr"])

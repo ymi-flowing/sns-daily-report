@@ -23,7 +23,6 @@ RESIDENTS_TAB_ID = 1145142014  # as in apps_script/delinquency_sheet.gs
 # 02:00 and 03:51 UTC, and the sheet says 12:02 AM.
 SHEET_ZONE = timezone(timedelta(hours=-3))
 LEFT_OUT = {"AN3 Investments", "The River Apartments", "Marbella Park"}
-NOT_COUNTED = {"P", "X"}  # prospects and cancelled leases: the Daily KPIs totals do not count them either
 COLUMNS = ("property", "unit", "residents", "phone", "status", "statusLabel", "leaseStartDate", "leaseEndDate",
            "moveOutDate", "netChange", "previousBalance", "total", "timesLate", "notes")
 
@@ -103,7 +102,7 @@ def page_data(tabs) -> dict:
     residents, seen, places = [], set(), {}
     for row in _rows(tabs, "Residents", COLUMNS):
         who = (row["property"], row["unit"], row["residents"])  # the sheet has held the same row twice
-        if row["property"] in LEFT_OUT or row["status"].upper() in NOT_COUNTED or who in seen:
+        if row["property"] in LEFT_OUT or who in seen:
             continue
         seen.add(who)
         place = places.get(row["property"]) or places.setdefault(row["property"], _place(row["property"]))
