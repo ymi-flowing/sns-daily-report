@@ -24,14 +24,6 @@
       "firstSeen": "2026-12-04",
       "lastMsg": "Lease ends in 33d \u2014 renewal not signed"
     },
-    "49thStr|pendingInRealUnitList|c677f5f8-83dc-491c-8f5b-855f004de4bc": {
-      "firstSeen": "2026-12-30",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "EAST|insufficientNoticeList|8a932a7c-fd8c-4c10-8697-0f991b948ce0": {
-      "firstSeen": "2026-12-30",
-      "lastMsg": "Lease ends in 0d \u2014 renewal not signed"
-    },
     "EAST|insufficientNoticeList|f8d6419d-e16b-45f4-a505-d143b96581b7": {
       "firstSeen": "2026-12-30",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
@@ -60,37 +52,17 @@
       "firstSeen": "2026-12-30",
       "lastMsg": "Past Move-Out Date"
     },
-    "MOC|pendingInRealUnitList|fc10298f-abc4-4708-b725-a93348591209": {
-      "firstSeen": "2026-12-30",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "MUSO|pendingInRealUnitList|04ac0a7b-3ba2-4064-b70e-0a3cc740d7c6": {
-      "firstSeen": "2026-12-30",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "ORT|insufficientNoticeList|0d0e94b7-b369-48b5-9c7c-462751222218": {
-      "firstSeen": "2026-12-28",
-      "lastMsg": "Lease ends in 57d \u2014 no NTV filed"
-    },
-    "ORT|insufficientNoticeList|d2b54229-0a2b-48c9-bcff-80dddce4a989": {
-      "firstSeen": "2026-12-29",
-      "lastMsg": "Lease ends in 58d \u2014 no NTV filed"
-    },
     "ORT|insufficientNoticeList|df92280c-c8d8-4736-ae9b-30c9e91fb615": {
       "firstSeen": "2026-12-29",
       "lastMsg": "Lease ends in 58d \u2014 renewal not signed"
     },
-    "ORT|pendingInRealUnitList|c8368f7e-a57b-44c3-90c9-2ff4c114067a": {
+    "ORT|ntvList|0d0e94b7-b369-48b5-9c7c-462751222218": {
       "firstSeen": "2026-12-30",
-      "lastMsg": "Pending applicant in a real unit"
+      "lastMsg": "4 business days to get ready"
     },
-    "ORT|pendingInRealUnitList|e4f479f9-d322-4ebb-9223-a14d0825e480": {
+    "ORT|ntvList|d2b54229-0a2b-48c9-bcff-80dddce4a989": {
       "firstSeen": "2026-12-30",
-      "lastMsg": "Pending applicant in a real unit"
-    },
-    "ORT|vacantNotReadyList|be1ccb7b-de47-4958-8d35-7df5d6877494": {
-      "firstSeen": "2026-12-16",
-      "lastMsg": "Past Available Date"
+      "lastMsg": "5 business days to get ready"
     },
     "ROP|insufficientNoticeList|5307e57f-ac15-43bf-949e-0fb11b27a4c4": {
       "firstSeen": "2026-12-20",

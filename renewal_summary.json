@@ -1,7 +1,7 @@
 {
   "month": "2026-12",
   "monthLabel": "December 2026",
-  "generatedAt": "2026-12-30T16:05:43-05:00",
+  "generatedAt": "2026-12-30T16:52:15-05:00",
   "properties": {
     "AN3": {
       "current": 0,
@@ -68,12 +68,12 @@
     },
     "EAST": {
       "current": 0,
-      "pendingRenewal": 1,
-      "renewed": 14,
+      "pendingRenewal": 0,
+      "renewed": 15,
       "ntvFormers": 10,
       "underEviction": 0,
       "total": 25,
-      "renewalPct": 58.3
+      "renewalPct": 60.0
     },
     "ORT": {
       "current": 0,
@@ -105,11 +105,11 @@
   },
   "portfolio": {
     "current": 0,
-    "pendingRenewal": 1,
-    "renewed": 106,
+    "pendingRenewal": 0,
+    "renewed": 107,
     "ntvFormers": 44,
     "underEviction": 0,
     "total": 151,
-    "renewalPct": 70.7
+    "renewalPct": 70.9
   }
 }
