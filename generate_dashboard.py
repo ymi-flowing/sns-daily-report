@@ -308,7 +308,8 @@ def fetch_prospects(property_id):
     """Fetch prospects with first contact since the 1st of the current month.
 
     Used for properties not present in the CRM Google Sheet (see
-    RESMAN_TRAFFIC_PROPERTIES). Returns the list of prospect records (or []).
+    RESMAN_TRAFFIC_PROPERTIES). Returns the list of prospect records, or None
+    if the request failed.
     """
     first_of_month = datetime.now().replace(day=1).strftime("%Y-%m-%d 00:00:00")
     params = {
@@ -318,19 +319,56 @@ def fetch_prospects(property_id):
         "includeCommunicationLog": "false",
     }
     data = make_partners_api_request("/Prospects", params, f"Prospects {property_id}")
-    return (data or {}).get("prospects", []) or []
+    if data is None:
+        return None
+    return data.get("prospects") or []
 
 
-def get_resman_traffic_for_property(property_id):
+def build_resman_traffic(prospects):
     """Build a traffic entry ({"total", "daily_avg"}) from ResMan prospects.
 
     Counts ALL prospects (including Lost) with first contact this month. Daily
     average uses days elapsed in the month (matching get_traffic_data()).
     """
-    prospects = fetch_prospects(property_id)
-    total = len(prospects)
+    total = len(prospects or [])
     elapsed_days = datetime.now().day
     return {"total": total, "daily_avg": round(total / elapsed_days, 1)}
+
+
+def build_resman_active_leads(prospects):
+    """Active-leads entry (same shape as get_active_leads_data()) from ResMan prospects.
+
+    Active = status "Prospect": Applicant, Resident and Lost are no longer leads.
+    ResMan has no tour stages for these properties, so all count as Inquiry
+    and the tour counts are None (shown as "-").
+    Current month only, because fetch_prospects() is. None if the fetch failed.
+    """
+    if prospects is None:
+        return None
+    today = datetime.now().date()
+    leads = []
+    for p in prospects:
+        if p.get("status") != "Prospect":
+            continue
+        people = p.get("people") or []
+        main = next((x for x in people if x.get("isMainContact")), people[0] if people else {})
+        name = " ".join(filter(None, ((main.get(k) or "").strip() for k in ("firstName", "lastName"))))
+        create_iso = (p.get("firstContactDate") or "")[:10]
+        try:
+            days_active = (today - datetime.strptime(create_iso, "%Y-%m-%d").date()).days
+        except ValueError:
+            days_active = ""
+        leads.append({
+            "leadId": p.get("prospectId") or "",
+            "name": name or (main.get("phone") or "").strip() or "Unknown",
+            "status": "Inquiry",
+            "createDate": create_iso,
+            "daysActive": days_active,
+            "lastCommunication": "",
+            "link": "",
+        })
+    leads.sort(key=lambda x: x["createDate"], reverse=True)
+    return {"inquiry": len(leads), "tour_scheduled": None, "tour_done": None, "total": len(leads), "leads": leads}
 
 
 def get_receivables_mtd(property_id):
@@ -4071,15 +4109,15 @@ def generate_html(properties_data, traffic_data, leases_data, financial_data,
 
             // Traffic (Snapshot) rows
             const snapshotRows = [
-                {{ label: 'Total Active Prospects' + tip('Currently active prospects (Inquiry + Tour Scheduled + Tour Completed)'), color: 'text-blue-600 dark:text-blue-400 font-semibold',
+                {{ label: 'Total Active Prospects' + tip('Currently active prospects (Inquiry + Tour Scheduled + Tour Completed). TRA and AN3: from ResMan, first contact this month only.'), color: 'text-blue-600 dark:text-blue-400 font-semibold',
                    getValue: abbr => (leasesData[abbr]?.active_leads_total || 0), popupCategory: 'leads',
                    getTotal: () => totals.activeLeadsTotal }},
                 {{ label: 'Inquiry', color: 'text-sky-600 dark:text-sky-400',
                    getValue: abbr => (leasesData[abbr]?.inquiry || 0), popupCategory: 'leads', popupFilter: 'Inquiry', getTotal: () => totals.inquiry }},
                 {{ label: 'Tour Scheduled', color: 'text-cyan-600 dark:text-cyan-400',
-                   getValue: abbr => (leasesData[abbr]?.tour_scheduled || 0), popupCategory: 'leads', popupFilter: 'Tour Scheduled', getTotal: () => totals.tourScheduled }},
+                   getValue: abbr => (leasesData[abbr]?.tour_scheduled ?? '-'), popupCategory: 'leads', popupFilter: 'Tour Scheduled', getTotal: () => totals.tourScheduled }},
                 {{ label: 'Tour Completed', color: 'text-teal-600 dark:text-teal-400',
-                   getValue: abbr => (leasesData[abbr]?.tour_done || 0), popupCategory: 'leads', popupFilter: 'Tour Completed', getTotal: () => totals.tourDone }},
+                   getValue: abbr => (leasesData[abbr]?.tour_done ?? '-'), popupCategory: 'leads', popupFilter: 'Tour Completed', getTotal: () => totals.tourDone }},
                 {{ isDivider: true }},
                 {{ label: 'Total Applicants' + tip('Currently active applicants'), color: 'text-indigo-600 dark:text-indigo-400 font-semibold',
                    getValue: abbr => (leasesData[abbr]?.total_applicants || 0), popupCategory: 'applicants',
@@ -5070,10 +5108,13 @@ def main():
         print("    Warning: No traffic data available")
 
     # Hook for properties whose traffic comes from the ResMan Prospects API instead of the CRM sheet
+    resman_active_leads = {}
     for abbr in RESMAN_TRAFFIC_PROPERTIES:
         pid = properties_data.get(abbr, {}).get("property_id")
         if pid:
-            traffic_data[abbr] = get_resman_traffic_for_property(pid)
+            prospects = fetch_prospects(pid)
+            traffic_data[abbr] = build_resman_traffic(prospects)
+            resman_active_leads[abbr] = build_resman_active_leads(prospects)
             print(f"    ResMan traffic for {abbr}: {traffic_data[abbr]}")
 
     # Fetch active leads (Marketing Funnel → Active Leads tab) and merge into leases_data
@@ -5100,6 +5141,16 @@ def main():
             ld["tour_done"] = None
             ld["active_leads_total"] = None
             ld["activeLeadsList"] = []
+
+    # Properties not in the CRM sheet: active leads come from ResMan (None = fetch failed)
+    for abbr in RESMAN_TRAFFIC_PROPERTIES:
+        al = resman_active_leads.get(abbr)
+        ld = leases_data.setdefault(abbr, {})
+        for field, key in (("inquiry", "inquiry"), ("tour_scheduled", "tour_scheduled"),
+                           ("tour_done", "tour_done"), ("active_leads_total", "total")):
+            ld[field] = al[key] if al else None
+        ld["activeLeadsList"] = al["leads"] if al else []
+        print(f"    ResMan active prospects for {abbr}: {ld['active_leads_total']}")
 
     # Fetch financial data
     print("\n[4] Fetching financial data...")

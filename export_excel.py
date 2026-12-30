@@ -257,6 +257,10 @@ def _write_traffic(ws, row, traffic_data, leases_data):
     def l(a, key):
         return int((leases_data.get(a) or {}).get(key, 0) or 0)
 
+    def tour(a, key):
+        """Tour count, or "-" where it isn't available (TRA/AN3 have no CRM)."""
+        return "-" if (leases_data.get(a) or {}).get(key) is None else l(a, key)
+
     def conv_pct(a):
         prospects = t(a, "total")
         signed = l(a, "signed_leases_mtd")
@@ -285,8 +289,8 @@ def _write_traffic(ws, row, traffic_data, leases_data):
     snapshot_rows = [
         ("Total Active Prospects", [l(a, "active_leads_total") for a in ALL_PROPS], None, None),
         ("Inquiry", [l(a, "inquiry") for a in ALL_PROPS], None, None),
-        ("Tour Scheduled", [l(a, "tour_scheduled") for a in ALL_PROPS], None, None),
-        ("Tour Completed", [l(a, "tour_done") for a in ALL_PROPS], None, None),
+        ("Tour Scheduled", [tour(a, "tour_scheduled") for a in ALL_PROPS], None, None),
+        ("Tour Completed", [tour(a, "tour_done") for a in ALL_PROPS], None, None),
         ("Total Applicants", [l(a, "total_applicants") for a in ALL_PROPS], None, None),
         ("Pending Approval", [l(a, "pending_approval") for a in ALL_PROPS], None, None),
         ("Approved", [l(a, "approved") for a in ALL_PROPS], None, None),
