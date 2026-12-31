@@ -68,10 +68,6 @@
       "firstSeen": "2026-12-31",
       "lastMsg": "Lease ends in 59d \u2014 renewal not signed"
     },
-    "ORT|insufficientNoticeList|4bf6ca1a-e13d-4fe4-9b5a-e5aafbc2a17f": {
-      "firstSeen": "2026-12-31",
-      "lastMsg": "Lease ends in 57d \u2014 renewal not signed"
-    },
     "ORT|insufficientNoticeList|6c4221d8-41a8-46ad-a001-96a9009c0327": {
       "firstSeen": "2026-12-31",
       "lastMsg": "Lease ends in 59d \u2014 no NTV filed"
@@ -111,10 +107,6 @@
     "TRA|insufficientNoticeList|0067baea-79fc-4286-ad88-6463583783f8": {
       "firstSeen": "2026-12-21",
       "lastMsg": "Lease ends in 29d \u2014 no NTV filed"
-    },
-    "TRA|ntvList|05a6c881-c9ef-476c-b51e-bf54544aa70b": {
-      "firstSeen": "2026-12-31",
-      "lastMsg": "5 business days to get ready"
     },
     "TV|insufficientNoticeList|fdafb563-a29e-4ab5-8dcd-4a681daffe5e": {
       "firstSeen": "2026-12-30",
