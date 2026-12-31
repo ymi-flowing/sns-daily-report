@@ -1,0 +1,24 @@
+{
+ "settings": {
+  "typed": {
+   "prefRates": {
+    "value": [
+     0.135
+    ],
+    "at": "2026-12-31T12:57:51.591Z"
+   }
+  },
+  "principal": {},
+  "projections": {
+   "ops": {},
+   "inv": {}
+  },
+  "leasing": {
+   "months": {},
+   "prior": null,
+   "budget": null
+  },
+  "combineRent": true
+ },
+ "capexHistory": {}
+}
